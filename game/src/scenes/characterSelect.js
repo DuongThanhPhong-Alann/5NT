@@ -235,7 +235,10 @@ export class CharacterSelectScene {
         </div>
 
         <div class="insp-section">
-          <div class="insp-subtitle">Bộ Kỹ Năng Thực Chiến Trong Thánh Đô</div>
+          <div class="insp-subtitle">Bộ 5 Chiêu Thức Độc Bản (Render 3D)</div>
+          <div class="weapon-sheet-frame" style="margin-bottom:10px;">
+            <img src="${el.skillsSheetArt}" alt="5 chiêu thức ${el.name}" />
+          </div>
           <div class="skills-list">
             ${el.skills.map((sk) => `
               <div class="skill-item">

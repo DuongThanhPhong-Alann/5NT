@@ -1244,40 +1244,89 @@ export class HolyCapital3DScene {
     this.toastTimer = setTimeout(() => this.toastEl.classList.add('hidden'), 3800);
   }
 
+  _tryDisplacePlayer(dx, dz) {
+    // Step smoothly in increments so we never clip through canals or walls
+    const steps = 6;
+    for (let s = 1; s <= steps; s++) {
+      const nextX = this.playerPos.x + dx / steps;
+      const nextZ = this.playerPos.z + dz / steps;
+      const r = Math.hypot(nextX, nextZ);
+      let blocked = false;
+      if (this.currentRegion === 'capital') {
+        const inInnerCanal = r > 44.6 && r < 55.4 && Math.abs(nextX) > 5.0 && Math.abs(nextZ) > 5.0;
+        const inOuterCanal = r > 445 && r < 465 && Math.abs(nextX) > 9.5 && Math.abs(nextZ) > 9.5;
+        blocked = r > 745 || inInnerCanal || inOuterCanal;
+      } else if (this.activeKingdom) {
+        blocked = r > this.activeKingdom.boundaryRadius - 2;
+        if (!blocked && this.currentRegion === 'thuy' && !this.ateMiracleFruit) {
+          if (this.activeKingdom.getHeight(nextX, nextZ) < -2.4) blocked = true;
+        }
+      }
+      if (blocked) break;
+      this.playerPos.x = nextX;
+      this.playerPos.z = nextZ;
+    }
+  }
+
   _castSkill(idx) {
     if (!this.hero || idx < 0 || idx >= 5 || this.cooldowns[idx] > 0) return;
     const el = this.hero.element;
     const sk = el.skills[idx];
     this.cooldowns[idx] = sk.cooldown;
-    this.attackAnim = 0.45;
+    this.attackAnim = idx === 4 ? 0.85 : idx >= 2 ? 0.65 : 0.48;
+    this.attackAnimMax = this.attackAnim;
+
+    // Distinct per-skill animation style (no more identical arm swing!)
+    const animByType = {
+      crossSlash: 'slash', blinkDash: 'dash', flyingSwords: 'channel', colossalCleave: 'slam', motherstoneJudgment: 'slam',
+      bloomSeed: 'channel', thornWall: 'channel', healingSanctuary: 'channel', ancientRoots: 'slam', worldTreeGenesis: 'channel',
+      tripleHydroLance: 'thrust', tidalSurf: 'dash', twinWaterDragons: 'thrust', geyserPlunge: 'launch', leviathanTsunami: 'channel',
+      solarSpiralShot: 'snipe', phoenixBackflip: 'backflip', solarRailbeam: 'snipe', phoenixSwoop: 'snipe', fiveVolcanoes: 'channel',
+      fissureSmash: 'slam', meteorLeapSlam: 'slam', sandstoneBastion: 'slam', quicksandFists: 'channel', titanHammerDrop: 'slam'
+    };
+    this.skillAnimType = animByType[sk.type] || 'slash';
     soundEngine.playSkillSFX(el.id, idx === 4 ? 3 : idx >= 2 ? 2 : 1);
 
-    // Water [2] Lướt Sóng Bạch Triều physically surges the hero forward!
-    if (el.id === 'thuy' && idx === 1) {
-      const fwd = new THREE.Vector3(Math.sin(this.playerFacing), 0, Math.cos(this.playerFacing));
-      const nextX = this.playerPos.x + fwd.x * 7.5;
-      const nextZ = this.playerPos.z + fwd.z * 7.5;
-      const r = Math.hypot(nextX, nextZ);
-      const inCanalWater = r > 44.6 && r < 55.4 && Math.abs(nextX) > 4.7 && Math.abs(nextZ) > 4.7;
-      if (r < 108 && !inCanalWater) {
-        this.playerPos.x = nextX;
-        this.playerPos.z = nextZ;
-      }
+    const castOrigin = this.playerPos.clone();
+    const fwd = new THREE.Vector3(Math.sin(this.playerFacing), 0, Math.cos(this.playerFacing));
+
+    // Distinct physical movement mechanics per element!
+    if (el.id === 'kim' && idx === 1) {
+      // [2] Thuấn Bộ Kiếm Ảnh: high-speed 10m golden blink-dash forward!
+      this._tryDisplacePlayer(fwd.x * 10.0, fwd.z * 10.0);
+    } else if (el.id === 'thuy' && idx === 1) {
+      // [2] Lướt Sóng Bạch Triều: physically surfs 11m forward!
+      this._tryDisplacePlayer(fwd.x * 11.0, fwd.z * 11.0);
+    } else if (el.id === 'thuy' && idx === 3) {
+      // [Q] Thủy Trụ Phóng Không: launches hero 7m skyward on ocean geyser!
+      this.playerVelY = 15.6;
+      this.isGrounded = false;
+    } else if (el.id === 'hoa' && idx === 1) {
+      // [2] Phượng Vũ Hậu Nhảy: acrobatic backflip 7m backward while dropping magma bombs!
+      this._tryDisplacePlayer(-fwd.x * 7.0, -fwd.z * 7.0);
+      this.playerVelY = 7.4;
+      this.isGrounded = false;
+    } else if (el.id === 'tho' && idx === 1) {
+      // [2] Nhảy Búa Thiên Thạch: leaps forward into heavy crater slam!
+      this._tryDisplacePlayer(fwd.x * 5.2, fwd.z * 5.2);
+      this.playerVelY = 9.5;
+      this.isGrounded = false;
     }
+
+    if (idx === 4) this.cameraShake = 0.45;
+    else if (idx === 3 || (el.id === 'tho' && idx <= 1)) this.cameraShake = 0.22;
 
     spawnBespokeSkillVFX({
       scene: this.scene,
       vfxEffects: this.vfxEffects,
       element: el,
       skillIdx: idx,
-      playerPos: this.playerPos,
+      playerPos: castOrigin,
       playerFacing: this.playerFacing
     });
 
-    if (idx === 1) this._showToast(`✦ ${sk.name}`);
-    else if (idx === 2) this._showToast(`🛡 ${sk.name}`);
-    else if (idx === 3) this._showToast(`✦ Kỹ năng: ${sk.name}!`);
-    else if (idx === 4) this._showToast(`👑 Tuyệt Kỹ Bảo Thạch: ${sk.name}!`);
+    const icons = ['⚔', '⚡', '✦', '💥', '👑'];
+    this._showToast(`${icons[idx]} ${sk.name}`);
   }
 
   _triggerInteract(item) {
@@ -1431,8 +1480,17 @@ export class HolyCapital3DScene {
           <img src="${el.weaponSheet}" alt="${el.weaponType}" />
         </div>
         <div class="codex-card wide">
-          <h4>Bản Vẽ Đa Góc Độ Nhân Vật — ${el.name} (Trước • Nghiêng 90° • Sau • 3/4 & Cận Cảnh)</h4>
+          <h4>Render 3D Trọn Bộ 5 Chiêu Thức Độc Bản — ${el.name} <a href="./render-studio.html?mode=skill_sheet&el=${el.id}" target="_blank" style="color:${el.color};margin-left:10px;font-size:12px;">[Mở 3D Render Studio ↗]</a></h4>
+          <img src="${el.skillsSheetArt}" alt="5 Chiêu Thức ${el.name}" />
+        </div>
+        <div class="codex-card wide">
+          <h4>Bản Vẽ Đa Góc Độ Nhân Vật — ${el.name} (2D Anime Turnaround • Trước • Nghiêng 90° • Sau • 3/4)</h4>
           <img src="${el.turnaroundArt}" alt="Turnaround ${el.name}" />
+        </div>
+        <div class="codex-card wide">
+          <h4>Render 3D Đa Góc Độ Nhân Vật & Vũ Khí Trong Game — ${el.name}</h4>
+          <img src="${el.render3dCharArt}" alt="Render 3D Nhân vật ${el.name}" style="margin-bottom:10px;" />
+          <img src="${el.render3dWeaponArt}" alt="Render 3D Vũ khí ${el.name}" />
         </div>
         <div class="codex-card wide">
           <h4>Bản Vẽ Kỹ Thuật Đa Góc Độ Vũ Khí Trấn Phái — ${el.weapons[4].name}</h4>
@@ -1729,17 +1787,59 @@ export class HolyCapital3DScene {
 
     this.playerRig.group.position.copy(this.playerPos);
     this.playerRig.group.rotation.y = this.playerFacing;
+    this.playerRig.group.rotation.x = 0;
 
     // Articulated leg, arm & ponytail bounce animation
     const swing = moving ? Math.sin(this.walkCycle) * 0.56 : 0;
     this.playerRig.leftLeg.rotation.x = swing;
     this.playerRig.rightLeg.rotation.x = -swing;
     this.playerRig.leftArm.rotation.x = -swing * 0.72;
+    this.playerRig.leftArm.rotation.z = 0;
+    this.playerRig.rightArm.rotation.z = 0;
 
     if (this.attackAnim > 0) {
       this.attackAnim = Math.max(0, this.attackAnim - dt);
-      const p = 1 - this.attackAnim / 0.45;
-      this.playerRig.rightArm.rotation.x = -Math.sin(p * Math.PI) * 2.15;
+      const maxA = this.attackAnimMax || 0.48;
+      const p = 1 - this.attackAnim / maxA;
+      const s = Math.sin(p * Math.PI);
+      const style = this.skillAnimType || 'slash';
+      if (style === 'slam') {
+        // Two-handed heavy overhead cleave / warhammer smash!
+        const slamAng = p < 0.35 ? -(p / 0.35) * 2.8 : -2.8 + ((p - 0.35) / 0.65) * 3.4;
+        this.playerRig.rightArm.rotation.x = slamAng;
+        this.playerRig.leftArm.rotation.x = slamAng * 0.85;
+        this.playerRig.group.rotation.x = p > 0.35 ? Math.sin((p - 0.35) * Math.PI) * 0.25 : -0.15;
+      } else if (style === 'channel') {
+        // Mystic casting pose: both arms spread & raised skyward!
+        this.playerRig.rightArm.rotation.x = -s * 2.3;
+        this.playerRig.leftArm.rotation.x = -s * 2.1;
+        this.playerRig.rightArm.rotation.z = -s * 0.45;
+        this.playerRig.leftArm.rotation.z = s * 0.45;
+      } else if (style === 'snipe') {
+        // Bow draw sniper stance: left arm forward aiming, right arm pulling string back!
+        this.playerRig.leftArm.rotation.x = -s * 1.6;
+        this.playerRig.rightArm.rotation.x = -s * 1.55;
+        this.playerRig.rightArm.rotation.z = -s * 0.65;
+      } else if (style === 'backflip') {
+        // Full 360° acrobatic backward somersault!
+        this.playerRig.group.rotation.x = -p * Math.PI * 2;
+        this.playerRig.leftArm.rotation.x = -1.6;
+        this.playerRig.rightArm.rotation.x = -1.6;
+      } else if (style === 'thrust') {
+        // Rapid forward trident lunging thrust!
+        this.playerRig.rightArm.rotation.x = -s * 1.95;
+        this.playerRig.leftArm.rotation.x = s * 0.6;
+        this.playerRig.group.rotation.x = s * 0.22;
+      } else if (style === 'dash') {
+        // Low aerodynamic dash / wave-surf lean!
+        this.playerRig.group.rotation.x = s * 0.32;
+        this.playerRig.rightArm.rotation.x = s * 1.1;
+        this.playerRig.leftArm.rotation.x = -s * 0.85;
+      } else {
+        // Crisp X-cross diagonal sword slash!
+        this.playerRig.rightArm.rotation.x = -s * 2.25;
+        this.playerRig.rightArm.rotation.z = Math.cos(p * Math.PI) * 0.75;
+      }
     } else {
       this.playerRig.rightArm.rotation.x = swing * 0.6 - 0.14;
     }
@@ -1826,6 +1926,12 @@ export class HolyCapital3DScene {
     const camZ = target.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
 
     this.camera.position.lerp(new THREE.Vector3(camX, Math.max(1.2, camY), camZ), Math.min(1, dt * 10));
+    if (this.cameraShake > 0) {
+      this.cameraShake = Math.max(0, this.cameraShake - dt * 1.4);
+      const amp = this.cameraShake * 0.45;
+      this.camera.position.x += (Math.random() - 0.5) * amp;
+      this.camera.position.y += (Math.random() - 0.5) * amp;
+    }
     this.camera.lookAt(target);
   }
 

@@ -67,12 +67,14 @@
 
 ---
 
-## 5. Bộ 5 Chiêu Thức Đặc Trưng Cho Từng Hệ (`1`, `2`, `3`, `Q`, `R`)
+## 5. Bộ 5 Chiêu Thức Độc Bản Cho Từng Hệ (`1`, `2`, `3`, `Q`, `R` — 25 Hình Dạng & Lối Chơi Riêng Biệt)
 
-| Hệ | Chiêu `[1]` Đánh thường | Chiêu `[2]` Chiến thuật / Cơ động | Chiêu `[3]` Hộ thuẫn / Hỗ trợ | Chiêu `[Q]` Diện rộng (AoE) | Chiêu `[R]` Tuyệt kỹ Đá Nguyên Tố |
+Mỗi nguyên tố mang bản sắc chiến đấu hoàn toàn riêng biệt (không trùng lặp khuôn mẫu giữa 5 hệ):
+
+| Hệ & Bản sắc | Chiêu `[1]` | Chiêu `[2]` | Chiêu `[3]` | Chiêu `[Q]` | Chiêu `[R]` Tuyệt kỹ Đá Nguyên Tố |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Kim** | Thạch Kiếm Trảm | Hoàng Kim Phi Đao | Thạch Giáp Đỉnh Đá Mẹ | Đỉnh Đá Mẹ Phán Quyết | Kim Thạch Vạn Kiếm Quy Tông |
-| **Mộc** | Diệp Quang Tiễn | Dây Leo Trói Buộc | Hương Rừng Thanh Tẩy | Vườn Hoa Sinh Mệnh | Cây Thế Giới Giáng Lâm |
-| **Thủy** | Thương Hải Xung Kích | Lướt Sóng Bạch Triều | Bọt Biển Hộ Thể | Thủy Triều Luân Chuyển | Đại Dương Nộ Triều |
-| **Hỏa** | Liệt Diễm Tiễn | Tam Hỏa Liên Xạ | Vòng Lửa Tro Tàn | Mưa Tên Phượng Hoàng | Ngũ Sơn Bùng Nổ |
-| **Thổ** | Trọng Chùy Phá Thạch | Bão Cát Ốc Đảo | Khiên Đất Mẹ Bất Hoại | Địa Chấn Hẻm Núi | Đất Mẹ Chấn Thiên |
+| **Kim** *(Kiếm Sĩ Tốc Chiến)* | **Hoàng Kim Thập Tự Trảm** *(chém chữ X kép)* | **Thuấn Bộ Kiếm Ảnh** *(lướt biến ảnh 10m + 3 tàn ảnh)* | **Thạch Kiếm Luân Hồi** *(6 phi kiếm cánh quạt sau lưng phóng liên thanh)* | **Cự Thạch Trảm Thiên** *(cự kiếm đá 8m chém bổ xé khe vàng)* | **Đỉnh Đá Mẹ Phán Quyết** *(thần kiếm 16m giáng từ mây + 12 trụ tinh thể)* |
+| **Mộc** *(Pháp Sư Triệu Hồi & Hồi Phục)* | **Hạt Giống Nở Rộ** *(hạt vòng cung nở khóm hoa gai)* | **Tường Gai Trường Sinh** *(hàng rào dây leo hoa gai rộng 8m)* | **Suối Nguồn Thanh Tẩy** *(Vòm Thánh Đường Hoa Sen chữa lành)* | **Cánh Đồng Rễ Cổ Thụ** *(6 nhánh rễ đại thụ bò lan 14m + tua dây)* | **Cây Thế Giới Khởi Nguyên** *(đại thụ 15m rễ lan 14m + mưa lá & 18 bướm)* |
+| **Thủy** *(Hải Chiến Lướt Sóng)* | **Đinh Ba Liên Hoàn Thích** *(3 thương nước xoắn liên hoàn)* | **Lướt Sóng Bạch Triều** *(cưỡi sóng 3D lướt 11m)* | **Thủy Long Song Quyển** *(2 Rồng Nước 3D xoắn ốc lao tới)* | **Thủy Trụ Phóng Không** *(vòi rồng hất bay 7m rồi giáng sóng xoáy)* | **Sóng Thần Leviathan** *(tường sóng thần 9m×20m + Thủy Long Leviathan)* |
+| **Hỏa** *(Cung Thủ Phượng Hoàng)* | **Thái Dương Xuyên Tâm Tiễn** *(tên xoáy siêu thanh + vòng sốc nhiệt)* | **Phượng Vũ Hậu Nhảy** *(nhào lộn lùi 7m + thả 3 bom dung nham)* | **Tia Nắng Xuyên Không** *(chùm tia Phượng Hoàng dài 32m)* | **Hỏa Phượng Hoàng Giáng Thế** *(chim Phượng Hoàng Lửa 3D bay sà 22m)* | **Ngũ Hỏa Sơn Phun Trào** *(5 núi lửa + 1 núi tâm bắn 18 bom dung nham)* |
+| **Thổ** *(Đấu Sĩ Địa Chấn & Pháo Đài)* | **Trọng Chùy Liệt Địa** *(xé vết nứt địa chấn 13m + răng đá)* | **Nhảy Búa Thiên Thạch** *(nhảy vọt 9m nện hố chấn động + đá bay)* | **Thành Lũy Sa Thạch** *(tường pháo đài cự thạch đồng cổ rộng 9m)* | **Vực Cát Lún Ốc Đảo** *(hố xoáy cát 10m + 4 Bàn Tay Đá Khổng Lồ)* | **Đất Mẹ Thái Cổ Cự Chùy** *(Thần Chùy 14m bổ nát mặt đất + khe nứt sao)* |

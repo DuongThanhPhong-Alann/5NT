@@ -236,23 +236,23 @@ export function buildDetailedAnimeCharacter({
   headMesh.castShadow = true;
   headGroup.add(headMesh);
 
-  // Volumetric Hair Crown Base
+  // Volumetric Hair Crown Base (pulled cleanly back so sculpted anime eyes & brows shine clearly!)
   const hairCrown = new THREE.Mesh(
-    new THREE.SphereGeometry(0.232, 18, 16, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    new THREE.SphereGeometry(0.23, 18, 16, 0, Math.PI * 2, 0, Math.PI * 0.46),
     hairMat
   );
-  hairCrown.position.set(0, 0.025, -0.015);
-  hairCrown.rotation.x = -0.18;
+  hairCrown.position.set(0, 0.055, -0.025);
+  hairCrown.rotation.x = -0.34;
   hairCrown.castShadow = true;
   headGroup.add(hairCrown);
 
-  // Sculpted Anime Front Bangs & Side Hair Locks (curved tapered cones!)
-  const bangAngles = [-0.55, -0.28, 0, 0.28, 0.55];
+  // Sculpted Anime Front Bangs framing forehead above the eyes
+  const bangAngles = [-0.58, -0.3, 0, 0.3, 0.58];
   bangAngles.forEach((a, i) => {
-    const lock = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22 + (i % 2) * 0.04, 6), hairMat);
-    lock.position.set(Math.sin(a) * 0.17, 0.07, Math.cos(a) * 0.18);
-    lock.rotation.x = Math.PI + 0.16;
-    lock.rotation.z = -a * 0.45;
+    const lock = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.145 + (i % 2) * 0.025, 6), hairMat);
+    lock.position.set(Math.sin(a) * 0.165, 0.135, Math.cos(a) * 0.175);
+    lock.rotation.x = Math.PI + 0.18;
+    lock.rotation.z = -a * 0.42;
     headGroup.add(lock);
   });
 

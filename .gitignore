@@ -1,0 +1,5 @@
+# JavaScript dependencies
+**/node_modules/
+
+# Vercel local metadata
+.vercel/

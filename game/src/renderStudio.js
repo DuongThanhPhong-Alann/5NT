@@ -1,0 +1,445 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { ELEMENTS, ELEMENT_ORDER } from './data/loreData.js';
+import { buildDetailedAnimeCharacter, buildDetailedWeapon3D } from './world/heroBuilder.js';
+import { spawnBespokeSkillVFX, SKILL_SHOWCASE_META } from './world/skillVFX.js';
+
+const params = new URLSearchParams(window.location.search);
+let mode = params.get('mode') || 'skill_sheet'; // 'character' | 'weapon' | 'skill_sheet' | 'skill'
+let elemId = params.get('el') || 'kim';
+let skillIdx = Math.max(0, Math.min(4, Number(params.get('idx') || 0)));
+const isCapture = params.get('capture') === '1';
+
+const canvas = document.getElementById('studio-canvas');
+const overlayRoot = document.getElementById('overlay-root');
+const interactiveBar = document.getElementById('interactive-bar');
+if (isCapture) interactiveBar.classList.add('hidden');
+
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  preserveDrawingBuffer: true,
+  powerPreference: 'high-performance'
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setScissorTest(true);
+
+// Studio PBR IBL Environment so gold, obsidian blades & crystal weapons gleam realistically!
+const pmrem = new THREE.PMREMGenerator(renderer);
+const studioEnvTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+pmrem.dispose();
+
+const ELEMENT_PALETTE_BG = {
+  kim: { bg: 0x171410, floor: 0x262119, grid: 0x8f6b24, rim: 0xffda6b },
+  moc: { bg: 0x0d1a14, floor: 0x15281e, grid: 0x229954, rim: 0x86efac },
+  thuy: { bg: 0x0a1626, floor: 0x10243d, grid: 0x1d78c2, rim: 0x7dd3fc },
+  hoa: { bg: 0x1c0f0e, floor: 0x2b1614, grid: 0xc23b1d, rim: 0xff9f43 },
+  tho: { bg: 0x1c150e, floor: 0x2c2015, grid: 0xa66b2e, rim: 0xf5c06b }
+};
+
+function createStudioScene(el, { showArena = true, floorY = 0, radius = 26 } = {}) {
+  const pal = ELEMENT_PALETTE_BG[el.id] || ELEMENT_PALETTE_BG.kim;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(pal.bg);
+  scene.environment = studioEnvTex;
+  scene.environmentIntensity = 0.72;
+  scene.fog = new THREE.FogExp2(pal.bg, showArena ? 0.014 : 0.02);
+
+  // Clean 3-point studio lighting + elemental rim light
+  const hemi = new THREE.HemisphereLight(0xf6f8ff, pal.floor, 1.15);
+  scene.add(hemi);
+
+  const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.2);
+  keyLight.position.set(10, 16, 12);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = 1;
+  keyLight.shadow.camera.far = 48;
+  keyLight.shadow.camera.left = -16;
+  keyLight.shadow.camera.right = 16;
+  keyLight.shadow.camera.top = 16;
+  keyLight.shadow.camera.bottom = -16;
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(pal.rim, 1.65);
+  rimLight.position.set(-10, 8, -12);
+  scene.add(rimLight);
+
+  const fillLight = new THREE.PointLight(el.colorHex, 1.4, 28);
+  fillLight.position.set(0, 4.5, 4);
+  scene.add(fillLight);
+
+  if (showArena) {
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 64),
+      new THREE.MeshStandardMaterial({ color: pal.floor, roughness: 0.78, metalness: 0.12 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = floorY;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(radius * 1.5, 24, pal.grid, pal.floor + 0x111111);
+    grid.position.y = floorY + 0.015;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.28;
+    scene.add(grid);
+
+    // Subtle glowing pedestal ring
+    const ped = new THREE.Mesh(
+      new THREE.RingGeometry(1.45, 1.62, 48),
+      new THREE.MeshBasicMaterial({ color: el.colorHex, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+    );
+    ped.rotation.x = -Math.PI / 2;
+    ped.position.y = floorY + 0.025;
+    scene.add(ped);
+  }
+  return scene;
+}
+
+function buildHeroWithWeapon(el, pose = 'idle') {
+  const isFemale = el.primaryGender === 'Nữ';
+  const rig = buildDetailedAnimeCharacter({
+    primaryColor: el.colorHex,
+    accentColor: new THREE.Color(el.accentDark).getHex(),
+    capeColor: el.colorHex,
+    trimColor: 0xebc052,
+    hairColor: el.hairColor,
+    eyeColor: el.eyeColor,
+    skinTone: el.skinTone,
+    isFemale,
+    elementHexStr: el.color
+  });
+  const weapon = buildDetailedWeapon3D(el);
+  weapon.position.set(0, -0.62, 0.06);
+  weapon.rotation.x = Math.PI / 2 - 0.24;
+  rig.rightArm.add(weapon);
+
+  // Expressive action poses for renders!
+  if (pose === 'heroic') {
+    rig.rightArm.rotation.x = -0.68;
+    rig.rightArm.rotation.z = -0.22;
+    rig.leftArm.rotation.x = 0.28;
+    rig.leftArm.rotation.z = 0.18;
+    rig.leftLeg.rotation.x = -0.15;
+    rig.rightLeg.rotation.x = 0.18;
+  } else if (pose === 'slash') {
+    rig.rightArm.rotation.x = -1.65;
+    rig.rightArm.rotation.z = -0.55;
+    rig.leftArm.rotation.x = 0.5;
+    rig.group.rotation.x = 0.16;
+  } else if (pose === 'slam') {
+    rig.rightArm.rotation.x = -2.25;
+    rig.leftArm.rotation.x = -1.95;
+    rig.group.rotation.x = 0.12;
+  } else if (pose === 'channel') {
+    rig.rightArm.rotation.x = -2.0;
+    rig.leftArm.rotation.x = -1.85;
+    rig.rightArm.rotation.z = -0.45;
+    rig.leftArm.rotation.z = 0.45;
+  } else if (pose === 'snipe') {
+    rig.leftArm.rotation.x = -1.55;
+    rig.rightArm.rotation.x = -1.48;
+    rig.rightArm.rotation.z = -0.58;
+  } else if (pose === 'dash') {
+    rig.group.rotation.x = 0.26;
+    rig.rightArm.rotation.x = 0.85;
+    rig.leftArm.rotation.x = -0.75;
+  }
+  return rig;
+}
+
+// Active viewport descriptors rebuilt whenever mode/element changes
+let viewports = [];
+let animTime = 0;
+
+function computeLayoutRects(W, H, countMode) {
+  const topH = 68;
+  const pad = 14;
+  const usableH = H - topH - pad * 2;
+  const usableW = W - pad * 2;
+
+  if (countMode === 'quad') {
+    // 4 vertical columns side-by-side (Front | Side 90° | Back | 3/4 Hero)
+    const gap = 12;
+    const colW = (usableW - gap * 3) / 4;
+    return [0, 1, 2, 3].map((i) => ({
+      x: pad + i * (colW + gap),
+      y: topH + pad,
+      w: colW,
+      h: usableH
+    }));
+  }
+  if (countMode === 'five_skills') {
+    // Top row: 3 equal panels ([1], [2], [3]); Bottom row: 2 wide hero panels ([Q], [R])
+    const gap = 12;
+    const topRowH = Math.floor(usableH * 0.47);
+    const botRowH = usableH - topRowH - gap;
+    const topW = (usableW - gap * 2) / 3;
+    const botW = (usableW - gap) / 2;
+    return [
+      { x: pad, y: topH + pad, w: topW, h: topRowH },
+      { x: pad + topW + gap, y: topH + pad, w: topW, h: topRowH },
+      { x: pad + (topW + gap) * 2, y: topH + pad, w: topW, h: topRowH },
+      { x: pad, y: topH + pad + topRowH + gap, w: botW, h: botRowH },
+      { x: pad + botW + gap, y: topH + pad + topRowH + gap, w: botW, h: botRowH }
+    ];
+  }
+  // Single full-screen showcase panel
+  return [{ x: pad, y: topH + pad, w: usableW, h: usableH }];
+}
+
+function stepVFXTo(vfxList, targetSeconds) {
+  const dt = 1 / 60;
+  let elapsed = 0;
+  while (elapsed < targetSeconds) {
+    const step = Math.min(dt, targetSeconds - elapsed);
+    for (const fx of vfxList) {
+      fx.age += step;
+      if (fx.age <= fx.maxAge) fx.update(step, fx.age, fx.maxAge);
+    }
+    elapsed += step;
+  }
+}
+
+function getPoseForSkill(skType) {
+  const map = {
+    crossSlash: 'slash', blinkDash: 'dash', flyingSwords: 'channel', colossalCleave: 'slam', motherstoneJudgment: 'slam',
+    bloomSeed: 'channel', thornWall: 'channel', healingSanctuary: 'channel', ancientRoots: 'slam', worldTreeGenesis: 'channel',
+    tripleHydroLance: 'slash', tidalSurf: 'dash', twinWaterDragons: 'slash', geyserPlunge: 'channel', leviathanTsunami: 'channel',
+    solarSpiralShot: 'snipe', phoenixBackflip: 'dash', solarRailbeam: 'snipe', phoenixSwoop: 'snipe', fiveVolcanoes: 'channel',
+    fissureSmash: 'slam', meteorLeapSlam: 'slam', sandstoneBastion: 'slam', quicksandFists: 'channel', titanHammerDrop: 'slam'
+  };
+  return map[skType] || 'heroic';
+}
+
+function rebuildStudio() {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  renderer.setSize(W, H, false);
+
+  const el = ELEMENTS[elemId] || ELEMENTS.kim;
+  viewports = [];
+  overlayRoot.innerHTML = '';
+
+  const headerTitleMap = {
+    character: `Render 3D Đa Góc Độ Nhân Vật — ${el.name} (${el.title})`,
+    weapon: `Render 3D Đa Góc Độ Vũ Khí — ${el.weapons[4].name}`,
+    skill_sheet: `Trọn Bộ 5 Chiêu Thức Độc Bản — ${el.name} (${el.kingdom.shortName})`,
+    skill: `Render Chiêu [${el.skills[skillIdx].key}] ${el.skills[skillIdx].name} — ${el.name}`
+  };
+
+  const header = document.createElement('div');
+  header.className = 'sheet-header';
+  header.innerHTML = `
+    <div class="sheet-title-wrap">
+      <span class="elem-pill" style="--c:${el.color}">${el.name}</span>
+      <div>
+        <div class="sheet-title">${headerTitleMap[mode]}</div>
+        <div class="sheet-sub">${el.kingdom.name} • Vũ khí: ${el.weaponType} • Đá ${el.stoneColorName}</div>
+      </div>
+    </div>
+    <div class="sheet-sub">Ngũ Hành Khởi Nguyên • 3D Render Studio</div>
+  `;
+  overlayRoot.appendChild(header);
+
+  if (mode === 'character') {
+    const rects = computeLayoutRects(W, H, 'quad');
+    const angles = [
+      { key: '0°', name: 'Chính Diện (Front)', desc: 'Quan sát trực diện trang phục, giáp ngực, khuôn mặt & tỷ lệ thân', cam: [0, 1.25, 4.75], pose: 'idle' },
+      { key: '90°', name: 'Góc Nghiêng (Side Profile)', desc: 'Độ dày cầu vai, tóc, áo choàng & đường nét vũ khí bên hông', cam: [4.75, 1.25, 0], pose: 'idle' },
+      { key: '180°', name: 'Mặt Sau (Back View)', desc: 'Chi tiết áo choàng, đuôi tóc, thắt lưng & giáp lưng', cam: [0, 1.25, -4.75], pose: 'idle' },
+      { key: '3/4', name: 'Tư Thế Chiến Đấu 3/4', desc: 'Phối cảnh anh hùng cầm Thần Khí sẵn sàng tung chiêu', cam: [3.2, 1.45, 3.65], pose: 'heroic' }
+    ];
+    angles.forEach((a, i) => {
+      const scene = createStudioScene(el, { showArena: true, radius: 7 });
+      const rig = buildHeroWithWeapon(el, a.pose);
+      scene.add(rig.group);
+      const cam = new THREE.PerspectiveCamera(34, rects[i].w / rects[i].h, 0.1, 100);
+      cam.position.set(...a.cam);
+      cam.lookAt(0, 1.1, 0);
+      viewports.push({ rect: rects[i], scene, camera: cam, spinObj: null });
+      appendPanelOverlay(rects[i], el.color, a.key, a.name, a.desc);
+    });
+  } else if (mode === 'weapon') {
+    const rects = computeLayoutRects(W, H, 'quad');
+    const angles = [
+      { key: 'FRONT', name: 'Mặt Chính Diện', desc: 'Hình dáng tổng thể lưỡi, thân cán và ổ khảm Đá Nguyên Tố', rotY: 0, rotZ: 0, cam: [0, 1.0, 4.0] },
+      { key: 'SIDE', name: 'Cạnh Bên 90°', desc: 'Độ dày sống vũ khí, mặt cắt ngang & độ nổi chạm khắc', rotY: Math.PI / 2, rotZ: 0, cam: [0, 1.0, 4.0] },
+      { key: 'BACK', name: 'Mặt Sau', desc: 'Họa tiết mặt lưng đối xứng & khóa giữ bảo thạch', rotY: Math.PI, rotZ: 0, cam: [0, 1.0, 4.0] },
+      { key: '3/4', name: 'Phối Cảnh Cận Cảnh 3/4', desc: 'Ánh kim PBR, hiệu ứng phát sáng Đá ' + el.stoneColorName, rotY: 0.62, rotZ: -0.22, cam: [0.25, 1.08, 3.55] }
+    ];
+    angles.forEach((a, i) => {
+      const scene = createStudioScene(el, { showArena: true, floorY: -0.55, radius: 6 });
+      const holder = new THREE.Group();
+      const wMesh = buildDetailedWeapon3D(el);
+      // Center bounding box neatly inside viewport
+      const box = new THREE.Box3().setFromObject(wMesh);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 0.5);
+      const normScale = 2.15 / maxDim;
+      wMesh.position.sub(center);
+      holder.add(wMesh);
+      holder.scale.setScalar(normScale);
+      holder.position.y = 0.95;
+      holder.rotation.set(0, a.rotY, a.rotZ);
+      scene.add(holder);
+
+      const cam = new THREE.PerspectiveCamera(36, rects[i].w / rects[i].h, 0.1, 80);
+      cam.position.set(...a.cam);
+      cam.lookAt(0, 0.95, 0);
+      viewports.push({ rect: rects[i], scene, camera: cam, spinObj: !isCapture && i === 3 ? holder : null });
+      appendPanelOverlay(rects[i], el.color, a.key, a.name, a.desc);
+    });
+  } else if (mode === 'skill_sheet') {
+    const rects = computeLayoutRects(W, H, 'five_skills');
+    const metas = SKILL_SHOWCASE_META[el.id];
+    el.skills.forEach((sk, i) => {
+      const scene = createStudioScene(el, { showArena: true, radius: 26 });
+      const rig = buildHeroWithWeapon(el, getPoseForSkill(sk.type));
+      // Offset hero cleanly for mobility skills in static showcase!
+      const heroPos = new THREE.Vector3(0, 0, 0);
+      if (el.id === 'kim' && i === 1) rig.group.position.set(0, 0, 9.5);
+      else if (el.id === 'thuy' && i === 1) rig.group.position.set(0, 1.2, 5.8);
+      else if (el.id === 'thuy' && i === 3) rig.group.position.set(0, 5.4, 0);
+      else if (el.id === 'hoa' && i === 1) { rig.group.position.set(0, 1.6, -2.5); rig.group.rotation.x = -0.65; }
+      else if (el.id === 'tho' && i === 1) rig.group.position.set(0, 0.15, 5.2);
+      scene.add(rig.group);
+
+      const vfxList = [];
+      spawnBespokeSkillVFX({
+        scene,
+        vfxEffects: vfxList,
+        element: el,
+        skillIdx: i,
+        playerPos: heroPos,
+        playerFacing: 0
+      });
+      stepVFXTo(vfxList, metas[i].peakTime);
+
+      const cam = new THREE.PerspectiveCamera(44, rects[i].w / rects[i].h, 0.1, 140);
+      cam.position.set(...metas[i].cam);
+      cam.lookAt(...metas[i].target);
+      viewports.push({ rect: rects[i], scene, camera: cam, vfxList, skillIdx: i, resetAt: metas[i].peakTime + 1.1 });
+      appendPanelOverlay(rects[i], el.color, sk.key, sk.name, sk.desc);
+    });
+  } else {
+    // Single HD 1280x720 action render of 1 specific skill!
+    const rects = computeLayoutRects(W, H, 'single');
+    const sk = el.skills[skillIdx];
+    const meta = SKILL_SHOWCASE_META[el.id][skillIdx];
+    const scene = createStudioScene(el, { showArena: true, radius: 28 });
+    const rig = buildHeroWithWeapon(el, getPoseForSkill(sk.type));
+    const heroPos = new THREE.Vector3(0, 0, 0);
+    if (el.id === 'kim' && skillIdx === 1) rig.group.position.set(0, 0, 9.5);
+    else if (el.id === 'thuy' && skillIdx === 1) rig.group.position.set(0, 1.2, 5.8);
+    else if (el.id === 'thuy' && skillIdx === 3) rig.group.position.set(0, 5.4, 0);
+    else if (el.id === 'hoa' && skillIdx === 1) { rig.group.position.set(0, 1.6, -2.5); rig.group.rotation.x = -0.65; }
+    else if (el.id === 'tho' && skillIdx === 1) rig.group.position.set(0, 0.15, 5.2);
+    scene.add(rig.group);
+
+    const vfxList = [];
+    spawnBespokeSkillVFX({
+      scene,
+      vfxEffects: vfxList,
+      element: el,
+      skillIdx,
+      playerPos: heroPos,
+      playerFacing: 0
+    });
+    stepVFXTo(vfxList, meta.peakTime);
+
+    const cam = new THREE.PerspectiveCamera(42, rects[0].w / rects[0].h, 0.1, 160);
+    cam.position.set(...meta.cam);
+    cam.lookAt(...meta.target);
+    viewports.push({ rect: rects[0], scene, camera: cam, vfxList, skillIdx, resetAt: meta.peakTime + 1.2 });
+    appendPanelOverlay(rects[0], el.color, sk.key, sk.name, sk.desc);
+  }
+
+  renderAllViewports();
+  renderInteractiveBar();
+}
+
+function appendPanelOverlay(rect, color, badgeKey, title, desc) {
+  const el = document.createElement('div');
+  el.className = 'panel-frame';
+  el.style.cssText = `left:${rect.x}px; top:${rect.y}px; width:${rect.w}px; height:${rect.h}px; --c:${color};`;
+  el.innerHTML = `
+    <div class="panel-badge"><span class="panel-key">${badgeKey}</span><span>${title}</span></div>
+    <div class="panel-footer">
+      <div class="panel-name">${title}</div>
+      <div class="panel-desc">${desc}</div>
+    </div>
+  `;
+  overlayRoot.appendChild(el);
+}
+
+function renderAllViewports() {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  renderer.setScissorTest(false);
+  renderer.setClearColor(0x0b0f18, 1);
+  renderer.clear();
+  renderer.setScissorTest(true);
+
+  for (const vp of viewports) {
+    const { x, y, w, h } = vp.rect;
+    // WebGL viewport Y is measured from bottom-left!
+    const glY = H - y - h;
+    renderer.setViewport(x, glY, w, h);
+    renderer.setScissor(x, glY, w, h);
+    renderer.render(vp.scene, vp.camera);
+  }
+}
+
+function renderInteractiveBar() {
+  if (isCapture) return;
+  const el = ELEMENTS[elemId];
+  const modeButtons = [
+    { id: 'skill_sheet', label: '⚡ 5 Chiêu Thức' },
+    { id: 'character', label: '🧍 4 Góc Nhân Vật 3D' },
+    { id: 'weapon', label: '⚔ 4 Góc Vũ Khí 3D' }
+  ];
+  interactiveBar.innerHTML = `
+    ${ELEMENT_ORDER.map((id) => `<button class="ib-btn ${id === elemId ? 'active' : ''}" style="--c:${ELEMENTS[id].color}" data-el="${id}">${ELEMENTS[id].name}</button>`).join('')}
+    <span class="ib-sep"></span>
+    ${modeButtons.map((m) => `<button class="ib-btn ${m.id === mode ? 'active' : ''}" style="--c:${el.color}" data-mode="${m.id}">${m.label}</button>`).join('')}
+    <span class="ib-sep"></span>
+    <button class="ib-btn" id="btn-replay-vfx">↻ Diễn lại chiêu</button>
+    <a class="ib-btn" href="/" style="text-decoration:none;">← Về Game 3D</a>
+  `;
+  interactiveBar.querySelectorAll('[data-el]').forEach((b) => {
+    b.addEventListener('click', () => { elemId = b.dataset.el; rebuildStudio(); });
+  });
+  interactiveBar.querySelectorAll('[data-mode]').forEach((b) => {
+    b.addEventListener('click', () => { mode = b.dataset.mode; rebuildStudio(); });
+  });
+  document.getElementById('btn-replay-vfx')?.addEventListener('click', () => rebuildStudio());
+}
+
+window.addEventListener('resize', () => rebuildStudio());
+rebuildStudio();
+
+// Smooth live animation loop when browsing interactively (frozen at peak frame in capture mode!)
+if (!isCapture) {
+  let lastT = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    animTime += dt;
+    for (const vp of viewports) {
+      if (vp.spinObj) vp.spinObj.rotation.y += dt * 0.7;
+    }
+    renderAllViewports();
+  }
+  requestAnimationFrame(loop);
+} else {
+  // Signal readiness cleanly for headless capture
+  window.__STUDIO_READY__ = true;
+}

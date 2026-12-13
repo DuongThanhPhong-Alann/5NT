@@ -40,16 +40,19 @@ export const ELEMENTS = {
     fashionStyle: 'Giáp phiến đá chạm khắc hình học, viền kim loại vàng bóng, áo cổ đứng đen-trắng sắc gọn.',
     primaryArt: './assets/characters/01_he_kim_nam_kiem_si.jpg',
     turnaroundArt: './assets/turnarounds/01_kim_turnaround.jpg',
+    render3dCharArt: './assets/renders_3d/characters/render3d_char_01_kim.png',
     weaponSheet: './assets/weapons/01_bo_5_kiem_he_kim.jpg',
     weaponMultiAngleArt: './assets/weapons_multiangle/01_kiem_kim_multiangle.jpg',
+    render3dWeaponArt: './assets/renders_3d/weapons/render3d_weapon_01_kim.png',
+    skillsSheetArt: './assets/skills/skills_01_kim.png',
     stoneLore: 'Viên đá Hệ Kim màu vàng kết tinh từ tinh hoa Đỉnh Đá Mẹ (Motherstone Peak), sở hữu các giác cắt sắc như lưỡi kiếm và khả năng ngưng tụ giáp đá vàng tức thì.',
     stats: { attack: 92, defense: 80, support: 60, agility: 84 },
     skills: [
-      { key: '1', type: 'basic', name: 'Thạch Kiếm Trảm', cooldown: 0.7, desc: 'Vung thanh Kiếm Đá chém luồng kim quang sắc bén về phía trước.' },
-      { key: '2', type: 'tactical', name: 'Hoàng Kim Phi Đao', cooldown: 2.5, desc: 'Phóng 5 mảnh đá bọc vàng xoay tít theo hình quạt xuyên phá mục tiêu.' },
-      { key: '3', type: 'shield', name: 'Thạch Giáp Đỉnh Đá Mẹ', cooldown: 5.0, desc: 'Ngưng tụ 6 phiến đá vàng xoay quanh thân tạo hộ thuẫn kim thạch.' },
-      { key: 'Q', type: 'aoe', name: 'Đỉnh Đá Mẹ Phán Quyết', cooldown: 6.5, desc: 'Cắm kiếm triệu hồi vòng trụ kiếm đá vàng trồi lên hất tung kẻ địch.' },
-      { key: 'R', type: 'ultimate', name: 'Kim Thạch Vạn Kiếm Quy Tông', cooldown: 11.0, desc: 'Kích hoạt Đá Hệ Kim vàng giáng cơn mưa kiếm và cột ánh kim chấn thiên.' }
+      { key: '1', type: 'crossSlash', name: 'Hoàng Kim Thập Tự Trảm', cooldown: 0.65, desc: 'Vung Kiếm Đá chém 2 đường sáng chữ X vàng – hắc diện thạch xé gió lao tới.' },
+      { key: '2', type: 'blinkDash', name: 'Thuấn Bộ Kiếm Ảnh', cooldown: 2.8, desc: 'Lướt biến ảnh 10m về phía trước, để lại 3 tàn ảnh kiếm quang vàng chém cắt dọc đường.' },
+      { key: '3', type: 'flyingSwords', name: 'Thạch Kiếm Luân Hồi', cooldown: 4.6, desc: 'Triệu hồi 6 phi kiếm đá-vàng xếp cánh quạt sau lưng rồi phóng liên thanh xuyên phá phía trước.' },
+      { key: 'Q', type: 'colossalCleave', name: 'Cự Thạch Trảm Thiên', cooldown: 6.8, desc: 'Ngưng tụ Cự Kiếm Đá 8m bổ thẳng từ trên cao xuống xé toạc khe kim quang dài 12m.' },
+      { key: 'R', type: 'motherstoneJudgment', name: 'Đỉnh Đá Mẹ Phán Quyết', cooldown: 11.5, desc: 'Mở thiên ấn vàng giáng Thần Kiếm Đỉnh Đá Mẹ khổng lồ 16m kèm 12 trụ tinh thể bùng nổ.' }
     ]
   },
   moc: {
@@ -93,16 +96,19 @@ export const ELEMENTS = {
     fashionStyle: 'Lụa xếp tầng dáng lá và cánh hoa màu lục bảo – trắng kem, dây leo sống thêu chỉ vàng thanh thoát.',
     primaryArt: './assets/characters/02_he_moc_nu_phap_su.jpg',
     turnaroundArt: './assets/turnarounds/02_moc_turnaround.jpg',
+    render3dCharArt: './assets/renders_3d/characters/render3d_char_02_moc.png',
     weaponSheet: './assets/weapons/02_bo_5_truong_he_moc.jpg',
     weaponMultiAngleArt: './assets/weapons_multiangle/02_truong_moc_multiangle.jpg',
+    render3dWeaponArt: './assets/renders_3d/weapons/render3d_weapon_02_moc.png',
+    skillsSheetArt: './assets/skills/skills_02_moc.png',
     stoneLore: 'Viên đá Hệ Mộc màu xanh lá trong suốt như ngọc lục bảo, nuôi dưỡng dòng chảy sự sống bất tận từ Cây Thế Giới và xua tan ô uế của Ác Mộng.',
     stats: { attack: 72, defense: 74, support: 98, agility: 80 },
     skills: [
-      { key: '1', type: 'basic', name: 'Diệp Quang Tiễn', cooldown: 0.75, desc: 'Vung Trượng Phép bắn luồng lá xanh phát sáng và phấn hoa về phía trước.' },
-      { key: '2', type: 'tactical', name: 'Dây Leo Trói Buộc', cooldown: 3.0, desc: 'Triệu hồi dây leo sống vươn dài phía trước trói chặt và làm chậm kẻ địch.' },
-      { key: '3', type: 'shield', name: 'Hương Rừng Thanh Tẩy', cooldown: 4.5, desc: 'Tỏa vòng hoa lá lục bảo xoay quanh cơ thể hồi phục và xua tan Ác Mộng.' },
-      { key: 'Q', type: 'aoe', name: 'Vườn Hoa Sinh Mệnh', cooldown: 7.0, desc: 'Tạo kết giới thiên nhiên nở rộ hoa lá xanh hỗ trợ đồng đội diện rộng.' },
-      { key: 'R', type: 'ultimate', name: 'Cây Thế Giới Giáng Lâm', cooldown: 11.5, desc: 'Thức tỉnh Đá Hệ Mộc xanh lá dựng đại thụ ánh sáng kèm đàn bướm phát quang.' }
+      { key: '1', type: 'bloomSeed', name: 'Hạt Giống Nở Rộ', cooldown: 0.75, desc: 'Phóng hạt sáng vòng cung chạm đất nở bung khóm hoa gai lục bảo tỏa phấn chữa lành.' },
+      { key: '2', type: 'thornWall', name: 'Tường Gai Trường Sinh', cooldown: 3.4, desc: 'Dựng hàng rào dây leo sống & hoa gai 3D rộng 8m uốn lượn chặn ngang trước mặt.' },
+      { key: '3', type: 'healingSanctuary', name: 'Suối Nguồn Thanh Tẩy', cooldown: 5.5, desc: 'Tạo Vòm Thánh Đường Hoa Sen cùng suối phấn hoa vàng-lục hồi phục và thanh tẩy Hắc Ám.' },
+      { key: 'Q', type: 'ancientRoots', name: 'Cánh Đồng Rễ Cổ Thụ', cooldown: 7.0, desc: 'Phóng 6 nhánh rễ đại thụ 3D bò lan 14m, trồi tua dây leo xoắn trói chặt kẻ địch.' },
+      { key: 'R', type: 'worldTreeGenesis', name: 'Cây Thế Giới Khởi Nguyên', cooldown: 12.0, desc: 'Dựng Cây Thế Giới cao 15m bộ rễ tỏa sáng rộng 14m rải mưa lá lục bảo và 18 linh điệp.' }
     ]
   },
   thuy: {
@@ -146,16 +152,19 @@ export const ELEMENTS = {
     fashionStyle: 'Giáp vảy ánh xà cừ xanh sapphire – trắng ngọc trai, dải lụa vây cá mềm mại điểm san hô biển.',
     primaryArt: './assets/characters/03_he_thuy_nu_chien_binh.jpg',
     turnaroundArt: './assets/turnarounds/03_thuy_turnaround.jpg',
+    render3dCharArt: './assets/renders_3d/characters/render3d_char_03_thuy.png',
     weaponSheet: './assets/weapons/03_bo_5_dinh_ba_he_thuy.jpg',
     weaponMultiAngleArt: './assets/weapons_multiangle/03_dinh_ba_thuy_multiangle.jpg',
+    render3dWeaponArt: './assets/renders_3d/weapons/render3d_weapon_03_thuy.png',
+    skillsSheetArt: './assets/skills/skills_03_thuy.png',
     stoneLore: 'Viên đá Hệ Thủy màu xanh dương giọt lệ chứa xoáy đại dương thu nhỏ bên trong, ban quyền năng điều khiển sông ngòi và đại dương vô tận.',
     stats: { attack: 86, defense: 78, support: 84, agility: 90 },
     skills: [
-      { key: '1', type: 'basic', name: 'Thương Hải Xung Kích', cooldown: 0.75, desc: 'Đâm Đinh Ba phóng luồng xoáy nước xanh sắc lẹm về phía trước.' },
-      { key: '2', type: 'tactical', name: 'Lướt Sóng Bạch Triều', cooldown: 2.8, desc: 'Lướt nhanh về phía trước trên ngọn sóng đại dương tung bọt trắng xóa.' },
-      { key: '3', type: 'shield', name: 'Bọt Biển Hộ Thể', cooldown: 5.0, desc: 'Tạo bong bóng pha lê đại dương xoay quanh bảo vệ và đẩy lùi kẻ áp sát.' },
-      { key: 'Q', type: 'aoe', name: 'Thủy Triều Luân Chuyển', cooldown: 6.5, desc: 'Xoay Đinh Ba tạo xoáy nước đại dương cuốn bay bóng tối kèm mưa pha lê.' },
-      { key: 'R', type: 'ultimate', name: 'Đại Dương Nộ Triều', cooldown: 11.0, desc: 'Thức tỉnh Đá Hệ Thủy xanh dương triệu hồi cột sóng thần Hải Vương Leviathan.' }
+      { key: '1', type: 'tripleHydroLance', name: 'Đinh Ba Liên Hoàn Thích', cooldown: 0.7, desc: 'Phóng liên hoàn 3 mũi thương nước xoắn ốc nối tiếp tốc độ cao xuyên thẳng phía trước.' },
+      { key: '2', type: 'tidalSurf', name: 'Lướt Sóng Bạch Triều', cooldown: 2.9, desc: 'Cưỡi ngọn sóng đại dương 3D cuộn bọt trắng lướt trượt 11m về phía trước.' },
+      { key: '3', type: 'twinWaterDragons', name: 'Thủy Long Song Quyển', cooldown: 5.0, desc: 'Triệu hồi 2 con Rồng Nước 3D sapphire quấn xoắn ốc lao thẳng 16m càn quét địch.' },
+      { key: 'Q', type: 'geyserPlunge', name: 'Thủy Trụ Phóng Không', cooldown: 6.5, desc: 'Bắn vòi rồng nước đẩy nhân vật bay vút lên cao 7m rồi lao xuống kích nổ sóng xoáy.' },
+      { key: 'R', type: 'leviathanTsunami', name: 'Sóng Thần Leviathan', cooldown: 11.5, desc: 'Dựng Bức Tường Sóng Thần cao 9m rộng 20m cuộn trào cùng Thủy Long Leviathan chồm lên.' }
     ]
   },
   hoa: {
@@ -199,16 +208,19 @@ export const ELEMENTS = {
     fashionStyle: 'Giáp hắc diện thạch bất đối xứng màu đỏ thẫm – than đen – vàng nóng chảy, áo choàng viền tàn lửa.',
     primaryArt: './assets/characters/04_he_hoa_nam_cung_thu.jpg',
     turnaroundArt: './assets/turnarounds/04_hoa_turnaround.jpg',
+    render3dCharArt: './assets/renders_3d/characters/render3d_char_04_hoa.png',
     weaponSheet: './assets/weapons/04_bo_5_cung_he_hoa.jpg',
     weaponMultiAngleArt: './assets/weapons_multiangle/04_cung_hoa_multiangle.jpg',
+    render3dWeaponArt: './assets/renders_3d/weapons/render3d_weapon_04_hoa.png',
+    skillsSheetArt: './assets/skills/skills_04_hoa.png',
     stoneLore: 'Viên đá Hệ Hỏa màu đỏ núi lửa rạn mạch dung nham, lưu giữ trái tim ngọn lửa nguyên thủy từ trung tâm Ngũ Hỏa Sơn (Ignis Caldera).',
     stats: { attack: 98, defense: 68, support: 62, agility: 92 },
     skills: [
-      { key: '1', type: 'basic', name: 'Liệt Diễm Tiễn', cooldown: 0.65, desc: 'Giương Cung Thần bắn mũi tên lửa mặt trời tốc độ cao xuyên không gian.' },
-      { key: '2', type: 'tactical', name: 'Tam Hỏa Liên Xạ', cooldown: 2.6, desc: 'Bắn loạt 3 mũi tên lửa dung nham theo hình rẻ quạt thiêu rụi màn đêm.' },
-      { key: '3', type: 'shield', name: 'Vòng Lửa Tro Tàn', cooldown: 4.8, desc: 'Bừng cháy vòng lửa xoay quanh thân đốt cháy mọi thế lực Hắc Ám áp sát.' },
-      { key: 'Q', type: 'aoe', name: 'Mưa Tên Phượng Hoàng', cooldown: 6.8, desc: 'Bắn mũi tên phượng hoàng lên trời tạo trận mưa tên lửa giáng xuống phía trước.' },
-      { key: 'R', type: 'ultimate', name: 'Ngũ Sơn Bùng Nổ', cooldown: 11.5, desc: 'Kích hoạt Đá Hệ Hỏa đỏ triệu hồi hỏa trụ thái dương từ 5 ngọn núi lửa.' }
+      { key: '1', type: 'solarSpiralShot', name: 'Thái Dương Xuyên Tâm Tiễn', cooldown: 0.65, desc: 'Bắn mũi tên lửa mặt trời xoáy tia nắng siêu thanh kèm các vòng sốc nhiệt giữa không trung.' },
+      { key: '2', type: 'phoenixBackflip', name: 'Phượng Vũ Hậu Nhảy', cooldown: 3.0, desc: 'Nhào lộn bật lùi 7m né đòn đồng thời rải 3 quả cầu dung nham nổ cháy rực phía trước.' },
+      { key: '3', type: 'solarRailbeam', name: 'Tia Nắng Xuyên Không', cooldown: 5.2, desc: 'Giương cung phóng chùm tia Phượng Hoàng mặt trời dài 32m quấn dải lửa kép xuyên phá.' },
+      { key: 'Q', type: 'phoenixSwoop', name: 'Hỏa Phượng Hoàng Giáng Thế', cooldown: 7.0, desc: 'Triệu hồi Chim Phượng Hoàng Lửa 3D vỗ cánh khổng lồ bay sà 22m thiêu rụi mặt đất.' },
+      { key: 'R', type: 'fiveVolcanoes', name: 'Ngũ Hỏa Sơn Phun Trào', cooldown: 12.0, desc: 'Dựng 5 ngọn núi lửa vây quanh 1 núi trung tâm bắn 18 quả bom dung nham parabol rực trời.' }
     ]
   },
   tho: {
@@ -252,16 +264,19 @@ export const ELEMENTS = {
     fashionStyle: 'Trang phục du mục sa mạc nâu đất – vàng cát phối giáp đồng cổ và khăn thắt lưng xanh ngọc ốc đảo.',
     primaryArt: './assets/characters/05_he_tho_nam_dau_si.jpg',
     turnaroundArt: './assets/turnarounds/05_tho_turnaround.jpg',
+    render3dCharArt: './assets/renders_3d/characters/render3d_char_05_tho.png',
     weaponSheet: './assets/weapons/05_bo_5_bua_he_tho.jpg',
     weaponMultiAngleArt: './assets/weapons_multiangle/05_bua_tho_multiangle.jpg',
+    render3dWeaponArt: './assets/renders_3d/weapons/render3d_weapon_05_tho.png',
+    skillsSheetArt: './assets/skills/skills_05_tho.png',
     stoneLore: 'Viên đá Hệ Thổ màu nâu vững chãi khắc phù văn địa mạch, kết nối nhịp đập bền bỉ bất khuất của Đất Mẹ vùng Terrasand Oasis.',
     stats: { attack: 88, defense: 98, support: 76, agility: 68 },
     skills: [
-      { key: '1', type: 'basic', name: 'Trọng Chùy Phá Thạch', cooldown: 0.85, desc: 'Vung Búa Chiến giáng sóng đất hất tung cát vàng và mảnh đá phía trước.' },
-      { key: '2', type: 'tactical', name: 'Bão Cát Ốc Đảo', cooldown: 3.0, desc: 'Quay búa tạo cơn lốc cát hổ phách đẩy văng kẻ thù xung quanh.' },
-      { key: '3', type: 'shield', name: 'Khiên Đất Mẹ Bất Hoại', cooldown: 5.2, desc: 'Triệu hồi 5 khối đá cổ văn nâu hổ phách lơ lửng quay quanh bảo vệ cơ thể.' },
-      { key: 'Q', type: 'aoe', name: 'Địa Chấn Hẻm Núi', cooldown: 6.8, desc: 'Đập búa chấn địa làm trồi lên vòng trụ đá nhọn và sóng địa chấn mạnh mẽ.' },
-      { key: 'R', type: 'ultimate', name: 'Đất Mẹ Chấn Thiên', cooldown: 12.0, desc: 'Thức tỉnh Đá Hệ Thổ nâu dựng đại địa trận đồ và mưa thiên thạch đất mẹ.' }
+      { key: '1', type: 'fissureSmash', name: 'Trọng Chùy Liệt Địa', cooldown: 0.85, desc: 'Nện búa xé toạc vết nứt địa chấn phát sáng dài 13m cùng hai hàng răng đá sa thạch.' },
+      { key: '2', type: 'meteorLeapSlam', name: 'Nhảy Búa Thiên Thạch', cooldown: 3.5, desc: 'Bật nhảy vọt 9m lên cao rồi giáng búa tạo hố nứt địa chấn hất văng 10 tảng đá lớn.' },
+      { key: '3', type: 'sandstoneBastion', name: 'Thành Lũy Sa Thạch', cooldown: 5.5, desc: 'Dựng Bức Tường Pháo Đài Cự Thạch Đồng Cổ vòng cung rộng 9m khắc phù văn đất mẹ.' },
+      { key: 'Q', type: 'quicksandFists', name: 'Vực Cát Lún Ốc Đảo', cooldown: 7.2, desc: 'Mở vực xoáy cát hổ phách rộng 10m phía trước triệu hồi 4 Bàn Tay Đá Khổng Lồ nghiền nát.' },
+      { key: 'R', type: 'titanHammerDrop', name: 'Đất Mẹ Thái Cổ Cự Chùy', cooldown: 12.5, desc: 'Triệu hồi Thần Chùy Khổng Lồ 14m từ hư không bổ nát mặt đất tạo khe nứt vàng & mưa đá.' }
     ]
   }
 };
