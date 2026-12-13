@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ngũ Hành Khởi Nguyên — Hành Trình Đẩy Lùi Hắc Ám</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Cinzel+Decorative:wght@700;900&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="./assets/index-K0I5p_Tg.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CAFa9XWY.css">
+</head>
+<body>
+  <div id="app">
+    <!-- STAGE 0: TITLE SCREEN -->
+    <section id="screen-title" class="screen active">
+      <canvas id="title-bg-canvas"></canvas>
+      <div class="title-vignette"></div>
+      <div class="title-content">
+        <div class="title-crest">
+          <span class="crest-orb" style="--c:#f5c542"></span>
+          <span class="crest-orb" style="--c:#2ecc71"></span>
+          <span class="crest-orb" style="--c:#2998ff"></span>
+          <span class="crest-orb" style="--c:#ff4733"></span>
+          <span class="crest-orb" style="--c:#c68346"></span>
+        </div>
+        <p class="title-eyebrow">SỬ THI PHIÊU LƯU THẾ GIỚI MỞ 3D</p>
+        <h1 class="game-logo">NGŨ HÀNH KHỞI NGUYÊN</h1>
+        <p class="title-sub">Hành Trình Năm Viên Đá Thần Đẩy Lùi Thế Lực Hắc Ám</p>
+        <div class="title-actions">
+          <button id="btn-start-game" class="btn-primary-gold">
+            <span class="btn-glow"></span>
+            <span>BẮT ĐẦU HÀNH TRÌNH</span>
+          </button>
+          <button id="btn-skip-to-select" class="btn-ghost">
+            Vào thẳng Chọn Nhân Vật
+          </button>
+        </div>
+        <p class="title-hint">Khuyên bật âm thanh để thưởng thức nhạc nền & đoạn phim mở đầu thời nguyên thủy</p>
+      </div>
+    </section>
+
+    <!-- STAGE 1: PRIMORDIAL INTRO CINEMATIC -->
+    <section id="screen-intro" class="screen">
+      <canvas id="intro-canvas"></canvas>
+      <div class="cinema-letterbox top">
+        <div class="cinema-top-bar">
+          <div class="cinema-chapter-badge" id="intro-chapter-badge">CHƯƠNG MỞ ĐẦU • THỜI NGUYÊN THỦY</div>
+          <div class="cinema-controls">
+            <button id="btn-intro-pause" class="cinema-btn">Tạm dừng</button>
+            <button id="btn-intro-mute" class="cinema-btn">Âm thanh: Bật</button>
+            <button id="btn-intro-skip" class="cinema-btn skip">Bỏ qua phim ⏭</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6 Dark Villains Dramatic Showcase during Act 1 & Act 6 -->
+      <div id="intro-villains-overlay" class="intro-villains-overlay hidden"></div>
+
+      <!-- Realm Landmark Overlay Cards during Act 4 -->
+      <div id="intro-realm-cards" class="intro-realm-cards hidden"></div>
+
+      <!-- 5 Stones Showcase Overlay during Act 2 -->
+      <div id="intro-stones-overlay" class="intro-stones-overlay hidden">
+        <img src="./assets/stones/bo_5_vien_da_ngu_hanh.jpg" alt="5 Viên Đá Nguyên Tố" />
+        <div class="stones-caption-row">
+          <span style="--c:#f5c542">KIM • VÀNG</span>
+          <span style="--c:#2ecc71">MỘC • XANH LÁ</span>
+          <span style="--c:#2998ff">THỦY • XANH DƯƠNG</span>
+          <span style="--c:#ff4733">HỎA • ĐỎ</span>
+          <span style="--c:#c68346">THỔ • NÂU</span>
+        </div>
+      </div>
+
+      <div class="cinema-letterbox bottom">
+        <div class="cinema-subtitle-wrap">
+          <h2 id="intro-act-title" class="intro-act-title"></h2>
+          <p id="intro-subtitle" class="intro-subtitle"></p>
+        </div>
+        <div class="cinema-timeline">
+          <div class="cinema-timeline-track" id="intro-timeline-track">
+            <div class="cinema-timeline-fill" id="intro-timeline-fill"></div>
+          </div>
+          <div class="cinema-act-dots" id="intro-act-dots"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 2: CHARACTER SELECTION -->
+    <section id="screen-select" class="screen">
+      <canvas id="select-bg-canvas"></canvas>
+      <div class="select-overlay-gradient"></div>
+
+      <header class="select-header">
+        <div>
+          <span class="select-step-tag">BƯỚC 1 / 2 • THỨC TỈNH NGUYÊN TỐ</span>
+          <h2 class="select-title">CHỌN NGƯỜI ĐƯỢC CHỌN NGŨ HÀNH</h2>
+        </div>
+        <div class="select-header-actions">
+          <button id="btn-replay-intro" class="btn-mini">↺ Xem lại phim mở đầu</button>
+          <button id="btn-select-mute" class="btn-mini">🔊 Âm thanh</button>
+        </div>
+      </header>
+
+      <main class="select-layout">
+        <!-- Left: 5 Elemental Orbs -->
+        <aside class="element-picker" id="element-picker"></aside>
+
+        <!-- Center: Genshin Character Showcase -->
+        <div class="character-stage">
+          <div class="character-aura" id="character-aura"></div>
+          <div class="character-frame" id="character-frame">
+            <img id="char-primary-img" class="char-art-img" alt="Nhân vật chính" />
+            <div id="char-alt-crop" class="char-alt-crop hidden"></div>
+          </div>
+          <div class="gender-switcher">
+            <button id="btn-gender-primary" class="gender-btn active">Tạo hình Chính</button>
+            <button id="btn-gender-alt" class="gender-btn">Bản Giới tính 2</button>
+          </div>
+          <div class="character-badge-bar" id="character-badge-bar"></div>
+        </div>
+
+        <!-- Right: Detailed Info, Weapons, Elemental Stone & Start -->
+        <aside class="character-inspector">
+          <div class="inspector-tabs">
+            <button class="insp-tab active" data-tab="overview">Hồ sơ & Kỹ năng</button>
+            <button class="insp-tab" data-tab="weapons">5 Cấp Vũ Khí</button>
+            <button class="insp-tab" data-tab="stone">Đá Nguyên Tố</button>
+          </div>
+
+          <div class="inspector-body" id="inspector-body"></div>
+
+          <div class="launch-panel">
+            <label class="hero-name-label" for="hero-name-input">Danh xưng nhân vật của bạn</label>
+            <input id="hero-name-input" class="hero-name-input" type="text" maxlength="24" placeholder="Nhập tên nhân vật..." />
+            <button id="btn-enter-capital" class="btn-primary-gold full-width">
+              <span class="btn-glow"></span>
+              <span>ĐẶT CHÂN ĐẾN THÁNH ĐÔ NGUYÊN TỐ →</span>
+            </button>
+          </div>
+        </aside>
+      </main>
+    </section>
+
+    <!-- STAGE 3: PLAYABLE 3D HOLY ELEMENTAL CAPITAL -->
+    <section id="screen-world" class="screen">
+      <div id="world-3d-mount"></div>
+
+      <!-- Arrival Banner -->
+      <div id="location-banner" class="location-banner hidden">
+        <div class="banner-ornament">✦ ✦ ✦</div>
+        <h1 class="banner-title">THÁNH ĐÔ NGUYÊN TỐ</h1>
+        <p class="banner-sub">LUMINARIA SANCTUM • Lãnh Địa Ngai Vàng Tộc Ánh Sáng</p>
+      </div>
+
+      <!-- Top-Left HUD: Minimap + Quest Tracker -->
+      <div class="hud-top-left">
+        <div class="minimap-shell">
+          <canvas id="minimap-canvas" width="168" height="168"></canvas>
+          <span class="minimap-compass n">B</span>
+          <span class="minimap-compass s">N</span>
+          <span class="minimap-compass e">Đ</span>
+          <span class="minimap-compass w">T</span>
+          <div class="minimap-label">Thánh Đô Nguyên Tố</div>
+        </div>
+
+        <div class="quest-box" id="quest-box">
+          <div class="quest-header">
+            <span class="quest-diamond">◆</span>
+            <span>NHIỆM VỤ CHÍNH TUYẾN</span>
+          </div>
+          <div class="quest-title" id="quest-title"></div>
+          <ul class="quest-steps" id="quest-steps"></ul>
+        </div>
+      </div>
+
+      <!-- Top-Right HUD: Quick Controls -->
+      <div class="hud-top-right">
+        <button id="btn-world-map" class="hud-pill gold-accent">🗺 Bản Đồ 5 Vương Quốc (M)</button>
+        <button id="btn-speed-stride" class="hud-pill">⚡ Lướt Nhanh (F): Tắt</button>
+        <button id="btn-open-codex" class="hud-pill">📖 Cẩm nang (C)</button>
+        <button id="btn-change-hero" class="hud-pill">✦ Đổi Hệ</button>
+        <button id="btn-world-intro" class="hud-pill">▶ Phim</button>
+        <button id="btn-world-mute" class="hud-pill">🔊</button>
+      </div>
+
+      <!-- Center Interaction Prompt -->
+      <div id="interact-prompt" class="interact-prompt hidden">
+        <span class="key-cap">E</span>
+        <span id="interact-label">Trò chuyện</span>
+      </div>
+
+      <!-- Floating Toast Notification -->
+      <div id="world-toast" class="world-toast hidden"></div>
+
+      <!-- Bottom-Left HUD: Hero Portrait & Vitals -->
+      <div class="hud-bottom-left">
+        <div class="hero-card-hud">
+          <div class="hero-avatar-ring" id="hud-avatar-ring">
+            <img id="hud-avatar-img" alt="Avatar" />
+          </div>
+          <div class="hero-meta-hud">
+            <div class="hero-name-row">
+              <span id="hud-hero-name" class="hud-hero-name"></span>
+              <span id="hud-hero-elem" class="hud-elem-pill"></span>
+            </div>
+            <div class="bar-group">
+              <div class="bar-track hp"><div class="bar-fill" style="width:100%"></div></div>
+              <div class="bar-track energy"><div id="hud-energy-fill" class="bar-fill" style="width:100%"></div></div>
+            </div>
+            <div class="hud-sub-line">
+              <span id="hud-weapon-name"></span>
+              <span>• Cấp 1</span>
+            </div>
+          </div>
+        </div>
+        <div class="controls-hint-bar">
+          <span><b>WASD</b> Di chuyển</span>
+          <span><b>Shift / F</b> Chạy / Lướt 55m/s</span>
+          <span><b>E</b> Tương tác / Qua Cổng</span>
+          <span><b>M</b> Bản Đồ 5 Vương Quốc</span>
+          <span><b>1-2-3-Q-R</b> 5 Chiêu Thức</span>
+        </div>
+      </div>
+
+      <!-- Bottom-Right HUD: Elemental Skills -->
+      <div class="hud-bottom-right">
+        <div class="skill-dock" id="skill-dock"></div>
+      </div>
+
+      <!-- Dialogue Modal (Genshin Visual Novel Style + Optional Villain Briefing Portrait) -->
+      <div id="dialogue-modal" class="dialogue-modal hidden">
+        <div class="dialogue-box">
+          <div id="dialogue-portrait-wrap" class="dialogue-portrait-wrap hidden">
+            <img id="dialogue-portrait-img" alt="Chân dung" />
+            <span id="dialogue-portrait-tag" class="dialogue-portrait-tag"></span>
+          </div>
+          <div class="dialogue-main-col">
+            <div class="dialogue-speaker-row">
+              <span class="dialogue-speaker" id="dialogue-speaker"></span>
+              <span class="dialogue-role" id="dialogue-role"></span>
+            </div>
+            <p class="dialogue-text" id="dialogue-text"></p>
+            <div class="dialogue-actions" id="dialogue-actions"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Codex / Concept Art Gallery Modal -->
+      <div id="codex-modal" class="codex-modal hidden">
+        <div class="codex-panel">
+          <div class="codex-header">
+            <h3>CẨM NANG THẾ GIỚI & TẠO HÌNH NGŨ HÀNH</h3>
+            <button id="btn-close-codex" class="btn-mini">✕ Đóng (Esc)</button>
+          </div>
+          <div class="codex-body" id="codex-body"></div>
+        </div>
+      </div>
+
+      <!-- World Map Fast-Travel Modal (M) -->
+      <div id="worldmap-modal" class="codex-modal hidden">
+        <div class="codex-panel worldmap-panel">
+          <div class="codex-header">
+            <h3>🗺 BẢN ĐỒ THẾ GIỚI NGŨ HÀNH — DỊCH CHUYỂN ĐẾN 6 VÙNG ĐẤT</h3>
+            <button id="btn-close-worldmap" class="btn-mini">✕ Đóng (Esc / M)</button>
+          </div>
+          <div class="codex-body" id="worldmap-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fullscreen Transition Curtain -->
+    <div id="transition-curtain" class="transition-curtain"></div>
+  </div>
+
+</body>
+</html>

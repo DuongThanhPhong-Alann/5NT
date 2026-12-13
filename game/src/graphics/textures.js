@@ -1,0 +1,727 @@
+import * as THREE from 'three';
+
+/**
+ * Generates high-craft procedural PBR textures (Albedo, Bump/Normal, Roughness, Foliage Alpha,
+ * Anime Face, Stained Glass) and extracts individual crystal sprites from the real 5-Stones artwork.
+ */
+
+export function createGlowSpriteTexture(innerColor = '#ffffff', midColor = '#ffe082', outerColor = 'rgba(255,190,60,0)') {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 2, 128, 128, 126);
+  g.addColorStop(0, innerColor);
+  g.addColorStop(0.28, midColor);
+  g.addColorStop(0.65, outerColor);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createMarblePBR() {
+  const size = 1024;
+  const cColor = document.createElement('canvas');
+  const cBump = document.createElement('canvas');
+  cColor.width = cBump.width = size;
+  cColor.height = cBump.height = size;
+  const ctx = cColor.getContext('2d');
+  const btx = cBump.getContext('2d');
+
+  // Rich warm Carrara marble base
+  const g = ctx.createRadialGradient(512, 512, 40, 512, 512, 520);
+  g.addColorStop(0, '#fbf6eb');
+  g.addColorStop(0.55, '#eee5d4');
+  g.addColorStop(1, '#ddd0b7');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  btx.fillStyle = '#c8c8c8';
+  btx.fillRect(0, 0, size, size);
+
+  // Subtle organic marble veining
+  for (let i = 0; i < 80; i++) {
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(170, 152, 122, 0.22)' : 'rgba(255, 252, 244, 0.35)';
+    ctx.lineWidth = 1 + Math.random() * 2.5;
+    btx.strokeStyle = 'rgba(145, 145, 145, 0.28)';
+    btx.lineWidth = 1.5;
+
+    ctx.beginPath();
+    btx.beginPath();
+    let x = Math.random() * size;
+    let y = Math.random() * size;
+    ctx.moveTo(x, y);
+    btx.moveTo(x, y);
+    for (let s = 0; s < 6; s++) {
+      x += (Math.random() - 0.5) * 140;
+      y += (Math.random() - 0.5) * 140;
+      ctx.lineTo(x, y);
+      btx.lineTo(x, y);
+    }
+    ctx.stroke();
+    btx.stroke();
+  }
+
+  // Carved concentric stone tile grout + gleaming gold inlays
+  [115, 210, 315, 420, 488].forEach((r, idx) => {
+    ctx.strokeStyle = idx % 2 === 0 ? '#d8a63c' : 'rgba(155, 138, 108, 0.55)';
+    ctx.lineWidth = idx % 2 === 0 ? 6 : 2.5;
+    ctx.beginPath();
+    ctx.arc(512, 512, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    btx.strokeStyle = '#555555';
+    btx.lineWidth = 4;
+    btx.beginPath();
+    btx.arc(512, 512, r, 0, Math.PI * 2);
+    btx.stroke();
+  });
+
+  // 20 radiating stone joints
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(216, 166, 60, 0.52)' : 'rgba(150, 135, 110, 0.36)';
+    ctx.lineWidth = i % 2 === 0 ? 3.5 : 2;
+    ctx.beginPath();
+    ctx.moveTo(512 + Math.cos(a) * 115, 512 + Math.sin(a) * 115);
+    ctx.lineTo(512 + Math.cos(a) * 500, 512 + Math.sin(a) * 500);
+    ctx.stroke();
+
+    btx.strokeStyle = '#686868';
+    btx.lineWidth = 3;
+    btx.beginPath();
+    btx.moveTo(512 + Math.cos(a) * 115, 512 + Math.sin(a) * 115);
+    btx.lineTo(512 + Math.cos(a) * 500, 512 + Math.sin(a) * 500);
+    btx.stroke();
+  }
+
+  // Ornate Sacred 5-Point Golden Sun Compass at center
+  ctx.strokeStyle = '#e3b03b';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  for (let i = 0; i <= 5; i++) {
+    const a = ((i * 2) % 5) / 5 * Math.PI * 2 - Math.PI / 2;
+    const x = 512 + Math.cos(a) * 108;
+    const y = 512 + Math.sin(a) * 108;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  const map = new THREE.CanvasTexture(cColor);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const bumpMap = new THREE.CanvasTexture(cBump);
+  bumpMap.anisotropy = 8;
+  return { map, bumpMap };
+}
+
+export function createStonePillarPBR() {
+  const c = document.createElement('canvas');
+  const b = document.createElement('canvas');
+  c.width = b.width = 512;
+  c.height = b.height = 512;
+  const ctx = c.getContext('2d');
+  const btx = b.getContext('2d');
+
+  ctx.fillStyle = '#f2ebdc';
+  ctx.fillRect(0, 0, 512, 512);
+  btx.fillStyle = '#a0a0a0';
+  btx.fillRect(0, 0, 512, 512);
+
+  // Classical vertical fluting channels
+  const flutes = 16;
+  const w = 512 / flutes;
+  for (let i = 0; i < flutes; i++) {
+    const x = i * w;
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, '#d8ccb4');
+    g.addColorStop(0.5, '#fbf7ee');
+    g.addColorStop(1, '#d8ccb4');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, w, 512);
+
+    const gb = btx.createLinearGradient(x, 0, x + w, 0);
+    gb.addColorStop(0, '#555');
+    gb.addColorStop(0.5, '#efefef');
+    gb.addColorStop(1, '#555');
+    btx.fillStyle = gb;
+    btx.fillRect(x, 0, w, 512);
+  }
+
+  // Gold horizontal relief bands
+  ctx.fillStyle = '#d9a438';
+  ctx.fillRect(0, 24, 512, 16);
+  ctx.fillRect(0, 470, 512, 16);
+
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bumpMap = new THREE.CanvasTexture(b);
+  return { map, bumpMap };
+}
+
+export function createRoyalCarpetTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 1024;
+  const ctx = c.getContext('2d');
+
+  // Deep royal crimson velvet base
+  const g = ctx.createLinearGradient(0, 0, 512, 0);
+  g.addColorStop(0, '#590d16');
+  g.addColorStop(0.12, '#8b1623');
+  g.addColorStop(0.5, '#a61c2c');
+  g.addColorStop(0.88, '#8b1623');
+  g.addColorStop(1, '#590d16');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 1024);
+
+  // Woven fabric sheen grain
+  for (let i = 0; i < 6000; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,215,170,0.035)' : 'rgba(0,0,0,0.06)';
+    ctx.fillRect(Math.random() * 512, Math.random() * 1024, 3, 2);
+  }
+
+  // Embroidered gold borders
+  ctx.fillStyle = '#e8b948';
+  ctx.fillRect(28, 0, 18, 1024);
+  ctx.fillRect(466, 0, 18, 1024);
+  ctx.fillStyle = '#fff0b3';
+  ctx.fillRect(54, 0, 5, 1024);
+  ctx.fillRect(453, 0, 5, 1024);
+
+  // Repeating golden sun medallions down the center
+  ctx.strokeStyle = '#f3c654';
+  ctx.lineWidth = 5;
+  for (let y = 128; y < 1024; y += 256) {
+    ctx.beginPath();
+    ctx.arc(256, y, 64, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(256, y, 42, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let r = 0; r < 8; r++) {
+      const a = (r / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(256 + Math.cos(a) * 44, y + Math.sin(a) * 44);
+      ctx.lineTo(256 + Math.cos(a) * 76, y + Math.sin(a) * 76);
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 3.5);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createStainedGlassTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 768;
+  const ctx = c.getContext('2d');
+
+  // Luminous golden-azure celestial stained glass depicting Light + 5 Elements
+  const bg = ctx.createLinearGradient(0, 0, 0, 768);
+  bg.addColorStop(0, '#fff7cc');
+  bg.addColorStop(0.28, '#f5c542');
+  bg.addColorStop(0.55, '#3b82f6');
+  bg.addColorStop(0.82, '#1e3a8a');
+  bg.addColorStop(1, '#1e1b4b');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 768);
+
+  // Radiant sun rose at top
+  const sunG = ctx.createRadialGradient(256, 210, 12, 256, 210, 160);
+  sunG.addColorStop(0, '#ffffff');
+  sunG.addColorStop(0.45, '#fde047');
+  sunG.addColorStop(1, 'rgba(245, 197, 66, 0)');
+  ctx.fillStyle = sunG;
+  ctx.beginPath();
+  ctx.arc(256, 210, 160, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 5 Elemental colored glass medallions
+  const colors = ['#f5c542', '#2ecc71', '#2998ff', '#ff4733', '#c68346'];
+  colors.forEach((col, i) => {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    const x = 256 + Math.cos(a) * 115;
+    const y = 480 + Math.sin(a) * 115;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(x, y, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1f1912';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+  });
+
+  // Dark lead cathedral mullions
+  ctx.strokeStyle = '#231b12';
+  ctx.lineWidth = 10;
+  for (let x = 64; x < 512; x += 128) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 768);
+    ctx.stroke();
+  }
+  for (let y = 128; y < 768; y += 128) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+  ctx.strokeRect(10, 10, 492, 748);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createBarkPBR() {
+  const c = document.createElement('canvas');
+  const b = document.createElement('canvas');
+  c.width = b.width = 512;
+  c.height = b.height = 512;
+  const ctx = c.getContext('2d');
+  const btx = b.getContext('2d');
+
+  ctx.fillStyle = '#4f3523';
+  ctx.fillRect(0, 0, 512, 512);
+  btx.fillStyle = '#777';
+  btx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 420; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const h = 35 + Math.random() * 110;
+    const w = 3 + Math.random() * 8;
+    ctx.fillStyle = Math.random() > 0.5 ? '#3b2517' : '#6b4931';
+    ctx.fillRect(x, y, w, h);
+    btx.fillStyle = Math.random() > 0.5 ? '#2a2a2a' : '#d6d6d6';
+    btx.fillRect(x, y, w, h);
+  }
+
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 4);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bumpMap = new THREE.CanvasTexture(b);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(2, 4);
+  return { map, bumpMap };
+}
+
+/**
+ * Painterly Genshin-style layered botanical leaf cluster with alpha transparency!
+ * Replaces ugly low-poly spheres with rich sunlit foliage branches.
+ */
+export function createLeafClusterTexture(tintMode = 'green') {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 512, 512);
+
+  const palettes = {
+    green: ['#24592c', '#337a3a', '#489e47', '#6cc255', '#9ee06e'],
+    golden: ['#b56e1c', '#d98f24', '#f2b838', '#ffd966', '#fff0a8'],
+    blossom: ['#c95b84', '#e37ba2', '#f7a6c4', '#ffd0e2', '#fff0f6']
+  };
+  const pal = palettes[tintMode] || palettes.green;
+
+  // Draw 85 overlapping hand-painted leaves radiating in an airy cluster
+  for (let i = 0; i < 88; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const dist = Math.pow(Math.random(), 0.72) * 165;
+    const lx = 256 + Math.cos(ang) * dist;
+    const ly = 256 + Math.sin(ang) * dist;
+    const rot = ang + (Math.random() - 0.5) * 1.1;
+    const len = 34 + Math.random() * 34;
+    const wid = 16 + Math.random() * 14;
+    // Upper-left sunlit bias for painterly 3D shading!
+    const lightScore = Math.max(0, Math.min(4, Math.floor(((256 - ly) * 0.009 + 2.1) + Math.random() * 1.3)));
+
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(rot);
+    ctx.fillStyle = pal[lightScore];
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.5, 0);
+    ctx.quadraticCurveTo(0, -wid, len * 0.5, 0);
+    ctx.quadraticCurveTo(0, wid, -len * 0.5, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle sunlit leaf vein highlight
+    ctx.strokeStyle = 'rgba(255,255,220,0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.4, 0);
+    ctx.lineTo(len * 0.35, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createGrassGroundTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 512, 512);
+  g.addColorStop(0, '#4f8c42');
+  g.addColorStop(0.5, '#5da34c');
+  g.addColorStop(1, '#447a39');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 6500; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(135, 200, 92, 0.45)' : i % 3 === 1 ? 'rgba(52, 95, 42, 0.4)' : 'rgba(225, 240, 145, 0.16)';
+    ctx.fillRect(x, y, 2, 7 + Math.random() * 4);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(22, 22);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Procedural Warm European-Fantasy Cobblestone Avenue Texture (for sprawling city streets & markets)
+ */
+export function createCobbleStreetPBR() {
+  const size = 512;
+  const c = document.createElement('canvas');
+  const b = document.createElement('canvas');
+  c.width = b.width = size;
+  c.height = b.height = size;
+  const ctx = c.getContext('2d');
+  const btx = b.getContext('2d');
+
+  ctx.fillStyle = '#9a8e7a';
+  ctx.fillRect(0, 0, size, size);
+  btx.fillStyle = '#404040';
+  btx.fillRect(0, 0, size, size);
+
+  const rows = 16;
+  const cols = 12;
+  const rh = size / rows;
+  const cw = size / cols;
+
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (cw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      const x = col * cw + offset + 2;
+      const y = r * rh + 2;
+      const shade = 192 + ((r * 37 + col * 53) % 36) - 18;
+      ctx.fillStyle = `rgb(${shade + 12}, ${shade + 4}, ${shade - 12})`;
+      ctx.fillRect(x, y, cw - 4, rh - 4);
+
+      btx.fillStyle = `rgb(${180 + ((r * 19 + col * 29) % 45)}, ${180 + ((r * 19 + col * 29) % 45)}, ${180 + ((r * 19 + col * 29) % 45)})`;
+      btx.fillRect(x + 1, y + 1, cw - 6, rh - 6);
+    }
+  }
+
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(18, 18);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const bumpMap = new THREE.CanvasTexture(b);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(18, 18);
+  return { map, bumpMap };
+}
+
+/**
+ * Fantasy Timber-Frame & Stucco Building Facade Texture (Mondstadt / Liyue / Fontaine blend!)
+ */
+export function createBuildingFacadeTexture(wallHex = '#e6dcc8', accentHex = '#593e28', warmWindow = '#ffd984') {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+
+  // Plastered warm stucco upper stories + carved stone foundation lower story
+  ctx.fillStyle = wallHex;
+  ctx.fillRect(0, 0, 512, 340);
+  ctx.fillStyle = '#bfb4a0';
+  ctx.fillRect(0, 340, 512, 172);
+
+  // Stone block lines on lower shop floor
+  ctx.strokeStyle = 'rgba(90, 82, 70, 0.45)';
+  ctx.lineWidth = 3;
+  for (let y = 368; y < 512; y += 36) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+
+  // Timber beams framing stories
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(0, 0, 512, 18);
+  ctx.fillRect(0, 168, 512, 16);
+  ctx.fillRect(0, 332, 512, 18);
+  [0, 165, 335, 494].forEach((tx) => ctx.fillRect(tx, 0, 18, 340));
+
+  // Diagonal decorative timber cross-braces
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(18, 18); ctx.lineTo(165, 168);
+  ctx.moveTo(494, 18); ctx.lineTo(353, 168);
+  ctx.stroke();
+
+  // Warm Arched Windows across 2 upper floors
+  const winCols = [86, 256, 424];
+  const winRows = [68, 224];
+  winRows.forEach((wy) => {
+    winCols.forEach((wx) => {
+      // Wooden window frame
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(wx - 34, wy - 6, 68, 86);
+      // Warm sunlit/lantern interior glass glow
+      const wg = ctx.createLinearGradient(wx, wy, wx, wy + 74);
+      wg.addColorStop(0, '#6a87a8');
+      wg.addColorStop(0.55, warmWindow);
+      wg.addColorStop(1, '#f0a848');
+      ctx.fillStyle = wg;
+      ctx.fillRect(wx - 26, wy + 2, 52, 70);
+      // Window mullions
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(wx - 2, wy + 2, 4, 70);
+      ctx.fillRect(wx - 26, wy + 35, 52, 4);
+      // Sill
+      ctx.fillStyle = '#d4c8b2';
+      ctx.fillRect(wx - 38, wy + 76, 76, 8);
+    });
+  });
+
+  // Ground-floor Shop Arched Doorway + Display Windows
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(216, 392, 80, 120);
+  ctx.fillStyle = '#422c1b';
+  ctx.fillRect(224, 400, 64, 112);
+  ctx.fillStyle = '#e6b84c';
+  ctx.beginPath();
+  ctx.arc(274, 460, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  [92, 420].forEach((sx) => {
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(sx - 44, 396, 88, 72);
+    ctx.fillStyle = warmWindow;
+    ctx.fillRect(sx - 36, 404, 72, 56);
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(sx - 2, 404, 4, 56);
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createRoofTileTexture(baseHex = '#9e4738', darkHex = '#733024') {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let y = 0; y < 256; y += 22) {
+    ctx.fillStyle = darkHex;
+    ctx.fillRect(0, y, 256, 4);
+    for (let x = (y % 44 === 0 ? 0 : 12); x < 256; x += 24) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x + 12, y + 10, 11, 0, Math.PI);
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Crisp painted Genshin-inspired anime face texture mapped cleanly onto sculpted hero/NPC head!
+ */
+export function createAnimeFaceTexture({ skinTone = '#fde4cf', eyeColor = '#f5b82e', hairColor = '#e4e8f0' }) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+
+  // Smooth warm skin base with subtle nose & cheek shading
+  ctx.fillStyle = skinTone;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Face center on equirectangular sphere UV sits around u=0.5 (x=256), v=0.52 (y=266)
+  // Soft cheek blush
+  [196, 316].forEach((bx) => {
+    const bg = ctx.createRadialGradient(bx, 294, 4, bx, 294, 32);
+    bg.addColorStop(0, 'rgba(255, 130, 125, 0.34)');
+    bg.addColorStop(1, 'rgba(255, 130, 125, 0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(bx, 294, 32, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Expressive anime eyes (Left & Right)
+  [212, 300].forEach((ex, idx) => {
+    const dir = idx === 0 ? -1 : 1;
+    // Sclera white
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(ex, 260, 22, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rich gradient anime iris
+    const ig = ctx.createLinearGradient(ex, 244, ex, 276);
+    ig.addColorStop(0, '#141422');
+    ig.addColorStop(0.45, eyeColor);
+    ig.addColorStop(1, '#fff3cc');
+    ctx.fillStyle = ig;
+    ctx.beginPath();
+    ctx.ellipse(ex, 262, 14, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pupil
+    ctx.fillStyle = '#0e0e18';
+    ctx.beginPath();
+    ctx.ellipse(ex, 261, 6, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp specular eye highlights
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex - 5, 253, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ex + 5, 268, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Upper curved eyelash line
+    ctx.strokeStyle = '#1b161a';
+    ctx.lineWidth = 5.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(ex - 24, 255);
+    ctx.quadraticCurveTo(ex, 236, ex + 24, 256);
+    ctx.stroke();
+
+    // Eyebrow
+    ctx.strokeStyle = hairColor === '#e4e8f0' ? '#7a7e8a' : hairColor;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(ex - 18, 231 - dir * 2);
+    ctx.quadraticCurveTo(ex, 225, ex + 18, 231 + dir * 2);
+    ctx.stroke();
+  });
+
+  // Delicate anime nose shadow
+  ctx.fillStyle = 'rgba(175, 115, 85, 0.35)';
+  ctx.beginPath();
+  ctx.moveTo(256, 278);
+  ctx.lineTo(252, 294);
+  ctx.lineTo(258, 294);
+  ctx.closePath();
+  ctx.fill();
+
+  // Confident gentle anime smile
+  ctx.strokeStyle = '#9c5248';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(242, 316);
+  ctx.quadraticCurveTo(256, 323, 270, 316);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Loads our REAL high-resolution `bo_5_vien_da_ngu_hanh.jpg` concept art and extracts
+ * 5 individual alpha-keyed glowing crystal textures (removing the dark obsidian background
+ * cleanly so the REAL stones can fly, orbit, and cast beams in 3D space!).
+ */
+export function loadExtractedElementalStoneTextures() {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const textures = [];
+      const colW = img.width / 5;
+      // Crop upper 76% of each column (just the glowing stone itself, excluding the dark stone pedestal)
+      const cropH = Math.floor(img.height * 0.74);
+      const cropY = Math.floor(img.height * 0.08);
+
+      for (let i = 0; i < 5; i++) {
+        const c = document.createElement('canvas');
+        const outSize = 384;
+        c.width = outSize;
+        c.height = outSize;
+        const ctx = c.getContext('2d');
+
+        // Draw centered square crop of stone i
+        const sx = Math.floor(i * colW + colW * 0.06);
+        const sw = Math.floor(colW * 0.88);
+        ctx.drawImage(img, sx, cropY, sw, cropH, 32, 16, outSize - 64, outSize - 32);
+
+        // Smooth luminance/chroma alpha-keying to remove the dark slate backdrop cleanly
+        const imgData = ctx.getImageData(0, 0, outSize, outSize);
+        const d = imgData.data;
+        for (let p = 0; p < d.length; p += 4) {
+          const r = d[p];
+          const g = d[p + 1];
+          const b = d[p + 2];
+          const maxC = Math.max(r, g, b);
+          const minC = Math.min(r, g, b);
+          const sat = maxC - minC;
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+          // Background dark slate has low lum (~24..48) and near-zero saturation
+          const signal = Math.max(lum - 40, sat * 1.45 - 16);
+          const alpha = Math.max(0, Math.min(1, signal / 38));
+
+          // Soft circular edge vignette to eliminate any side bleed
+          const px = (p / 4) % outSize;
+          const py = Math.floor((p / 4) / outSize);
+          const dx = (px - outSize / 2) / (outSize * 0.48);
+          const dy = (py - outSize / 2) / (outSize * 0.48);
+          const edgeFade = Math.max(0, Math.min(1, (1.0 - Math.hypot(dx, dy)) * 3.8));
+
+          d[p + 3] = Math.round(alpha * edgeFade * 255);
+        }
+        ctx.putImageData(imgData, 0, 0);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        textures.push(tex);
+      }
+      resolve(textures);
+    };
+    img.onerror = () => resolve([]);
+    img.src = './assets/stones/bo_5_vien_da_ngu_hanh.jpg';
+  });
+}

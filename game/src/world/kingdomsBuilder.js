@@ -1,0 +1,743 @@
+import * as THREE from 'three';
+import { ELEMENTS, KINGDOM_NPCS } from '../data/loreData.js';
+import {
+  createBuildingFacadeTexture,
+  createRoofTileTexture,
+  createLeafClusterTexture,
+  createGlowSpriteTexture
+} from '../graphics/textures.js';
+import { buildDetailedAnimeCharacter } from './heroBuilder.js';
+
+/**
+ * Builds ANY of the 5 MASSIVE (~100x area: 2,200m x 2,200m, playable radius 950m!)
+ * Elemental Kingdoms in full 3D using InstancedMesh for silky 60 FPS:
+ * - Stonework Kingdom (Kim)
+ * - Naturalia Kingdom (Moc)
+ * - Oceana Kingdom (Thuy — Gate Isle + Interactive Miracle Fruit Tree + Underwater Coral City!)
+ * - Ignis Caldera (Hoa — 5 Volcanoes surrounding 1 Central Volcano!)
+ * - Terrasand Oasis (Tho — Desert Dunes + 3 Lush Oases + 3D Livestock Herds!)
+ */
+export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalVortexShader }) {
+  const root = new THREE.Group();
+  const colliders = [];
+  const interactables = [];
+  const animatedObjects = [];
+  const villagers = [];
+  const swimmingFish = [];
+  const windmills = [];
+  const poiMarkers = []; // For the minimap!
+
+  const el = ELEMENTS[kingdomId];
+  const dummy = new THREE.Object3D();
+  const tmpColor = new THREE.Color();
+
+  let seed = kingdomId.charCodeAt(0) * 1337 + kingdomId.charCodeAt(1) * 97;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // --- 1. PROCEDURAL HEIGHT FUNCTION PER KINGDOM (Smooth walkable villages + epic 2.2km terrain!) ---
+  const getHeight = (x, z) => {
+    const r = Math.hypot(x, z);
+    if (kingdomId === 'thuy') {
+      // Gate Isle centered around (0, 0) radius ~115m above ocean (y = 0..4), descending via crystal slope to Underwater Seafloor (y = -18) at z < -125!
+      const distIsle = Math.hypot(x, z - 5);
+      if (distIsle < 95) return Math.max(0.2, (1 - distIsle / 95) * 3.8);
+      if (distIsle < 140) {
+        const t = (distIsle - 95) / 45;
+        return 0.2 * (1 - t) - 16.5 * t;
+      }
+      // Vast Underwater Coral Seabed at y = -16.5 with gentle reefs!
+      return -16.5 + Math.sin(x * 0.015) * Math.cos(z * 0.015) * 2.2;
+    }
+
+    // Keep central arrival & village zone smooth while outer terrain rises dramatically!
+    const outerFactor = Math.max(0, Math.min(1, (r - 190) / 380));
+    if (kingdomId === 'kim') {
+      // Stonework: Stepped rocky plateaus & tall mountain ridges around Motherstone Peak!
+      const raw = (Math.sin(x * 0.008) * Math.cos(z * 0.008) * 24 + Math.sin(x * 0.022 + z * 0.018) * 10) * outerFactor;
+      return Math.max(0, Math.round(raw / 3.5) * 3.5 * 0.65 + raw * 0.35);
+    }
+    if (kingdomId === 'moc') {
+      // Naturalia: Lush rolling grasslands & gentle river plains
+      return (Math.sin(x * 0.006) * 12 + Math.cos(z * 0.007) * 11) * outerFactor;
+    }
+    if (kingdomId === 'hoa') {
+      // Ignis Caldera: Volcanic basin ringed by rising obsidian crags
+      return (Math.abs(Math.sin(x * 0.009) * Math.cos(z * 0.009)) * 28) * outerFactor;
+    }
+    // Terrasand Oasis: Rolling golden desert sand dunes, flat around the 3 oases!
+    const dO1 = Math.hypot(x, z + 30);
+    const dO2 = Math.hypot(x + 170, z - 100);
+    const dO3 = Math.hypot(x - 160, z + 150);
+    const nearOasis = Math.min(1, Math.min(dO1, dO2, dO3) / 115);
+    return (Math.sin(x * 0.012 + Math.cos(z * 0.008)) * 16 + Math.cos(z * 0.015) * 9) * nearOasis * outerFactor;
+  };
+
+  // --- 2. BUILD MASSIVE 2,200m x 2,200m VERTEX-COLORED TERRAIN MESH ---
+  const terrainSize = 2200;
+  const segs = 128;
+  const tGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
+  tGeo.rotateX(-Math.PI / 2);
+  const pos = tGeo.attributes.position;
+  const cols = new Float32Array(pos.count * 3);
+
+  const biomeColors = {
+    kim: { low: 0x6e695f, mid: 0x878175, high: 0xd4be8a },
+    moc: { low: 0x488c42, mid: 0x5ca64c, high: 0x3a6e39 },
+    thuy: { low: 0x0e4a6e, mid: 0xc9b88b, high: 0x4fa65b },
+    hoa: { low: 0x2e211e, mid: 0x422a24, high: 0x6b2f1c },
+    tho: { low: 0xd9a866, mid: 0xc9924d, high: 0xa66f35 }
+  }[kingdomId];
+
+  const cLow = new THREE.Color(biomeColors.low);
+  const cMid = new THREE.Color(biomeColors.mid);
+  const cHigh = new THREE.Color(biomeColors.high);
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const y = getHeight(x, z);
+    pos.setY(i, y);
+
+    if (kingdomId === 'thuy') {
+      if (y < -6) tmpColor.copy(cLow);
+      else if (y < 1.2) tmpColor.copy(cMid);
+      else tmpColor.copy(cHigh);
+    } else if (kingdomId === 'tho') {
+      // Green grass rim around the 3 lush desert oases!
+      const dO = Math.min(Math.hypot(x, z + 30), Math.hypot(x + 170, z - 100), Math.hypot(x - 160, z + 150));
+      if (dO < 72) tmpColor.setHex(0x4c9445);
+      else tmpColor.copy(cLow).lerp(cHigh, Math.min(1, Math.abs(y) / 22));
+    } else {
+      const tH = Math.max(0, Math.min(1, y / 28));
+      tmpColor.copy(cLow).lerp(cMid, Math.min(1, tH * 2)).lerp(cHigh, Math.max(0, tH * 2 - 1));
+    }
+    cols[i * 3] = tmpColor.r;
+    cols[i * 3 + 1] = tmpColor.g;
+    cols[i * 3 + 2] = tmpColor.b;
+  }
+  tGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  tGeo.computeVertexNormals();
+
+  const terrainMesh = new THREE.Mesh(
+    tGeo,
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.04 })
+  );
+  terrainMesh.receiveShadow = true;
+  root.add(terrainMesh);
+
+  // --- 3. RETURN PORTAL ARCHWAY BACK TO THÁNH ĐÔ NGUYÊN TỐ (At x=0, z=28) ---
+  const spawnY = getHeight(0, 28);
+  const retGroup = new THREE.Group();
+  retGroup.position.set(0, spawnY, 28);
+  const marbleMat = new THREE.MeshStandardMaterial({ color: 0xe3dac8, roughness: 0.4 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe2b33c, roughness: 0.25, metalness: 0.9 });
+
+  [-3.2, 3.2].forEach((px) => {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 7.2, 10), marbleMat);
+    col.position.set(px, 3.6, 0);
+    retGroup.add(col);
+  });
+  const retArch = new THREE.Mesh(new THREE.TorusGeometry(3.25, 0.48, 10, 28, Math.PI), goldMat);
+  retArch.position.set(0, 7.0, 0);
+  retGroup.add(retArch);
+
+  const retVortexMat = createPortalVortexShader(0xffe082);
+  const retVortex = new THREE.Mesh(new THREE.CircleGeometry(2.8, 32), retVortexMat);
+  retVortex.position.set(0, 4.0, 0);
+  retGroup.add(retVortex);
+  animatedObjects.push({ type: 'portal', mat: retVortexMat });
+
+  root.add(retGroup);
+  interactables.push({
+    id: 'return_capital',
+    label: 'Quay về Thánh Đô Nguyên Tố (Luminaria Sanctum)',
+    pos: new THREE.Vector3(0, spawnY, 28),
+    radius: 7.5,
+    type: 'return_capital'
+  });
+  poiMarkers.push({ x: 0, z: 28, color: '#ffe484', label: 'Cổng về Thánh Đô' });
+
+  // --- 4. SHARED HELPER: INSTANCED TRIBAL HOUSES, FARMS, BAZAARS, WINDMILLS, TREES & BOATS ---
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4528, roughness: 0.82 });
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const unitCone = new THREE.ConeGeometry(0.76, 1, 4);
+  unitCone.rotateY(Math.PI / 4);
+  const unitDome = new THREE.SphereGeometry(0.62, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
+
+  const buildTribalSettlements = ({ wallHex, accentHex, winHex, roofHex, roofDark, useDomeRoof = false, clusters = [] }) => {
+    const fMat = new THREE.MeshStandardMaterial({ map: createBuildingFacadeTexture(wallHex, accentHex, winHex), roughness: 0.72 });
+    const rMat = new THREE.MeshStandardMaterial({ map: createRoofTileTexture(roofHex, roofDark), roughness: 0.65 });
+
+    const houses = [];
+    clusters.forEach((cl) => {
+      poiMarkers.push({ x: cl.cx, z: cl.cz, color: cl.color || el.color, label: cl.name });
+      for (let i = 0; i < cl.count; i++) {
+        const a = (i / cl.count) * Math.PI * 2 + rand() * 0.35;
+        const rad = cl.minR + rand() * (cl.maxR - cl.minR);
+        const hx = cl.cx + Math.cos(a) * rad;
+        const hz = cl.cz + Math.sin(a) * rad;
+        const hy = getHeight(hx, hz);
+        const w = 8 + rand() * 5.5;
+        const h = 7.5 + rand() * 7;
+        const d = 8 + rand() * 5;
+        houses.push({ x: hx, y: hy, z: hz, w, h, d, rot: Math.atan2(cl.cx - hx, cl.cz - hz) + (rand() - 0.5) * 0.4 });
+      }
+    });
+
+    const bodyIM = new THREE.InstancedMesh(unitBox, fMat, houses.length);
+    const roofIM = new THREE.InstancedMesh(useDomeRoof ? unitDome : unitCone, rMat, houses.length);
+    bodyIM.receiveShadow = true;
+
+    houses.forEach((hp, i) => {
+      dummy.position.set(hp.x, hp.y + hp.h / 2, hp.z);
+      dummy.rotation.set(0, hp.rot, 0);
+      dummy.scale.set(hp.w, hp.h, hp.d);
+      dummy.updateMatrix();
+      bodyIM.setMatrixAt(i, dummy.matrix);
+
+      const rh = useDomeRoof ? Math.max(hp.w, hp.d) * 0.6 : 4.2 + (i % 3) * 1.1;
+      dummy.position.set(hp.x, hp.y + hp.h + (useDomeRoof ? 0 : rh / 2), hp.z);
+      dummy.scale.set(Math.max(hp.w, hp.d), rh, Math.max(hp.w, hp.d));
+      dummy.updateMatrix();
+      roofIM.setMatrixAt(i, dummy.matrix);
+    });
+    root.add(bodyIM, roofIM);
+  };
+
+  const buildBazaarDistrict = (cx, cz, count, stallColors) => {
+    const counterGeo = new THREE.BoxGeometry(4.4, 1.1, 1.6);
+    const canopyGeo = new THREE.ConeGeometry(3.3, 1.2, 4);
+    canopyGeo.rotateY(Math.PI / 4);
+    const cIM = new THREE.InstancedMesh(counterGeo, woodMat, count);
+    const capIM = new THREE.InstancedMesh(canopyGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62 }), count);
+    for (let i = 0; i < count; i++) {
+      const row = Math.floor(i / 6);
+      const col = i % 6;
+      const sx = cx + (col - 2.5) * 10.5;
+      const sz = cz + (row - 1) * 14;
+      const sy = getHeight(sx, sz);
+      dummy.position.set(sx, sy + 0.55, sz);
+      dummy.rotation.set(0, row % 2 === 0 ? 0 : Math.PI, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      cIM.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(sx, sy + 3.4, sz);
+      dummy.updateMatrix();
+      capIM.setMatrixAt(i, dummy.matrix);
+      capIM.setColorAt(i, tmpColor.setHex(stallColors[i % stallColors.length]));
+    }
+    root.add(cIM, capIM);
+  };
+
+  const buildFarmZone = (cx, cz, count, cropColor1, cropColor2, addMills = 3) => {
+    const fGeo = new THREE.PlaneGeometry(38, 24);
+    fGeo.rotateX(-Math.PI / 2);
+    const im1 = new THREE.InstancedMesh(fGeo, new THREE.MeshStandardMaterial({ color: cropColor1, roughness: 0.9 }), Math.ceil(count / 2));
+    const im2 = new THREE.InstancedMesh(fGeo, new THREE.MeshStandardMaterial({ color: cropColor2, roughness: 0.9 }), Math.floor(count / 2));
+    let i1 = 0, i2 = 0;
+    for (let i = 0; i < count; i++) {
+      const gx = cx + ((i % 4) - 1.5) * 48 + (rand() - 0.5) * 10;
+      const gz = cz + (Math.floor(i / 4) - 1.5) * 36 + (rand() - 0.5) * 10;
+      const gy = getHeight(gx, gz) + 0.15;
+      dummy.position.set(gx, gy, gz);
+      dummy.rotation.set(0, (rand() - 0.5) * 0.2, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      if (i % 2 === 0) im1.setMatrixAt(i1++, dummy.matrix);
+      else im2.setMatrixAt(i2++, dummy.matrix);
+    }
+    root.add(im1, im2);
+
+    // Spinning Windmills overlooking the farmlands
+    const sailMat = new THREE.MeshStandardMaterial({ color: 0xf4ead2, roughness: 0.85, side: THREE.DoubleSide });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xc2b8a3, roughness: 0.7 });
+    for (let m = 0; m < addMills; m++) {
+      const mx = cx - 75 + m * 75;
+      const mz = cz - 55;
+      const my = getHeight(mx, mz);
+      const mill = new THREE.Group();
+      mill.position.set(mx, my, mz);
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 4.0, 17, 10), stoneMat);
+      tower.position.y = 8.5;
+      const rotor = new THREE.Group();
+      rotor.position.set(0, 15.2, 2.7);
+      for (let b = 0; b < 4; b++) {
+        const blade = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 9.0), sailMat);
+        blade.position.set(Math.cos(b * Math.PI / 2) * 4.5, Math.sin(b * Math.PI / 2) * 4.5, 0);
+        blade.rotation.z = b * Math.PI / 2 + Math.PI / 2;
+        rotor.add(blade);
+      }
+      mill.add(tower, rotor);
+      root.add(mill);
+      windmills.push(rotor);
+    }
+  };
+
+  const buildInstancedForest = (count, tint, minR, maxR, filterFn = null) => {
+    const leafMat = new THREE.MeshStandardMaterial({
+      map: createLeafClusterTexture(tint),
+      alphaTest: 0.35,
+      side: THREE.DoubleSide,
+      roughness: 0.72
+    });
+    const coords = [];
+    for (let i = 0; i < count * 2 && coords.length < count; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = minR + rand() * (maxR - minR);
+      const tx = Math.cos(a) * r;
+      const tz = Math.sin(a) * r;
+      if (filterFn && !filterFn(tx, tz)) continue;
+      coords.push({ x: tx, y: getHeight(tx, tz), z: tz, s: 1.0 + rand() * 1.4 });
+    }
+    const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.6, 6.2, 6), woodMat, coords.length);
+    const cGeo = new THREE.PlaneGeometry(7.6, 7.6);
+    const cIM1 = new THREE.InstancedMesh(cGeo, leafMat, coords.length);
+    const cIM2 = new THREE.InstancedMesh(cGeo, leafMat, coords.length);
+    coords.forEach((tc, i) => {
+      dummy.position.set(tc.x, tc.y + 3.1 * tc.s, tc.z);
+      dummy.rotation.set(0, i, 0);
+      dummy.scale.set(tc.s, tc.s, tc.s);
+      dummy.updateMatrix();
+      trunkIM.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(tc.x, tc.y + 7.2 * tc.s, tc.z);
+      dummy.rotation.set(0, i * 0.7, 0);
+      dummy.updateMatrix();
+      cIM1.setMatrixAt(i, dummy.matrix);
+
+      dummy.rotation.set(0, i * 0.7 + Math.PI / 2, 0);
+      dummy.updateMatrix();
+      cIM2.setMatrixAt(i, dummy.matrix);
+    });
+    root.add(trunkIM, cIM1, cIM2);
+  };
+
+  // ===========================================================================
+  // 5. BESPOKE WONDERS, VILLAGES & ECONOMY FOR EACH OF THE 5 KINGDOMS!
+  // ===========================================================================
+  let skyConfig = { zenith: 0x2060b8, mid: 0x62a4e2, horizon: 0xe6d4b8, fog: 0xd8e8f8, fogDensity: 0.00095 };
+
+  if (kingdomId === 'kim') {
+    // ⛰️ VƯƠNG QUỐC ĐÁ — STONEWORK KINGDOM
+    skyConfig = { zenith: 0x24568a, mid: 0x6e9cc4, horizon: 0xe8d9b8, fog: 0xd9d6c8, fogDensity: 0.0009 };
+
+    // WONDER: Colossal MOTHERSTONE PEAK (Đỉnh Đá Mẹ) at (0, -290)!
+    const peakGroup = new THREE.Group();
+    peakGroup.position.set(0, 0, -290);
+    const basaltMat = new THREE.MeshStandardMaterial({ color: 0x45413b, roughness: 0.65, metalness: 0.25 });
+    const mainPeak = new THREE.Mesh(new THREE.ConeGeometry(88, 250, 7), basaltMat);
+    mainPeak.position.y = 120;
+    peakGroup.add(mainPeak);
+
+    // Golden crystal veins & floating stone monoliths orbiting Motherstone Peak!
+    for (let m = 0; m < 8; m++) {
+      const a = (m / 8) * Math.PI * 2;
+      const mono = new THREE.Mesh(new THREE.OctahedronGeometry(12, 0), m % 2 === 0 ? goldMat : basaltMat);
+      mono.scale.set(0.7, 2.5, 0.7);
+      mono.position.set(Math.cos(a) * 76, 95 + (m % 3) * 32, Math.sin(a) * 76);
+      peakGroup.add(mono);
+      animatedObjects.push({ type: 'float', mesh: mono, baseY: mono.position.y, phase: m });
+    }
+    root.add(peakGroup);
+    poiMarkers.push({ x: 0, z: -290, color: '#f5c542', label: 'Đỉnh Đá Mẹ' });
+
+    // Villages: Stonework Commercial Citadel (East), Mining Village (NW), Terraced Farmland Village (SW), Outer Settlements
+    buildTribalSettlements({
+      wallHex: '#d4cec2', accentHex: '#3d372e', winHex: '#ffe082', roofHex: '#635c4e', roofDark: '#3d3830',
+      clusters: [
+        { name: 'Khu Thương Nghiệp Đá', cx: 130, cz: 40, minR: 22, maxR: 115, count: 42 },
+        { name: 'Làng Khai Khoáng Quặng Vàng', cx: -155, cz: -140, minR: 20, maxR: 105, count: 34 },
+        { name: 'Làng Nông Nghiệp Ruộng Bậc Thang', cx: -175, cz: 135, minR: 25, maxR: 115, count: 32 },
+        { name: 'Làng Đá Ngoại Ô', cx: 210, cz: -175, minR: 25, maxR: 130, count: 34 }
+      ]
+    });
+    buildBazaarDistrict(120, 40, 18, [0xf5c542, 0x857863, 0xd4a026, 0x4b463d]);
+    buildFarmZone(-185, 145, 16, 0xd9a83c, 0x8f9e46, 3);
+
+    // Golden Ore Crystal Formations at the Mining District!
+    const oreGeo = new THREE.OctahedronGeometry(3.2, 0);
+    const oreMat = new THREE.MeshStandardMaterial({ color: 0xf5c542, emissive: 0xd99b26, emissiveIntensity: 0.75, metalness: 0.85, roughness: 0.2 });
+    const oreIM = new THREE.InstancedMesh(oreGeo, oreMat, 55);
+    for (let i = 0; i < 55; i++) {
+      const ox = -155 + (rand() - 0.5) * 190;
+      const oz = -145 + (rand() - 0.5) * 190;
+      dummy.position.set(ox, getHeight(ox, oz) + 2.2, oz);
+      dummy.rotation.set(rand(), rand(), rand());
+      dummy.scale.set(0.7, 1.8 + rand(), 0.7);
+      dummy.updateMatrix();
+      oreIM.setMatrixAt(i, dummy.matrix);
+    }
+    root.add(oreIM);
+    buildInstancedForest(180, 'golden', 140, 750);
+  } else if (kingdomId === 'moc') {
+    // 🌳 VƯƠNG QUỐC THIÊN NHIÊN — NATURALIA KINGDOM
+    skyConfig = { zenith: 0x1d68b0, mid: 0x68b8e0, horizon: 0xdff2d2, fog: 0xd4ebd8, fogDensity: 0.00085 };
+
+    // WONDER: COLOSSAL WORLD TREE (Cây Siêu Đại Thụ) at (0, -280)!
+    const wtGroup = new THREE.Group();
+    wtGroup.position.set(0, 0, -280);
+    const wtTrunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(16, 34, 175, 16),
+      new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.88 })
+    );
+    wtTrunk.position.y = 85;
+    wtGroup.add(wtTrunk);
+
+    // Radiant Emerald World Tree Canopy spanning 200m across!
+    const canopyMat = new THREE.MeshStandardMaterial({
+      map: createLeafClusterTexture('green'),
+      alphaTest: 0.3,
+      side: THREE.DoubleSide,
+      roughness: 0.65
+    });
+    const giantLeafGeo = new THREE.PlaneGeometry(92, 92);
+    for (let c = 0; c < 36; c++) {
+      const a = (c / 36) * Math.PI * 2;
+      const r = 22 + (c % 4) * 24;
+      const card = new THREE.Mesh(giantLeafGeo, canopyMat);
+      card.position.set(Math.cos(a) * r, 155 + (c % 4) * 18, Math.sin(a) * r);
+      card.rotation.set((c % 3 - 1) * 0.45, a, 0);
+      wtGroup.add(card);
+    }
+    root.add(wtGroup);
+    poiMarkers.push({ x: 0, z: -280, color: '#2ecc71', label: 'Cây Thế Giới' });
+
+    // Winding Emerald River for Naturalia Fishery Village!
+    const river = new THREE.Mesh(new THREE.PlaneGeometry(52, 1600), waterShaderMat);
+    river.rotation.x = -Math.PI / 2;
+    river.rotation.z = 0.28;
+    river.position.set(205, 0.35, -80);
+    root.add(river);
+
+    buildTribalSettlements({
+      wallHex: '#e6eadb', accentHex: '#4f3a24', winHex: '#bbf7d0', roofHex: '#2f7a44', roofDark: '#1c4f2a',
+      clusters: [
+        { name: 'Làng Dưới Tán Cây Thế Giới', cx: 0, cz: -140, minR: 35, maxR: 110, count: 38 },
+        { name: 'Chợ Thương Nghiệp Thảo Mộc', cx: 140, cz: 45, minR: 22, maxR: 105, count: 34 },
+        { name: 'Vùng Nông Nghiệp Thảo Nguyên', cx: -175, cz: 120, minR: 25, maxR: 120, count: 32 },
+        { name: 'Làng Ngư Nghiệp Ven Sông Ngọc', cx: 185, cz: -150, minR: 22, maxR: 95, count: 28 }
+      ]
+    });
+    buildBazaarDistrict(140, 45, 18, [0x2ecc71, 0x86efac, 0xe6b84c, 0x10b981]);
+    buildFarmZone(-185, 130, 20, 0x62b846, 0xd4b23f, 4);
+    buildInstancedForest(420, 'green', 90, 820);
+    buildInstancedForest(140, 'blossom', 110, 680);
+  } else if (kingdomId === 'thuy') {
+    // 🌊 VƯƠNG QUỐC ĐẠI DƯƠNG — OCEANA KINGDOM (Gate Isle + Miracle Fruit + Underwater Coral City!)
+    skyConfig = { zenith: 0x0f5ba8, mid: 0x45a3e5, horizon: 0xc2ecff, fog: 0xbce6ff, fogDensity: 0.0008 };
+
+    // Vast Shimmering Ocean Surface (y = 0) spanning 2,200m!
+    const oceanSurface = new THREE.Mesh(new THREE.PlaneGeometry(2200, 2200), waterShaderMat);
+    oceanSurface.rotation.x = -Math.PI / 2;
+    oceanSurface.position.y = 0.0;
+    root.add(oceanSurface);
+
+    // SPECIAL INTERACTABLE: MIRACLE AQUA-FRUIT TREE (Cây Trái Thần Kì) on Gate Isle at (12, -14)!
+    const ftY = getHeight(12, -14);
+    const fruitTree = new THREE.Group();
+    fruitTree.position.set(12, ftY, -14);
+    const fTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 5.5, 10), woodMat);
+    fTrunk.position.y = 2.75;
+    const fCrown = new THREE.Mesh(
+      new THREE.SphereGeometry(3.2, 16, 12),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65, roughness: 0.4 })
+    );
+    fCrown.position.y = 6.2;
+    fruitTree.add(fTrunk, fCrown);
+
+    // 6 Glowing Aqua Miracle Fruits hanging from the tree!
+    const fruitMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 1.8 });
+    for (let f = 0; f < 6; f++) {
+      const a = (f / 6) * Math.PI * 2;
+      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 12), fruitMat);
+      fruit.position.set(Math.cos(a) * 2.1, 4.8 + (f % 2) * 0.6, Math.sin(a) * 2.1);
+      fruitTree.add(fruit);
+      animatedObjects.push({ type: 'float', mesh: fruit, baseY: fruit.position.y, phase: f });
+    }
+    root.add(fruitTree);
+    interactables.push({
+      id: 'miracle_fruit_tree',
+      label: 'Ăn Trái Thần Kì (Hô hấp & đi dưới đáy đại dương!)',
+      pos: new THREE.Vector3(12, ftY, -14),
+      radius: 6.5,
+      type: 'miracle_fruit'
+    });
+    poiMarkers.push({ x: 12, z: -14, color: '#38bdf8', label: 'Cây Trái Thần Kì' });
+
+    // Gate Isle Fishing Harbor Village (Ngư Nghiệp) + 22 Sailboats + Wooden Piers!
+    buildTribalSettlements({
+      wallHex: '#e4eff5', accentHex: '#255273', winHex: '#7dd3fc', roofHex: '#1f6ba6', roofDark: '#124269', useDomeRoof: true,
+      clusters: [
+        { name: 'Làng Ngư Nghiệp Đảo Cánh Cổng', cx: 52, cz: 26, minR: 12, maxR: 48, count: 22 },
+        { name: 'Hải Đô Dưới Đáy Biển (Oceana)', cx: 0, cz: -255, minR: 32, maxR: 130, count: 55 },
+        { name: 'Chợ Ngọc Trai & Hải Sản Biển Sâu', cx: -115, cz: -210, minR: 18, maxR: 75, count: 28 },
+        { name: 'Trang Trại Tảo & Ngọc Trai Biển', cx: 135, cz: -230, minR: 20, maxR: 85, count: 26 }
+      ]
+    });
+    buildBazaarDistrict(-85, -205, 18, [0x2998ff, 0x38bdf8, 0xf472b6, 0x7dd3fc]);
+
+    // Wooden Fishing Piers + 24 Floating Fishing Boats around Gate Isle!
+    const boatHullGeo = new THREE.BoxGeometry(3.2, 1.1, 7.6);
+    const sailGeo = new THREE.ConeGeometry(2.6, 5.5, 3);
+    const boatIM = new THREE.InstancedMesh(boatHullGeo, woodMat, 24);
+    const sailIM = new THREE.InstancedMesh(sailGeo, new THREE.MeshStandardMaterial({ color: 0xf4f8fc, roughness: 0.8 }), 24);
+    for (let b = 0; b < 24; b++) {
+      const a = (b / 24) * Math.PI * 2;
+      const r = 112 + (b % 4) * 28;
+      const bx = Math.cos(a) * r;
+      const bz = Math.sin(a) * r + 5;
+      dummy.position.set(bx, 0.3, bz);
+      dummy.rotation.set(0, a + 1.2, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      boatIM.setMatrixAt(b, dummy.matrix);
+      dummy.position.set(bx, 3.6, bz);
+      dummy.updateMatrix();
+      sailIM.setMatrixAt(b, dummy.matrix);
+    }
+    root.add(boatIM, sailIM);
+
+    // Giant Underwater Pearl Palace Spire + 180 Glowing Coral Spires + 45 Swimming Glowing Fish!
+    const palaceCore = new THREE.Mesh(
+      new THREE.OctahedronGeometry(26, 2),
+      new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.3 })
+    );
+    palaceCore.scale.set(1, 1.8, 1);
+    palaceCore.position.set(0, 12, -295);
+    root.add(palaceCore);
+    poiMarkers.push({ x: 0, z: -295, color: '#2998ff', label: 'Hải Đô Dưới Biển' });
+
+    const coralGeo = new THREE.ConeGeometry(3.2, 18, 6);
+    const coralMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+    const coralIM = new THREE.InstancedMesh(coralGeo, coralMat, 180);
+    const coralPalette = [0xf472b6, 0x38bdf8, 0x2dd4bf, 0xa78bfa, 0xfb7185];
+    for (let c = 0; c < 180; c++) {
+      const cx = (rand() - 0.5) * 780;
+      const cz = -155 - rand() * 520;
+      const cy = getHeight(cx, cz);
+      dummy.position.set(cx, cy + 7, cz);
+      dummy.rotation.set((rand() - 0.5) * 0.3, rand() * 6, (rand() - 0.5) * 0.3);
+      dummy.scale.set(0.6 + rand() * 1.4, 0.6 + rand() * 1.8, 0.6 + rand() * 1.4);
+      dummy.updateMatrix();
+      coralIM.setMatrixAt(c, dummy.matrix);
+      coralIM.setColorAt(c, tmpColor.setHex(coralPalette[c % coralPalette.length]));
+    }
+    root.add(coralIM);
+
+    // 40 Swimming Bioluminescent Fish circling Underwater City!
+    const fishMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+    for (let f = 0; f < 40; f++) {
+      const fish = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.6, 4), fishMat);
+      fish.rotation.x = Math.PI / 2;
+      root.add(fish);
+      swimmingFish.push({
+        mesh: fish,
+        cx: (rand() - 0.5) * 260,
+        cz: -245 + (rand() - 0.5) * 220,
+        r: 18 + rand() * 55,
+        y: -12 + rand() * 9,
+        phase: rand() * Math.PI * 2,
+        speed: 0.4 + rand() * 0.5
+      });
+    }
+  } else if (kingdomId === 'hoa') {
+    // 🌋 VƯƠNG QUỐC HỎA — IGNIS CALDERA (5 Volcanoes surrounding 1 Central Volcano!)
+    skyConfig = { zenith: 0x3b1824, mid: 0x8f3422, horizon: 0xf2964b, fog: 0x7a3826, fogDensity: 0.00095 };
+
+    // WONDER: NGŨ HỎA SƠN — 5 Volcanoes surrounding 1 Giant Central Volcano at (0, -340)!
+    const volcCenterZ = -340;
+    const basaltMat = new THREE.MeshStandardMaterial({ color: 0x241715, roughness: 0.88 });
+    const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5a1f });
+
+    // Central Giant Volcano (Height 240m!)
+    const mainVolc = new THREE.Mesh(new THREE.ConeGeometry(125, 240, 14), basaltMat);
+    mainVolc.position.set(0, 110, volcCenterZ);
+    const mainCrater = new THREE.Mesh(new THREE.CircleGeometry(32, 20), lavaMat);
+    mainCrater.rotation.x = -Math.PI / 2;
+    mainCrater.position.set(0, 229, volcCenterZ);
+    root.add(mainVolc, mainCrater);
+
+    // 5 Surrounding Ring Volcanoes!
+    for (let v = 0; v < 5; v++) {
+      const a = (v / 5) * Math.PI * 2 - Math.PI / 2;
+      const vx = Math.cos(a) * 230;
+      const vz = volcCenterZ + Math.sin(a) * 230;
+      const sv = new THREE.Mesh(new THREE.ConeGeometry(82, 165, 12), basaltMat);
+      sv.position.set(vx, 76, vz);
+      const sc = new THREE.Mesh(new THREE.CircleGeometry(18, 16), lavaMat);
+      sc.rotation.x = -Math.PI / 2;
+      sc.position.set(vx, 158, vz);
+      root.add(sv, sc);
+    }
+    poiMarkers.push({ x: 0, z: volcCenterZ, color: '#ff4733', label: 'Ngũ Hỏa Sơn' });
+
+    // Glowing Lava Rivers flowing out around caldera floor
+    const lavaRiver = new THREE.Mesh(new THREE.PlaneGeometry(24, 650), lavaMat);
+    lavaRiver.rotation.x = -Math.PI / 2;
+    lavaRiver.rotation.z = 0.4;
+    lavaRiver.position.set(-190, 0.25, -240);
+    root.add(lavaRiver);
+
+    buildTribalSettlements({
+      wallHex: '#4a3531', accentHex: '#1f1210', winHex: '#ff944d', roofHex: '#9c2419', roofDark: '#5e130d',
+      clusters: [
+        { name: 'Thị Trấn Chân Núi Lửa', cx: 0, cz: -70, minR: 32, maxR: 115, count: 40 },
+        { name: 'Khu Thương Nghiệp & Xưởng Rèn Lửa', cx: 145, cz: 50, minR: 22, maxR: 110, count: 38 },
+        { name: 'Vùng Nông Nghiệp Đất Đỏ Bazan', cx: -175, cz: 125, minR: 24, maxR: 115, count: 32 },
+        { name: 'Trạm Thương Đoàn Dung Nham', cx: -135, cz: -135, minR: 20, maxR: 95, count: 28 }
+      ]
+    });
+    buildBazaarDistrict(140, 50, 18, [0xff4733, 0xf97316, 0xf59e0b, 0x991b1b]);
+    buildFarmZone(-180, 135, 16, 0x9c4a2d, 0x5c8a38, 2);
+  } else if (kingdomId === 'tho') {
+    // 🏜️ VƯƠNG QUỐC THỔ — TERRASAND OASIS (Golden Desert Dunes + 3 Lush Oases + 3D Livestock Herds!)
+    skyConfig = { zenith: 0x2468a8, mid: 0x73b0dc, horizon: 0xf2cfa0, fog: 0xe6cfa8, fogDensity: 0.00085 };
+
+    // 3 Sparkling Turquoise Desert Oasis Lakes!
+    const oases = [
+      { x: 0, z: -30, r: 44, label: 'Đại Ốc Đảo Hoàng Kim' },
+      { x: -170, z: 100, r: 34, label: 'Ốc Đảo Chăn Nuôi' },
+      { x: 160, z: -150, r: 36, label: 'Hồ Ngư Nghiệp Sa Mạc' }
+    ];
+    oases.forEach((o) => {
+      const lake = new THREE.Mesh(new THREE.CircleGeometry(o.r, 32), waterShaderMat);
+      lake.rotation.x = -Math.PI / 2;
+      lake.position.set(o.x, getHeight(o.x, o.z) + 0.15, o.z);
+      root.add(lake);
+      poiMarkers.push({ x: o.x, z: o.z, color: '#14b8a6', label: o.label });
+    });
+
+    // WONDER: Giant Terra Monolith Temple & Golden Sandstone Pyramid Arch at (0, -245)!
+    const monument = new THREE.Mesh(
+      new THREE.ConeGeometry(68, 120, 4),
+      new THREE.MeshStandardMaterial({ color: 0xb88044, roughness: 0.72 })
+    );
+    monument.rotation.y = Math.PI / 4;
+    monument.position.set(0, 58, -245);
+    root.add(monument);
+    poiMarkers.push({ x: 0, z: -245, color: '#c68346', label: 'Đền Đất Mẹ' });
+
+    buildTribalSettlements({
+      wallHex: '#e3c79b', accentHex: '#784c24', winHex: '#ffe0a3', roofHex: '#c48a47', roofDark: '#8c5c28', useDomeRoof: true,
+      clusters: [
+        { name: 'Làng Du Mục Ốc Đảo Hoàng Kim', cx: 0, cz: -105, minR: 35, maxR: 105, count: 38 },
+        { name: 'Đại Chợ Thương Đoàn Sa Mạc', cx: 155, cz: 55, minR: 22, maxR: 110, count: 36 },
+        { name: 'Khu Chăn Nuôi & Nông Trại Ốc Đảo', cx: -175, cz: 100, minR: 38, maxR: 120, count: 32 },
+        { name: 'Làng Đánh Cá Hồ Ốc Đảo', cx: 160, cz: -150, minR: 40, maxR: 105, count: 26 }
+      ]
+    });
+    buildBazaarDistrict(150, 55, 18, [0x14b8a6, 0xd99b52, 0xe6b84c, 0x9e4534]);
+    buildFarmZone(-180, 145, 16, 0x6ea342, 0xd9b355, 2);
+
+    // 45 3D Desert Livestock Animals (Camels / Sheep / Cattle Herds grazing around Oasis #2!)
+    const animalBodyGeo = new THREE.BoxGeometry(1.4, 0.95, 2.2);
+    const animalHeadGeo = new THREE.BoxGeometry(0.65, 0.65, 0.85);
+    const animalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+    const aBodyIM = new THREE.InstancedMesh(animalBodyGeo, animalMat, 45);
+    const aHeadIM = new THREE.InstancedMesh(animalHeadGeo, animalMat, 45);
+    const animalCols = [0xf5ebd6, 0xc99c68, 0x8f6339, 0xe6d5b8];
+    for (let a = 0; a < 45; a++) {
+      const ang = rand() * Math.PI * 2;
+      const dist = 38 + rand() * 78;
+      const ax = -170 + Math.cos(ang) * dist;
+      const az = 100 + Math.sin(ang) * dist;
+      const ay = getHeight(ax, az);
+      const rot = rand() * Math.PI * 2;
+      const col = tmpColor.setHex(animalCols[a % animalCols.length]);
+      dummy.position.set(ax, ay + 0.9, az);
+      dummy.rotation.set(0, rot, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      aBodyIM.setMatrixAt(a, dummy.matrix);
+      aBodyIM.setColorAt(a, col);
+
+      dummy.position.set(ax + Math.sin(rot) * 1.25, ay + 1.45, az + Math.cos(rot) * 1.25);
+      dummy.updateMatrix();
+      aHeadIM.setMatrixAt(a, dummy.matrix);
+      aHeadIM.setColorAt(a, col);
+    }
+    root.add(aBodyIM, aHeadIM);
+
+    // Lush Palm Groves around the 3 Oases!
+    buildInstancedForest(210, 'green', 35, 360, (x, z) => {
+      return Math.min(Math.hypot(x, z + 30), Math.hypot(x + 170, z - 100), Math.hypot(x - 160, z + 150)) < 98;
+    });
+  }
+
+  // --- 6. SPAWN TRIBAL NPCS SPECIFIC TO THIS KINGDOM ---
+  const npcs = KINGDOM_NPCS[kingdomId] || [];
+  npcs.forEach((npc) => {
+    const ny = getHeight(npc.pos.x, npc.pos.z);
+    const rig = buildDetailedAnimeCharacter({
+      primaryColor: npc.color,
+      accentColor: npc.accent,
+      capeColor: npc.color,
+      hairColor: npc.hairColor,
+      eyeColor: npc.eyeColor,
+      isFemale: npc.id.includes('priestess') || npc.id.includes('farmer') || npc.id.includes('keeper') || npc.id.includes('merchant') || npc.id.includes('bazaar')
+    });
+    rig.group.position.set(npc.pos.x, ny, npc.pos.z);
+    rig.group.lookAt(0, ny, 10);
+
+    const marker = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.32, 0),
+      new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: el.colorHex, emissiveIntensity: 1.4 })
+    );
+    marker.position.y = 3.1;
+    rig.group.add(marker);
+    animatedObjects.push({ type: 'float', mesh: marker, baseY: 3.1, phase: npc.pos.x });
+
+    root.add(rig.group);
+    interactables.push({
+      id: npc.id,
+      label: `Trò chuyện với ${npc.name}`,
+      pos: new THREE.Vector3(npc.pos.x, ny, npc.pos.z),
+      radius: 5.5,
+      type: 'npc',
+      npc
+    });
+    poiMarkers.push({ x: npc.pos.x, z: npc.pos.z, color: '#ffffff', isNPC: true });
+  });
+
+  // --- 7. SPAWN 24 ROAMING TRIBAL VILLAGERS WEARING THIS TRIBE'S SIGNATURE COSTUME! ---
+  for (let v = 0; v < 24; v++) {
+    const rig = buildDetailedAnimeCharacter({
+      primaryColor: el.colorHex,
+      accentColor: el.accentDark ? parseInt(el.accentDark.replace('#', '0x')) : 0x262626,
+      capeColor: el.colorHex,
+      hairColor: el.hairColor,
+      eyeColor: el.eyeColor,
+      skinTone: el.skinTone,
+      isFemale: v % 2 === 1
+    });
+    const baseA = (v / 24) * Math.PI * 2;
+    const baseR = kingdomId === 'thuy' ? (v < 12 ? 25 + (v % 4) * 14 : 45 + (v % 5) * 20) : 45 + (v % 6) * 32;
+    const centerZ = kingdomId === 'thuy' && v >= 12 ? -240 : 0;
+    root.add(rig.group);
+    villagers.push({ rig, centerZ, r: baseR, phase: baseA, speed: (v % 2 === 0 ? 1 : -1) * (0.04 + (v % 3) * 0.02), walkT: v });
+  }
+
+  return {
+    root,
+    getHeight,
+    colliders,
+    interactables,
+    animatedObjects,
+    villagers,
+    swimmingFish,
+    windmills,
+    poiMarkers,
+    skyConfig,
+    boundaryRadius: 960,
+    spawnPos: new THREE.Vector3(0, getHeight(0, 12), 12),
+    info: {
+      viName: el.kingdom.shortName.toUpperCase(),
+      enName: el.kingdom.enName.toUpperCase(),
+      subtitle: `${el.kingdom.landmark} • Lãnh Địa ${el.name}`
+    }
+  };
+}
