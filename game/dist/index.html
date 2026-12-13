@@ -2,14 +2,17 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#070a14" />
   <title>Ngũ Hành Khởi Nguyên — Hành Trình Đẩy Lùi Hắc Ám</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Cinzel+Decorative:wght@700;900&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="./assets/main-D0vz-bLq.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/skillVFX-C7QqBaV1.js">
-  <link rel="stylesheet" crossorigin href="./assets/main-CAFa9XWY.css">
+  <script type="module" crossorigin src="./assets/main-DPtMe7kx.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/skillVFX-DU7KdFiC.js">
+  <link rel="stylesheet" crossorigin href="./assets/main-CTtD3ux6.css">
 </head>
 <body>
   <div id="app">
@@ -156,13 +159,16 @@
 
       <!-- Top-Left HUD: Minimap + Quest Tracker -->
       <div class="hud-top-left">
-        <div class="minimap-shell">
-          <canvas id="minimap-canvas" width="168" height="168"></canvas>
-          <span class="minimap-compass n">B</span>
-          <span class="minimap-compass s">N</span>
-          <span class="minimap-compass e">Đ</span>
-          <span class="minimap-compass w">T</span>
-          <div class="minimap-label">Thánh Đô Nguyên Tố</div>
+        <div class="minimap-row">
+          <div class="minimap-shell" id="minimap-shell" title="Chạm để mở Bản Đồ Thế Giới">
+            <canvas id="minimap-canvas" width="168" height="168"></canvas>
+            <span class="minimap-compass n">B</span>
+            <span class="minimap-compass s">N</span>
+            <span class="minimap-compass e">Đ</span>
+            <span class="minimap-compass w">T</span>
+            <div class="minimap-label">Thánh Đô Nguyên Tố</div>
+          </div>
+          <button id="btn-toggle-quest" class="hud-pill mobile-quest-btn" aria-label="Bật tắt nhiệm vụ">📋 Nhiệm vụ</button>
         </div>
 
         <div class="quest-box" id="quest-box">
@@ -177,22 +183,30 @@
 
       <!-- Top-Right HUD: Quick Controls -->
       <div class="hud-top-right">
-        <button id="btn-world-map" class="hud-pill gold-accent">🗺 Bản Đồ 5 Vương Quốc (M)</button>
-        <button id="btn-speed-stride" class="hud-pill">⚡ Lướt Nhanh (F): Tắt</button>
-        <button id="btn-open-codex" class="hud-pill">📖 Cẩm nang (C)</button>
-        <button id="btn-change-hero" class="hud-pill">✦ Đổi Hệ</button>
-        <button id="btn-world-intro" class="hud-pill">▶ Phim</button>
+        <button id="btn-world-map" class="hud-pill gold-accent"><span class="pill-ico">🗺</span><span class="pill-txt"> Bản Đồ 5 Vương Quốc (M)</span><span class="pill-short"> Bản Đồ</span></button>
+        <button id="btn-speed-stride" class="hud-pill"><span class="pill-ico">⚡</span><span class="pill-txt"> Lướt Nhanh (F): Tắt</span><span class="pill-short"> Lướt</span></button>
+        <button id="btn-open-codex" class="hud-pill"><span class="pill-ico">📖</span><span class="pill-txt"> Cẩm nang (C)</span></button>
+        <button id="btn-change-hero" class="hud-pill"><span class="pill-ico">✦</span><span class="pill-txt"> Đổi Hệ</span></button>
+        <button id="btn-world-intro" class="hud-pill desktop-only-pill">▶ Phim</button>
         <button id="btn-world-mute" class="hud-pill">🔊</button>
       </div>
 
-      <!-- Center Interaction Prompt -->
-      <div id="interact-prompt" class="interact-prompt hidden">
+      <!-- Center Interaction Prompt (Clickable & Touch-Friendly!) -->
+      <button id="interact-prompt" class="interact-prompt hidden" type="button">
         <span class="key-cap">E</span>
         <span id="interact-label">Trò chuyện</span>
-      </div>
+      </button>
 
       <!-- Floating Toast Notification -->
       <div id="world-toast" class="world-toast hidden"></div>
+
+      <!-- Mobile Virtual Analog Joystick (Bottom-Left on Touch / Phone Screens) -->
+      <div id="mobile-joystick-zone" class="mobile-joystick-zone" aria-label="Cần điều khiển di chuyển">
+        <div class="joystick-base" id="joystick-base">
+          <div class="joystick-ring-inner"></div>
+          <div class="joystick-knob" id="joystick-knob"></div>
+        </div>
+      </div>
 
       <!-- Bottom-Left HUD: Hero Portrait & Vitals -->
       <div class="hud-bottom-left">
@@ -224,8 +238,12 @@
         </div>
       </div>
 
-      <!-- Bottom-Right HUD: Elemental Skills -->
+      <!-- Bottom-Right HUD: Elemental Skills + Mobile Jump & Sprint Controls -->
       <div class="hud-bottom-right">
+        <div class="mobile-aux-actions">
+          <button id="btn-mobile-jump" class="mobile-circle-btn" type="button" title="Nhảy">⬆<span>Nhảy</span></button>
+          <button id="btn-mobile-dash" class="mobile-circle-btn" type="button" title="Lướt nhanh">⚡<span>Lướt</span></button>
+        </div>
         <div class="skill-dock" id="skill-dock"></div>
       </div>
 

@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Ngũ Hành Khởi Nguyên — 3D Render Studio (Góc Độ Nhân Vật, Vũ Khí & 25 Chiêu Thức)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -160,6 +160,53 @@
       height: 20px;
       background: rgba(255,255,255,0.18);
       margin: 0 2px;
+    }
+    @media (max-width: 780px) {
+      .sheet-header {
+        height: 54px;
+        padding: 0 12px;
+      }
+      .sheet-title {
+        font-size: 13.5px;
+      }
+      .sheet-sub {
+        display: none;
+      }
+      .elem-pill {
+        font-size: 10px;
+        padding: 4px 9px;
+      }
+      .panel-badge {
+        top: 6px;
+        left: 6px;
+        padding: 3px 7px;
+        font-size: 10px;
+      }
+      .panel-footer {
+        padding: 5px 8px;
+      }
+      .panel-name {
+        font-size: 11px;
+      }
+      .panel-desc {
+        display: none;
+      }
+      #interactive-bar {
+        left: 8px;
+        right: 8px;
+        bottom: max(8px, env(safe-area-inset-bottom));
+        transform: none;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding: 6px 8px;
+        gap: 6px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .ib-btn {
+        white-space: nowrap;
+        padding: 6px 9px;
+        font-size: 11px;
+      }
     }
   </style>
 </head>

@@ -220,6 +220,14 @@ export class HolyCapital3DScene {
     this.worldMapModal = document.getElementById('worldmap-modal');
     this.worldMapBody = document.getElementById('worldmap-body');
     this.btnSpeedStride = document.getElementById('btn-speed-stride');
+    this.btnMobileDash = document.getElementById('btn-mobile-dash');
+    this.btnMobileJump = document.getElementById('btn-mobile-jump');
+    this.btnToggleQuest = document.getElementById('btn-toggle-quest');
+    this.questBoxEl = document.getElementById('quest-box');
+    this.minimapShellEl = document.getElementById('minimap-shell');
+    this.joystickZone = document.getElementById('mobile-joystick-zone');
+    this.joystickBase = document.getElementById('joystick-base');
+    this.joystickKnob = document.getElementById('joystick-knob');
     this.curtainEl = document.getElementById('transition-curtain');
 
     this.hero = null;
@@ -238,8 +246,15 @@ export class HolyCapital3DScene {
     this.capitalWindmills = [];
     this.sharedWaterMat = null;
 
-    // Camera & controls state
+    // Camera & controls state (Multi-touch aware!)
     this.keys = {};
+    this.joyVec = { x: 0, z: 0 };
+    this.joySprint = false;
+    this.joyPointerId = null;
+    this.joyOrigin = { x: 0, y: 0 };
+    this.camPointerId = null;
+    this.activeTouches = new Map();
+    this.lastPinchDist = 0;
     this.camYaw = Math.PI;
     this.camPitch = 0.26;
     this.camDist = 8.4;
@@ -922,23 +937,57 @@ export class HolyCapital3DScene {
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', (e) => {
       if (!this.running) return;
-      this.isDragging = true;
-      this.dragMoved = false;
-      this.lastPointer = { x: e.clientX, y: e.clientY };
+      if (e.pointerId === this.joyPointerId) return;
+      if (e.pointerType === 'touch') {
+        this.activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.activeTouches.size === 2) {
+          const pts = [...this.activeTouches.values()];
+          this.lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          this.isDragging = false;
+          this.camPointerId = null;
+          return;
+        }
+      }
+      if (this.camPointerId === null) {
+        this.camPointerId = e.pointerId;
+        this.isDragging = true;
+        this.dragMoved = false;
+        this.lastPointer = { x: e.clientX, y: e.clientY };
+      }
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (!this.isDragging || !this.running) return;
+      if (!this.running) return;
+      if (e.pointerType === 'touch' && this.activeTouches.has(e.pointerId)) {
+        this.activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.activeTouches.size === 2) {
+          const pts = [...this.activeTouches.values()];
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (this.lastPinchDist > 0) {
+            this.camDist = Math.max(4.8, Math.min(26, this.camDist - (dist - this.lastPinchDist) * 0.04));
+          }
+          this.lastPinchDist = dist;
+          return;
+        }
+      }
+      if (!this.isDragging || e.pointerId !== this.camPointerId) return;
       const dx = e.clientX - this.lastPointer.x;
       const dy = e.clientY - this.lastPointer.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) this.dragMoved = true;
       this.lastPointer = { x: e.clientX, y: e.clientY };
-      this.camYaw -= dx * 0.006;
-      this.camPitch = Math.max(0.08, Math.min(0.85, this.camPitch + dy * 0.0045));
+      const sens = e.pointerType === 'touch' ? 0.0082 : 0.006;
+      this.camYaw -= dx * sens;
+      this.camPitch = Math.max(0.08, Math.min(0.85, this.camPitch + dy * (sens * 0.78)));
     });
 
-    window.addEventListener('pointerup', () => {
+    const endCamPointer = (e) => {
+      if (e.pointerType === 'touch') {
+        this.activeTouches.delete(e.pointerId);
+        if (this.activeTouches.size < 2) this.lastPinchDist = 0;
+      }
+      if (e.pointerId !== this.camPointerId) return;
       if (
+        e.pointerType !== 'touch' &&
         this.isDragging && !this.dragMoved && this.running &&
         this.dialogueModal.classList.contains('hidden') &&
         this.codexModal.classList.contains('hidden') &&
@@ -947,6 +996,88 @@ export class HolyCapital3DScene {
         this._castSkill(0);
       }
       this.isDragging = false;
+      this.camPointerId = null;
+    };
+    window.addEventListener('pointerup', endCamPointer);
+    window.addEventListener('pointercancel', endCamPointer);
+
+    // Virtual Analog Touch Joystick (Independent Multi-Touch Left Thumb Control!)
+    if (this.joystickZone && this.joystickBase && this.joystickKnob) {
+      const maxR = 40;
+      const updateStick = (clientX, clientY) => {
+        const dx = clientX - this.joyOrigin.x;
+        const dy = clientY - this.joyOrigin.y;
+        const dist = Math.hypot(dx, dy);
+        const clamped = Math.min(maxR, dist);
+        const ang = Math.atan2(dy, dx);
+        const nx = dist > 2 ? Math.cos(ang) * clamped : 0;
+        const ny = dist > 2 ? Math.sin(ang) * clamped : 0;
+        this.joystickKnob.style.transform = `translate3d(${nx}px, ${ny}px, 0)`;
+        this.joyVec.x = nx / maxR;
+        this.joyVec.z = ny / maxR;
+        this.joySprint = clamped >= maxR * 0.82;
+      };
+      const resetStick = () => {
+        this.joyPointerId = null;
+        this.joyVec.x = 0;
+        this.joyVec.z = 0;
+        this.joySprint = false;
+        this.joystickKnob.style.transform = 'translate3d(0, 0, 0)';
+        this.joystickBase.classList.remove('active');
+      };
+
+      this.joystickZone.addEventListener('pointerdown', (e) => {
+        if (!this.running || this.joyPointerId !== null) return;
+        e.stopPropagation();
+        this.joyPointerId = e.pointerId;
+        this.joystickZone.setPointerCapture?.(e.pointerId);
+        const rect = this.joystickBase.getBoundingClientRect();
+        this.joyOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        this.joystickBase.classList.add('active');
+        updateStick(e.clientX, e.clientY);
+      });
+      this.joystickZone.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== this.joyPointerId) return;
+        e.stopPropagation();
+        updateStick(e.clientX, e.clientY);
+      });
+      this.joystickZone.addEventListener('pointerup', (e) => {
+        if (e.pointerId !== this.joyPointerId) return;
+        resetStick();
+      });
+      this.joystickZone.addEventListener('pointercancel', (e) => {
+        if (e.pointerId !== this.joyPointerId) return;
+        resetStick();
+      });
+    }
+
+    // Tappable Interact Prompt (Touch-Friendly E Button!)
+    this.interactPromptEl.addEventListener('click', () => {
+      if (this.running && this.nearestInteractable) {
+        this._triggerInteract(this.nearestInteractable);
+      }
+    });
+
+    // Mobile Jump, Dash, Minimap & Quest Drawer Controls
+    this.btnMobileJump?.addEventListener('click', () => {
+      if (this.running && this.isGrounded) {
+        this.playerVelY = 8.4;
+        this.isGrounded = false;
+        soundEngine.playUIClick();
+      }
+    });
+    this.btnMobileDash?.addEventListener('click', () => {
+      soundEngine.playUIClick();
+      this._toggleSpeedStride();
+    });
+    this.minimapShellEl?.addEventListener('click', () => {
+      if (!this.running) return;
+      soundEngine.playUIClick();
+      this._openWorldMap();
+    });
+    this.btnToggleQuest?.addEventListener('click', () => {
+      soundEngine.playUIClick();
+      this.questBoxEl?.classList.toggle('mobile-open');
     });
 
     dom.addEventListener('wheel', (e) => {
@@ -992,8 +1123,12 @@ export class HolyCapital3DScene {
 
   _toggleSpeedStride() {
     this.speedStride = !this.speedStride;
-    this.btnSpeedStride.textContent = this.speedStride ? '⚡ Lướt Nhanh (F): Bật' : '⚡ Lướt Nhanh (F): Tắt';
+    const txt = this.btnSpeedStride.querySelector('.pill-txt');
+    const shortTxt = this.btnSpeedStride.querySelector('.pill-short');
+    if (txt) txt.textContent = this.speedStride ? ' Lướt Nhanh (F): Bật' : ' Lướt Nhanh (F): Tắt';
+    if (shortTxt) shortTxt.textContent = this.speedStride ? ' 55m/s' : ' Lướt';
     this.btnSpeedStride.classList.toggle('active-mode', this.speedStride);
+    this.btnMobileDash?.classList.toggle('active-mode', this.speedStride);
     this._showToast(this.speedStride ? '⚡ Đã bật Lướt Nhanh Nguyên Tố (55 m/s) để khám phá đại bản đồ!' : 'Đã về tốc độ chạy thường.');
   }
 
@@ -1192,6 +1327,17 @@ export class HolyCapital3DScene {
   stop() {
     this.running = false;
     if (this.rafId) cancelAnimationFrame(this.rafId);
+    this.keys = {};
+    this.joyVec = { x: 0, z: 0 };
+    this.joySprint = false;
+    this.joyPointerId = null;
+    this.camPointerId = null;
+    this.isDragging = false;
+    this.activeTouches.clear();
+    this.lastPinchDist = 0;
+    if (this.joystickKnob) this.joystickKnob.style.transform = 'translate3d(0, 0, 0)';
+    this.joystickBase?.classList.remove('active');
+    this.questBoxEl?.classList.remove('mobile-open');
     this._closeDialogue();
     this._closeCodex();
     this._closeWorldMap();
@@ -1713,11 +1859,17 @@ export class HolyCapital3DScene {
       if (this.keys['s'] || this.keys['arrowdown']) moveZ += 1;
       if (this.keys['a'] || this.keys['arrowleft']) moveX -= 1;
       if (this.keys['d'] || this.keys['arrowright']) moveX += 1;
+      if (Math.abs(this.joyVec.x) > 0.1 || Math.abs(this.joyVec.z) > 0.1) {
+        moveX += this.joyVec.x;
+        moveZ += this.joyVec.z;
+      }
     }
 
-    const moving = moveX !== 0 || moveZ !== 0;
-    const sprinting = this.keys['shift'] || this.speedStride;
-    const speed = this.speedStride ? 55.0 : this.keys['shift'] ? 22.0 : 10.5;
+    const inputMag = Math.min(1, Math.hypot(moveX, moveZ));
+    const moving = inputMag > 0.08;
+    const sprinting = this.keys['shift'] || this.speedStride || this.joySprint;
+    const baseSpeed = this.speedStride ? 55.0 : (this.keys['shift'] || this.joySprint) ? 20.0 : 10.5;
+    const speed = baseSpeed * Math.max(0.35, inputMag);
 
     if (moving) {
       const inputAngle = Math.atan2(moveX, moveZ);

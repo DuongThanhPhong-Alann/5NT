@@ -1,4 +1,5 @@
 import './styles/main.css';
+import { ELEMENTS } from './data/loreData.js';
 import { IntroCinematic } from './scenes/introCinematic.js';
 import { CharacterSelectScene } from './scenes/characterSelect.js';
 import { HolyCapital3DScene } from './scenes/holyCapital3D.js';
@@ -148,3 +149,21 @@ document.getElementById('btn-skip-to-select').addEventListener('click', () => {
 });
 
 initTitleBackground();
+
+// Optional direct-stage deep link (?stage=select | ?stage=world&el=kim)
+const urlStage = new URLSearchParams(window.location.search).get('stage');
+if (urlStage === 'select') {
+  startCharacterSelectFlow();
+} else if (urlStage === 'world') {
+  const elId = new URLSearchParams(window.location.search).get('el') || 'kim';
+  const el = ELEMENTS[elId] || ELEMENTS.kim;
+  startWorldFlow({
+    name: el.defaultName,
+    elementId: el.id,
+    element: el,
+    gender: el.primaryGender,
+    useAltGender: false,
+    weaponTier: 5,
+    weapon: el.weapons[4]
+  });
+}

@@ -159,14 +159,27 @@ let viewports = [];
 let animTime = 0;
 
 function computeLayoutRects(W, H, countMode) {
-  const topH = 68;
-  const pad = 14;
-  const usableH = H - topH - pad * 2;
+  const isPhone = W < 780;
+  const topH = isPhone ? 56 : 68;
+  const botPad = !isCapture && isPhone ? 58 : 14;
+  const pad = isPhone ? 8 : 14;
+  const usableH = H - topH - pad - botPad;
   const usableW = W - pad * 2;
 
   if (countMode === 'quad') {
-    // 4 vertical columns side-by-side (Front | Side 90° | Back | 3/4 Hero)
-    const gap = 12;
+    const gap = isPhone ? 8 : 12;
+    if (isPhone) {
+      // Clean 2x2 grid on portrait mobile phones!
+      const cw = (usableW - gap) / 2;
+      const ch = (usableH - gap) / 2;
+      return [
+        { x: pad, y: topH + pad, w: cw, h: ch },
+        { x: pad + cw + gap, y: topH + pad, w: cw, h: ch },
+        { x: pad, y: topH + pad + ch + gap, w: cw, h: ch },
+        { x: pad + cw + gap, y: topH + pad + ch + gap, w: cw, h: ch }
+      ];
+    }
+    // 4 vertical columns side-by-side on desktop/landscape
     const colW = (usableW - gap * 3) / 4;
     return [0, 1, 2, 3].map((i) => ({
       x: pad + i * (colW + gap),
@@ -176,8 +189,19 @@ function computeLayoutRects(W, H, countMode) {
     }));
   }
   if (countMode === 'five_skills') {
-    // Top row: 3 equal panels ([1], [2], [3]); Bottom row: 2 wide hero panels ([Q], [R])
-    const gap = 12;
+    const gap = isPhone ? 7 : 12;
+    if (isPhone) {
+      // Mobile portrait: 2 + 2 + 1 full-width Ultimate row!
+      const rowH = Math.floor((usableH - gap * 2) / 3);
+      const halfW = (usableW - gap) / 2;
+      return [
+        { x: pad, y: topH + pad, w: halfW, h: rowH },
+        { x: pad + halfW + gap, y: topH + pad, w: halfW, h: rowH },
+        { x: pad, y: topH + pad + rowH + gap, w: halfW, h: rowH },
+        { x: pad + halfW + gap, y: topH + pad + rowH + gap, w: halfW, h: rowH },
+        { x: pad, y: topH + pad + (rowH + gap) * 2, w: usableW, h: usableH - (rowH + gap) * 2 }
+      ];
+    }
     const topRowH = Math.floor(usableH * 0.47);
     const botRowH = usableH - topRowH - gap;
     const topW = (usableW - gap * 2) / 3;
@@ -190,7 +214,6 @@ function computeLayoutRects(W, H, countMode) {
       { x: pad + botW + gap, y: topH + pad + topRowH + gap, w: botW, h: botRowH }
     ];
   }
-  // Single full-screen showcase panel
   return [{ x: pad, y: topH + pad, w: usableW, h: usableH }];
 }
 

@@ -17,11 +17,15 @@
 html, body, #app {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg-deep);
   color: var(--text-main);
   font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
 .hidden {
@@ -1182,6 +1186,7 @@ html, body, #app {
   position: absolute;
   inset: 0;
   cursor: grab;
+  touch-action: none;
 }
 #world-3d-mount:active {
   cursor: grabbing;
@@ -1770,4 +1775,695 @@ html, body, #app {
     gap: 12px;
     padding: 8px 14px 14px;
   }
+}
+
+/* ==================== MOBILE TOUCH CONTROLS & RESPONSIVE UI ==================== */
+.minimap-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.minimap-shell {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.mobile-quest-btn,
+.pill-short,
+.mobile-joystick-zone,
+.mobile-aux-actions {
+  display: none;
+}
+.interact-prompt {
+  color: #fff8e7;
+  cursor: pointer;
+  pointer-events: auto;
+  font-family: inherit;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.interact-prompt:active {
+  transform: translateX(-50%) scale(0.94);
+}
+
+/* Virtual Analog Joystick (Genshin Impact Mobile Style) */
+.mobile-joystick-zone {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  z-index: 16;
+  width: 132px;
+  height: 132px;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+.joystick-base {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(16, 22, 40, 0.35) 0%, rgba(10, 14, 28, 0.62) 100%);
+  border: 2px solid rgba(245, 197, 66, 0.42);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(245, 197, 66, 0.12);
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.18s ease;
+}
+.joystick-base.active {
+  border-color: var(--gold);
+  box-shadow: 0 0 26px rgba(245, 197, 66, 0.35), inset 0 0 22px rgba(245, 197, 66, 0.22);
+}
+.joystick-ring-inner {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+.joystick-knob {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #fff8dc 0%, #f5c542 52%, #b57a16 100%);
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), 0 0 16px rgba(245, 197, 66, 0.45);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Mobile Aux Action Buttons (Jump & Speed Stride) */
+.mobile-aux-actions {
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.mobile-circle-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: rgba(10, 15, 28, 0.8);
+  color: #fff8e7;
+  font-size: 14px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  touch-action: manipulation;
+}
+.mobile-circle-btn span {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--gold-soft);
+}
+.mobile-circle-btn.active-mode {
+  border-color: #38bdf8;
+  background: rgba(12, 48, 76, 0.9);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+}
+.mobile-circle-btn:active,
+.skill-btn:active {
+  transform: scale(0.92);
+}
+
+/* Show Touch Controls on Coarse Touch Devices OR Compact Mobile/Tablet Viewports */
+@media (max-width: 960px), (hover: none) and (pointer: coarse) {
+  .mobile-joystick-zone {
+    display: flex;
+  }
+  .mobile-aux-actions {
+    display: flex;
+  }
+  .controls-hint-bar {
+    display: none;
+  }
+  .desktop-only-pill {
+    display: none;
+  }
+}
+
+/* ==================== PHONE PORTRAIT & COMPACT MOBILE (<= 860px) ==================== */
+@media (max-width: 860px) {
+  /* Title Screen */
+  .title-content {
+    padding: max(20px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+  }
+  .game-logo {
+    font-size: clamp(1.75rem, 8.2vw, 2.5rem);
+    line-height: 1.18;
+  }
+  .title-sub {
+    font-size: 0.95rem;
+    margin-bottom: 24px;
+  }
+  .btn-primary-gold {
+    width: min(320px, 88vw);
+    padding: 14px 22px;
+    font-size: 14px;
+  }
+
+  /* Intro Cutscene */
+  .cinema-letterbox {
+    padding: 10px 14px;
+  }
+  .cinema-letterbox.top {
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+  .cinema-letterbox.bottom {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .cinema-top-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .cinema-chapter-badge {
+    font-size: 9.5px;
+    letter-spacing: 0.12em;
+    padding: 4px 10px;
+  }
+  .cinema-controls {
+    gap: 6px;
+    margin-left: auto;
+  }
+  .cinema-btn {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+  .intro-act-title {
+    font-size: 1.05rem !important;
+  }
+  .intro-subtitle {
+    font-size: 12px !important;
+    line-height: 1.45 !important;
+  }
+  .cinema-act-dots {
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+  .act-dot .dot-name {
+    font-size: 9.5px;
+    white-space: nowrap;
+  }
+  .intro-villains-overlay {
+    padding: 64px 10px 150px;
+  }
+  .villain-mural-stage {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    height: min(390px, 52dvh);
+  }
+  .villain-mist-panel {
+    margin: 0;
+    height: 100%;
+  }
+  .villain-mist-panel.overlord {
+    height: 100%;
+  }
+  .v-mist-label strong {
+    font-size: 10px;
+  }
+  .v-mist-label span {
+    display: none;
+  }
+  .stones-caption-row {
+    gap: 4px;
+  }
+  .stones-caption-row span {
+    font-size: 9px;
+    letter-spacing: 0.02em;
+  }
+
+  /* Character Select: Sleek Mobile Vertical Layout */
+  #screen-select {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .select-header {
+    padding: max(10px, env(safe-area-inset-top)) 12px 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .select-step-tag {
+    font-size: 9.5px;
+  }
+  .select-title {
+    font-size: 15px;
+  }
+  .select-header-actions {
+    gap: 6px;
+  }
+  .btn-mini {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+  .select-layout {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    gap: 10px;
+    padding: 4px 12px max(18px, env(safe-area-inset-bottom));
+  }
+  .element-picker {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .elem-orb-btn {
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 4px;
+    padding: 8px 4px;
+    border-radius: 12px;
+  }
+  .elem-orb-btn:hover,
+  .elem-orb-btn.active {
+    transform: translateY(-2px);
+  }
+  .orb-circle {
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+  }
+  .orb-text strong {
+    font-size: 10.5px;
+  }
+  .orb-text small {
+    display: none;
+  }
+  .character-stage {
+    flex: none;
+  }
+  .character-frame {
+    height: 34dvh;
+    min-height: 210px;
+    max-height: 300px;
+    padding: 2px;
+  }
+  .char-alt-crop {
+    width: 210px;
+    height: 100%;
+  }
+  .gender-switcher {
+    margin-top: 6px;
+  }
+  .character-badge-bar {
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .stage-pill {
+    font-size: 10.5px;
+    padding: 4px 9px;
+  }
+  .character-inspector {
+    flex: none;
+    overflow: visible;
+  }
+  .inspector-body {
+    max-height: 36dvh;
+    padding: 12px;
+  }
+  .launch-panel {
+    position: sticky;
+    bottom: 0;
+    z-index: 8;
+    background: #0d1221;
+    border-top: 1px solid rgba(245, 197, 66, 0.28);
+    box-shadow: 0 -12px 28px rgba(4, 7, 16, 0.94);
+    padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+  }
+
+  /* 3D World Mobile HUD (Zero Clutter, Ergonomic Thumb Layout!) */
+  .hud-top-left {
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    gap: 6px;
+    z-index: 22;
+  }
+  .minimap-shell {
+    width: 88px;
+    height: 88px;
+  }
+  .minimap-shell canvas {
+    width: 88px !important;
+    height: 88px !important;
+  }
+  .minimap-compass {
+    font-size: 8px;
+  }
+  .minimap-label {
+    font-size: 7.5px;
+    padding: 2px 12px 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mobile-quest-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    font-size: 11px;
+    pointer-events: auto;
+  }
+  .quest-box {
+    display: none;
+    width: min(250px, 68vw);
+    padding: 9px 11px;
+    pointer-events: auto;
+  }
+  .quest-box.mobile-open {
+    display: block;
+  }
+  .hud-top-right {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    gap: 5px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 56vw;
+  }
+  .hud-pill {
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+  .pill-txt {
+    display: none;
+  }
+  .pill-short {
+    display: inline;
+  }
+
+  /* Move Compact Hero Card to Top-Center-Left beneath Minimap so Bottom-Left is 100% Free for Joystick! */
+  .hud-bottom-left {
+    top: calc(max(10px, env(safe-area-inset-top)) + 94px);
+    left: max(10px, env(safe-area-inset-left));
+    bottom: auto;
+    pointer-events: none;
+    z-index: 14;
+  }
+  .hero-card-hud {
+    padding: 5px 9px;
+    gap: 7px;
+    border-radius: 12px;
+  }
+  .hero-avatar-ring {
+    width: 34px;
+    height: 34px;
+  }
+  .hero-meta-hud {
+    min-width: 108px;
+  }
+  .hud-hero-name {
+    font-size: 11px;
+  }
+  .hud-elem-pill {
+    font-size: 9px;
+    padding: 1px 6px;
+  }
+  .hud-sub-line {
+    display: none;
+  }
+
+  /* Ergonomic Bottom-Right 5-Skill Thumb Grid (3 + 2 compact buttons!) */
+  .hud-bottom-right {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .skill-dock {
+    display: grid;
+    grid-template-columns: repeat(3, 56px);
+    gap: 7px;
+    justify-items: center;
+  }
+  .skill-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    padding: 3px;
+  }
+  .skill-btn:nth-child(4) {
+    grid-column: 2;
+  }
+  .skill-btn:nth-child(5) {
+    grid-column: 3;
+    width: 60px;
+    height: 60px;
+  }
+  .sk-key {
+    font-size: 9.5px;
+    padding: 1px 5px;
+    margin-bottom: 2px;
+  }
+  .sk-name {
+    font-size: 7.8px;
+    line-height: 1.1;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Tappable Interact Pill positioned cleanly above Thumb Zones */
+  .interact-prompt {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 156px);
+    padding: 9px 16px;
+    font-size: 12px;
+    max-width: 86vw;
+  }
+  .world-toast {
+    top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+    max-width: 88vw;
+    font-size: 11.5px;
+    padding: 7px 14px;
+    text-align: center;
+  }
+  .location-banner {
+    padding: 12px 20px;
+    width: 92vw;
+  }
+  .banner-title {
+    font-size: 1.4rem;
+  }
+  .banner-sub {
+    font-size: 10.5px;
+  }
+
+  /* Mobile Modals: Dialogue, Codex, World Map */
+  .dialogue-modal {
+    padding: 12px 10px max(14px, env(safe-area-inset-bottom));
+  }
+  .dialogue-box {
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+  }
+  .dialogue-portrait-wrap {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+  }
+  .dialogue-portrait-wrap img {
+    width: 64px;
+    height: 64px;
+  }
+  .dialogue-text {
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 10px;
+  }
+  .codex-modal {
+    padding: 8px;
+  }
+  .codex-panel {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 14px;
+  }
+  .codex-header {
+    padding: 11px 14px;
+  }
+  .codex-header h3 {
+    font-size: 12.5px;
+  }
+  .codex-body {
+    padding: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .codex-grid,
+  .codex-factions,
+  .worldmap-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .codex-card.wide {
+    grid-column: span 1;
+  }
+  .codex-villains-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .codex-villain-item img {
+    height: 150px !important;
+  }
+}
+
+/* ==================== PHONE LANDSCAPE GAMING MODE (height <= 540px) ==================== */
+@media (max-height: 540px) and (orientation: landscape) {
+  .title-crest { margin-bottom: 10px; }
+  .title-eyebrow { margin-bottom: 6px; font-size: 10px; }
+  .game-logo { font-size: clamp(1.8rem, 4.6vw, 2.7rem); margin-bottom: 6px; }
+  .title-sub { font-size: 0.9rem; margin-bottom: 16px; }
+  .title-actions { flex-direction: row; gap: 12px; }
+  .title-hint { margin-top: 12px; font-size: 11px; }
+
+  /* Landscape Character Select: Clean 2-Column Split! */
+  #screen-select {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .select-header {
+    padding: 6px 14px;
+  }
+  .select-step-tag { display: none; }
+  .select-title { font-size: 14px; }
+  .select-layout {
+    display: grid;
+    grid-template-columns: 1fr 1.05fr;
+    grid-template-rows: auto 1fr;
+    gap: 8px 12px;
+    padding: 4px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
+    flex: 1;
+    min-height: 0;
+  }
+  .element-picker {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: row;
+    gap: 5px;
+  }
+  .elem-orb-btn {
+    flex: 1;
+    padding: 5px 4px;
+    justify-content: center;
+    gap: 4px;
+    border-radius: 10px;
+  }
+  .orb-circle { width: 26px; height: 26px; font-size: 13px; }
+  .orb-text strong { font-size: 10px; }
+  .orb-text small { display: none; }
+  .character-stage {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 0;
+  }
+  .character-frame { height: auto; min-height: 0; max-height: none; flex: 1; }
+  .character-badge-bar { display: none; }
+  .character-inspector {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-height: 0;
+  }
+  .insp-tab { padding: 8px 6px; font-size: 11px; }
+  .inspector-body { max-height: none; padding: 10px 12px; }
+  .launch-panel {
+    background: #0d1221;
+    border-top: 1px solid rgba(245, 197, 66, 0.25);
+    padding: 8px 12px;
+  }
+  .hero-name-input { padding: 6px 10px; margin-bottom: 8px; font-size: 12px; }
+  .btn-primary-gold.full-width { padding: 9px 14px; font-size: 12px; }
+
+  /* Landscape 3D World HUD: Ultra-Clean Genshin Mobile Layout! */
+  .hud-top-left {
+    top: 8px;
+    left: max(10px, env(safe-area-inset-left));
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    z-index: 22;
+  }
+  .minimap-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .minimap-shell { width: 78px; height: 78px; }
+  .minimap-shell canvas { width: 78px !important; height: 78px !important; }
+  .minimap-label { font-size: 7px; padding: 1px 11px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mobile-quest-btn { display: inline-flex; padding: 4px 8px; font-size: 10px; pointer-events: auto; }
+  .quest-box { display: none; width: 230px; padding: 8px 10px; pointer-events: auto; background: rgba(10, 14, 28, 0.94); }
+  .quest-box.mobile-open { display: block; }
+  .hud-bottom-left {
+    top: 8px;
+    left: calc(max(10px, env(safe-area-inset-left)) + 88px);
+    bottom: auto;
+    pointer-events: none;
+    z-index: 14;
+  }
+  .hero-card-hud { padding: 4px 8px; gap: 6px; }
+  .hero-avatar-ring { width: 32px; height: 32px; }
+  .hero-meta-hud { min-width: 100px; }
+  .hud-sub-line { display: none; }
+  .hud-top-right {
+    top: 8px;
+    right: max(10px, env(safe-area-inset-right));
+    gap: 5px;
+  }
+  .world-toast {
+    top: 52px;
+    max-width: 68vw;
+    font-size: 11px;
+    padding: 6px 12px;
+  }
+  .hud-pill { padding: 5px 9px; font-size: 10.5px; }
+  .pill-txt { display: none; }
+  .pill-short { display: inline; }
+  .mobile-joystick-zone {
+    width: 112px;
+    height: 112px;
+    left: max(16px, env(safe-area-inset-left));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .joystick-base { width: 96px; height: 96px; }
+  .joystick-knob { width: 42px; height: 42px; }
+  .hud-bottom-right {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .skill-dock {
+    display: flex;
+    gap: 6px;
+  }
+  .skill-btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    padding: 3px;
+  }
+  .skill-btn:nth-child(4), .skill-btn:nth-child(5) { grid-column: auto; }
+  .skill-btn:last-child { width: 56px; height: 56px; }
+  .sk-key { font-size: 9px; padding: 1px 5px; margin-bottom: 1px; }
+  .sk-name { font-size: 7.5px; line-height: 1.05; }
+  .interact-prompt { bottom: 78px; padding: 7px 14px; font-size: 11.5px; }
+  .worldmap-grid { grid-template-columns: repeat(2, 1fr); }
 }
