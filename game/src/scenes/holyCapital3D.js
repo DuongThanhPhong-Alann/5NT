@@ -518,19 +518,19 @@ export class HolyCapital3DScene {
       type: 'altar'
     });
 
-    // --- 2. MAJESTIC LUMINARIA SANCTUM & 6-WINGED GOLDEN THRONE (North Acropolis beyond North Bridge, z = -78) ---
+    // --- 2. MONUMENTAL GRAND ROYAL PALACE OF LUMINARIA & 6-WINGED GOLDEN THRONE (North Acropolis, z = -104) ---
     const { palace, sunRings, braziers } = buildLightThroneSanctuary();
-    palace.position.set(0, 0, -78);
+    palace.position.set(0, 0, -104);
     this.sunRings = sunRings;
     this.braziers = braziers;
     cap.add(palace);
 
-    this.colliders.push({ x: 0, z: -83.2, r: 3.5 });
+    this.colliders.push({ x: 0, z: -113.2, r: 4.5 });
     this.interactables.push({
       id: 'golden_throne',
-      label: 'Chiêm ngưỡng Ngai Vàng Tộc Ánh Sáng',
-      pos: new THREE.Vector3(0, 2.8, -82.6),
-      radius: 7.5,
+      label: 'Chiêm ngưỡng Ngai Vàng Hoàng Gia — Đại Điện Cung Điện Quang Minh',
+      pos: new THREE.Vector3(0, 3.6, -112.5),
+      radius: 9.0,
       type: 'throne'
     });
 
@@ -824,14 +824,14 @@ export class HolyCapital3DScene {
     if (this.currentRegion !== 'capital' && this.activeKingdom) {
       return this.activeKingdom.getHeight(x, z);
     }
-    // Grand Crimson Carpet Staircase leading up into North Palace Throne Sanctuary (Palace at z = -78)
-    if (Math.abs(x) < 6.4 && z < -59.2 && z > -68.2) {
-      const t = Math.max(0, Math.min(1, (-59.2 - z) / (68.2 - 59.2)));
-      return t * 2.82;
+    // Grand Ceremonial Staircase leading up into the Grand Royal Palace of Luminaria (Palace origin at z = -104)
+    if (Math.abs(x) < 9.5 && z < -62.0 && z > -77.5) {
+      const t = Math.max(0, Math.min(1, (-62.0 - z) / (77.5 - 62.0)));
+      return t * 3.62;
     }
-    const distPalace = Math.hypot(x, z + 78);
-    if (distPalace < 14.2) {
-      return 2.82;
+    // Walkable Royal Marble Acropolis Terrace & Forecourt (106m wide x 68m deep, Top Y = 3.62m)
+    if ((Math.abs(x) < 52.5 && z <= -77.0 && z >= -139.0) || Math.hypot(x, z + 82) < 23.5) {
+      return 3.62;
     }
     const r = Math.hypot(x, z);
     // Inner Canal Bridges (R = 44..56) and Outer Canal Bridges (R = 444..466)
@@ -1667,6 +1667,11 @@ export class HolyCapital3DScene {
         }
       }
       for (const rot of kd.windmills) rot.rotation.z -= dt * 0.85;
+      if (kd.crystalOceanMat) {
+        kd.crystalOceanMat.uniforms.uTime.value = t;
+        const targetVis = this.ateMiracleFruit ? 1.0 : 0.0;
+        kd.crystalOceanMat.uniforms.uCrystalVision.value += (targetVis - kd.crystalOceanMat.uniforms.uCrystalVision.value) * Math.min(1, dt * 3.0);
+      }
       for (const f of kd.swimmingFish) {
         const a = f.phase + t * f.speed;
         const fx = f.cx + Math.cos(a) * f.r;
@@ -1778,11 +1783,20 @@ export class HolyCapital3DScene {
       this.playerPos.y += (floorY - this.playerPos.y) * Math.min(1, dt * 15);
     }
 
-    // Dynamic Underwater Turquoise Atmosphere when walking on the Oceana Abyssal Seafloor!
+    // Dynamic CRYSTAL-CLEAR Underwater Atmosphere once Miracle Fruit is eaten in Oceana Kingdom!
     if (this.currentRegion === 'thuy') {
-      const underwater = this.playerPos.y < -1.5;
-      this.scene.fog.color.setHex(underwater ? 0x0b527a : 0xbce6ff);
-      this.scene.fog.density = underwater ? 0.0042 : 0.0008;
+      const underwater = this.playerPos.y < -0.8;
+      if (underwater && this.ateMiracleFruit) {
+        // Crystal-clear sunlit turquoise underwater vision (>600m visibility along the Pearl Seabed Highway!)
+        this.scene.fog.color.setHex(0x2fb3d9);
+        this.scene.fog.density = 0.00082;
+      } else if (underwater) {
+        this.scene.fog.color.setHex(0x167fa6);
+        this.scene.fog.density = 0.0018;
+      } else {
+        this.scene.fog.color.setHex(0xc2ecff);
+        this.scene.fog.density = 0.00065;
+      }
     }
 
     this.playerRig.group.position.copy(this.playerPos);
@@ -1907,15 +1921,15 @@ export class HolyCapital3DScene {
       this.introPanTimer = Math.max(0, this.introPanTimer - dt);
       const p = 1 - this.introPanTimer / 3.4;
       const ease = 1 - Math.pow(1 - p, 3);
-      // Panoramic metropolis fly-in showing Palace Acropolis, Canal Ring, Commercial Districts & Outer Walls!
-      const startPos = new THREE.Vector3(46, 44, -22);
+      // Panoramic metropolis fly-in showcasing our Monumental 106m Grand Royal Palace, Canal Ring & 5 Portals!
+      const startPos = new THREE.Vector3(64, 52, 24);
       const endPos = new THREE.Vector3(
         this.playerPos.x + Math.sin(this.camYaw) * this.camDist,
         this.playerPos.y + 3.6,
         this.playerPos.z + Math.cos(this.camYaw) * this.camDist
       );
       this.camera.position.lerpVectors(startPos, endPos, ease);
-      const look = new THREE.Vector3(0, 8 * (1 - ease) + 1.65 * ease, -28 * (1 - ease) + this.playerPos.z * ease);
+      const look = new THREE.Vector3(0, 22 * (1 - ease) + 1.65 * ease, -98 * (1 - ease) + this.playerPos.z * ease);
       this.camera.lookAt(look);
       return;
     }

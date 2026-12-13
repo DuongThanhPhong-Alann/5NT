@@ -785,18 +785,35 @@ export class IntroCinematic {
 
     this.scene.add(this.stonesStageGroup);
 
-    // ====== GROUP 3: REAL 3D WORLD CONTINENT FOR ACT 4 ======
+    // ====== GROUP 3: REALISTIC 3D WORLD CONTINENT WITH ANIMATED GLSL OCEAN & DRIFTING CLOUDS (ACT 4) ======
     this.worldGroup = new THREE.Group();
     this.worldGroup.visible = false;
 
-    const ocean = new THREE.Mesh(
-      new THREE.CircleGeometry(38, 64),
-      new THREE.MeshStandardMaterial({ color: 0x104c82, roughness: 0.18, metalness: 0.45 })
-    );
+    this.continentOceanMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - 0.5) * 28.0;
+          float r = length(p);
+          float w = sin(p.x * 1.4 + uTime * 1.8) * cos(p.y * 1.3 - uTime * 1.4) * 0.5 + 0.5;
+          float w2 = sin((p.x + p.y) * 2.3 - uTime * 2.4) * 0.5 + 0.5;
+          float caust = pow(w * 0.55 + w2 * 0.45, 2.2);
+          vec3 col = mix(vec3(0.04, 0.24, 0.48), vec3(0.16, 0.56, 0.78), caust * 0.6 + 0.2);
+          col += vec3(0.75, 0.94, 1.0) * smoothstep(0.82, 0.98, caust) * 0.45;
+          float edgeFade = smoothstep(14.0, 9.5, r);
+          gl_FragColor = vec4(col, edgeFade);
+        }
+      `,
+      transparent: true
+    });
+    const ocean = new THREE.Mesh(new THREE.CircleGeometry(42, 72), this.continentOceanMat);
     ocean.rotation.x = -Math.PI / 2;
     this.worldGroup.add(ocean);
 
-    const landGeo = new THREE.PlaneGeometry(34, 32, 64, 64);
+    const landGeo = new THREE.PlaneGeometry(34, 32, 84, 84);
     landGeo.rotateX(-Math.PI / 2);
     const lPos = landGeo.attributes.position;
     const lCol = new Float32Array(lPos.count * 3);
@@ -806,71 +823,108 @@ export class IntroCinematic {
       const x = lPos.getX(i);
       const z = lPos.getZ(i);
       const dist = Math.hypot(x * 0.92, z);
-      const coast = 13.5 + Math.sin(Math.atan2(z, x) * 5) * 2.4;
+      const coast = 13.5 + Math.sin(Math.atan2(z, x) * 5) * 2.4 + Math.cos(Math.atan2(z, x) * 11) * 0.65;
       let y = -0.8;
       if (dist < coast) {
         const edge = Math.min(1, (coast - dist) / 3.8);
-        y = edge * (0.65 + Math.sin(x * 0.35) * 0.35 + Math.cos(z * 0.35) * 0.35);
-        if (z < -6) y += edge * 1.4 * Math.abs(Math.sin(x * 0.6));
+        y = edge * (0.68 + Math.sin(x * 0.35) * 0.32 + Math.cos(z * 0.35) * 0.32 + Math.sin(x * 0.9 + z * 0.7) * 0.14);
+        if (z < -6) y += edge * 1.65 * Math.abs(Math.sin(x * 0.55));
       }
       if (x < -9.5 && z < 3 && z > -8) {
         const dIsle = Math.hypot(x + 12.8, z + 3.2);
-        y = dIsle < 2.2 ? (1 - dIsle / 2.2) * 1.0 : -0.9;
+        y = dIsle < 2.2 ? (1 - dIsle / 2.2) * 1.05 : -0.9;
       }
       lPos.setY(i, y);
 
       if (y < 0.05) tmpC.setHex(0x165e94);
-      else if (z < -6.5) tmpC.setHex(0x706c64);
-      else if (x > 5.5 && z < 4) tmpC.setHex(0x2f8a47);
-      else if (x > 2 && z >= 4) tmpC.setHex(0x3b221e);
-      else if (x <= 2 && z >= 4) tmpC.setHex(0xc99a5b);
-      else tmpC.setHex(0x88b56c);
+      else if (z < -6.5) tmpC.setHex(0x787266);
+      else if (x > 5.5 && z < 4) tmpC.setHex(0x2d8a47);
+      else if (x > 2 && z >= 4) tmpC.setHex(0x422520);
+      else if (x <= 2 && z >= 4) tmpC.setHex(0xcfa05e);
+      else tmpC.setHex(0x8bb86e);
       lCol[i * 3] = tmpC.r;
       lCol[i * 3 + 1] = tmpC.g;
       lCol[i * 3 + 2] = tmpC.b;
     }
     landGeo.setAttribute('color', new THREE.BufferAttribute(lCol, 3));
     landGeo.computeVertexNormals();
-    this.worldGroup.add(new THREE.Mesh(landGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 })));
+    this.worldGroup.add(new THREE.Mesh(landGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 })));
 
-    // 5 Miniature Iconic Landmarks
-    const motherPeak = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.4, 6), new THREE.MeshStandardMaterial({ color: 0x57524a, roughness: 0.6 }));
-    motherPeak.position.set(0, 2.2, -11.5);
+    // 5 Rich Sculpted Miniature Landmarks (No plain low-poly balls!)
+    const stonePeakMat = new THREE.MeshStandardMaterial({ color: 0x625c52, roughness: 0.58, metalness: 0.22 });
+    const goldCrystalMat = new THREE.MeshStandardMaterial({ color: 0xf5c542, emissive: 0xd99b26, emissiveIntensity: 1.0, metalness: 0.9, roughness: 0.18 });
+    const motherPeak = new THREE.Group();
+    motherPeak.position.set(0, 0.8, -11.5);
+    motherPeak.add(new THREE.Mesh(new THREE.ConeGeometry(2.2, 4.6, 8), stonePeakMat));
+    [-1.4, 1.3].forEach((ox, idx) => {
+      const sub = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.8 + idx * 0.4, 7), stonePeakMat);
+      sub.position.set(ox, -0.8, 0.5);
+      motherPeak.add(sub);
+    });
+    const peakCrown = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 1), goldCrystalMat);
+    peakCrown.scale.set(0.8, 1.8, 0.8);
+    peakCrown.position.y = 2.7;
+    motherPeak.add(peakCrown);
     this.worldGroup.add(motherPeak);
 
-    const wtTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 2.8, 8), new THREE.MeshStandardMaterial({ color: 0x6b4b32 }));
-    wtTrunk.position.set(12.2, 1.8, -2.5);
-    const wtCrown = new THREE.Mesh(new THREE.SphereGeometry(2.3, 14, 12), new THREE.MeshStandardMaterial({ color: 0x2ecc71, roughness: 0.65 }));
-    wtCrown.scale.set(1.25, 0.75, 1.25);
-    wtCrown.position.set(12.2, 3.6, -2.5);
-    this.worldGroup.add(wtTrunk, wtCrown);
+    // Painterly World Tree with Layered Leaf Cluster Canopy!
+    const wtGroup = new THREE.Group();
+    wtGroup.position.set(12.2, 0.8, -2.5);
+    const wtTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.82, 3.0, 12), new THREE.MeshStandardMaterial({ color: 0x6b4b32, roughness: 0.82 }));
+    wtTrunk.position.y = 1.4;
+    wtGroup.add(wtTrunk);
+    const wtLeafMat = new THREE.MeshBasicMaterial({ map: leafClusterTex, alphaTest: 0.28, side: THREE.DoubleSide, transparent: true });
+    for (let c = 0; c < 10; c++) {
+      const a = (c / 10) * Math.PI * 2;
+      const card = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), wtLeafMat);
+      card.position.set(Math.cos(a) * 1.1, 3.2 + (c % 3) * 0.45, Math.sin(a) * 1.1);
+      card.rotation.set(0.3, a, 0);
+      wtGroup.add(card);
+    }
+    this.worldGroup.add(wtGroup);
 
-    const volcMat = new THREE.MeshStandardMaterial({ color: 0x2a1a18, roughness: 0.85 });
-    const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5722 });
-    const centerVolc = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.2, 10), volcMat);
+    const volcMat = new THREE.MeshStandardMaterial({ color: 0x2b1916, roughness: 0.85 });
+    const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5a1f });
+    const centerVolc = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.75, 3.2, 12), volcMat);
     centerVolc.position.set(7.6, 1.6, 10.2);
-    const centerLava = new THREE.Mesh(new THREE.CircleGeometry(0.52, 12), lavaMat);
+    const centerLava = new THREE.Mesh(new THREE.CircleGeometry(0.62, 14), lavaMat);
     centerLava.rotation.x = -Math.PI / 2;
     centerLava.position.set(7.6, 3.22, 10.2);
     this.worldGroup.add(centerVolc, centerLava);
     for (let v = 0; v < 5; v++) {
       const va = (v / 5) * Math.PI * 2;
-      const sv = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.8, 8), volcMat);
-      sv.position.set(7.6 + Math.cos(va) * 2.5, 0.9, 10.2 + Math.sin(va) * 2.5);
+      const sv = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 1.0, 1.9, 10), volcMat);
+      sv.position.set(7.6 + Math.cos(va) * 2.5, 0.95, 10.2 + Math.sin(va) * 2.5);
       this.worldGroup.add(sv);
     }
 
-    const oasisPool = new THREE.Mesh(new THREE.CircleGeometry(1.7, 20), new THREE.MeshBasicMaterial({ color: 0x2dd4bf }));
+    const oasisPool = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24), new THREE.MeshBasicMaterial({ color: 0x2dd4bf }));
     oasisPool.rotation.x = -Math.PI / 2;
-    oasisPool.position.set(-8.2, 0.85, 9.6);
-    this.worldGroup.add(oasisPool);
+    oasisPool.position.set(-8.2, 0.88, 9.6);
+    const sandPyr = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.4, 4), new THREE.MeshStandardMaterial({ color: 0xc28a46, roughness: 0.72 }));
+    sandPyr.rotation.y = Math.PI / 4;
+    sandPyr.position.set(-6.4, 1.8, 8.2);
+    this.worldGroup.add(oasisPool, sandPyr);
 
     const gateRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.6, 0.14, 10, 32),
+      new THREE.TorusGeometry(1.6, 0.14, 12, 36),
       new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x2998ff, emissiveIntensity: 1.2 })
     );
     gateRing.position.set(-12.8, 1.7, -3.2);
     this.worldGroup.add(gateRing);
+
+    // Soft Drifting Aerial Clouds above the 3D Continent for true cinematic depth!
+    const cloudTex = createSmokePuffTexture('rgba(255,252,244,0.45)', 'rgba(255,252,244,0)');
+    this.continentClouds = [];
+    for (let cl = 0; cl < 12; cl++) {
+      const cSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.42, depthWrite: false }));
+      const a = (cl / 12) * Math.PI * 2;
+      const r = 6 + (cl % 3) * 5.2;
+      cSp.position.set(Math.cos(a) * r, 5.6 + (cl % 3) * 1.1, Math.sin(a) * r);
+      cSp.scale.set(7.5, 4.2, 1);
+      this.worldGroup.add(cSp);
+      this.continentClouds.push({ sp: cSp, a, r });
+    }
 
     REALM_3D_TARGETS.forEach((target) => {
       const el = ELEMENTS[target.id];
@@ -898,17 +952,26 @@ export class IntroCinematic {
 
     this.scene.add(this.worldGroup);
 
-    // ====== GROUP 4: REAL 3D LUMINARIA SANCTUM & GOLDEN THRONE FOR ACT 5 ======
+    // ====== GROUP 4: MONUMENTAL 106m GRAND ROYAL PALACE OF LUMINARIA FOR ACT 5 ======
     this.capitalGroup = new THREE.Group();
     const { palace, sunRings } = buildLightThroneSanctuary();
     this.palaceRings = sunRings;
     this.capitalGroup.add(palace);
     const capitalBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(36, 38, 0.5, 48),
-      new THREE.MeshStandardMaterial({ color: 0xd8cebc, roughness: 0.48 })
+      new THREE.CylinderGeometry(96, 102, 0.8, 64),
+      new THREE.MeshStandardMaterial({ color: 0xd9cfbd, roughness: 0.48 })
     );
-    capitalBase.position.y = -0.25;
+    capitalBase.position.y = -0.4;
     this.capitalGroup.add(capitalBase);
+    // Sunlit cloud sea softly hugging the floating Acropolis horizon!
+    const dawnCloudTex = createSmokePuffTexture('rgba(255,244,218,0.45)', 'rgba(255,244,218,0)');
+    for (let c = 0; c < 14; c++) {
+      const a = (c / 14) * Math.PI * 2;
+      const cl = new THREE.Sprite(new THREE.SpriteMaterial({ map: dawnCloudTex, transparent: true, opacity: 0.55, depthWrite: false }));
+      cl.position.set(Math.cos(a) * 86, 4 + (c % 3) * 5, Math.sin(a) * 86);
+      cl.scale.set(42, 22, 1);
+      this.capitalGroup.add(cl);
+    }
     this.capitalGroup.visible = false;
     this.scene.add(this.capitalGroup);
 
@@ -1310,6 +1373,14 @@ export class IntroCinematic {
       this.skyMat.uniforms.uGolden.value = 0.38;
       this.bloomPass.strength = 0.24;
 
+      if (this.continentOceanMat) this.continentOceanMat.uniforms.uTime.value = t;
+      if (this.continentClouds) {
+        for (const cl of this.continentClouds) {
+          const ang = cl.a + t * 0.04;
+          cl.sp.position.x = Math.cos(ang) * cl.r;
+          cl.sp.position.z = Math.sin(ang) * cl.r;
+        }
+      }
       const camAng = -0.35 + progress * 0.65;
       this.camera.position.set(Math.sin(camAng) * 26, 21.5 - progress * 3.0, Math.cos(camAng) * 26);
       this.camera.lookAt(0, 0.5, 0.5);
@@ -1371,12 +1442,13 @@ export class IntroCinematic {
         this.palaceRings[3].rotation.y = t * 1.1;
       }
 
+      // ACT 5: Sweeping Cinematic Aerial Fly-In across our Monumental 106m Grand Royal Palace -> Golden Throne!
       const ease = 1 - Math.pow(1 - progress, 2.2);
-      const camX = Math.sin(progress * Math.PI * 0.65) * 14 * (1 - ease * 0.85);
-      const camY = 29 * (1 - ease) + 7.2 * ease;
-      const camZ = 34 * (1 - ease) + 12.5 * ease;
+      const camX = Math.sin(progress * Math.PI * 0.6) * 32 * (1 - ease * 0.92);
+      const camY = 42 * (1 - ease) + 9.2 * ease;
+      const camZ = 92 * (1 - ease) + 14.5 * ease;
       this.camera.position.set(camX, camY, camZ);
-      this.camera.lookAt(0, 14 * (1 - ease) + 6.4 * ease, -3.5);
+      this.camera.lookAt(0, 20 * (1 - ease) + 7.8 * ease, -8.5);
     } else if (act.id === 'awakening') {
       // ACT 6: Distant dark vortex reopens while the 5 real stones ignite!
       this.skyMat.uniforms.uDarkness.value = 0.72;

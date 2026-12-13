@@ -197,9 +197,9 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
 
-      // Keep the 4 wide Grand Cardinal Commercial Boulevards (±16m) & North Palace Acropolis completely clear!
+      // Keep the 4 wide Grand Cardinal Commercial Boulevards (±18m) & Monumental Grand Royal Palace Acropolis completely clear!
       if (Math.abs(x) < 18 || Math.abs(z) < 18) continue;
-      if (z < -48 && z > -108 && Math.abs(x) < 48) continue;
+      if (z < -52 && z > -164 && Math.abs(x) < 74) continue;
 
       const s = ring.scaleMin + rand() * (ring.scaleMax - ring.scaleMin);
       const w = (9 + rand() * 5) * s;

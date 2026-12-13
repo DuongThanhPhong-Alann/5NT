@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ELEMENTS, ELEMENT_ORDER } from './data/loreData.js';
 import { buildDetailedAnimeCharacter, buildDetailedWeapon3D } from './world/heroBuilder.js';
+import { buildLightThroneSanctuary } from './world/palaceBuilder.js';
 import { spawnBespokeSkillVFX, SKILL_SHOWCASE_META } from './world/skillVFX.js';
 
 const params = new URLSearchParams(window.location.search);
@@ -230,6 +231,7 @@ function rebuildStudio() {
     character: `Render 3D Đa Góc Độ Nhân Vật — ${el.name} (${el.title})`,
     weapon: `Render 3D Đa Góc Độ Vũ Khí — ${el.weapons[4].name}`,
     skill_sheet: `Trọn Bộ 5 Chiêu Thức Độc Bản — ${el.name} (${el.kingdom.shortName})`,
+    palace: `Cung Điện Hoàng Gia Quang Minh — Thánh Đô Nguyên Tố (Luminaria Sanctum)`,
     skill: `Render Chiêu [${el.skills[skillIdx].key}] ${el.skills[skillIdx].name} — ${el.name}`
   };
 
@@ -328,6 +330,31 @@ function rebuildStudio() {
       viewports.push({ rect: rects[i], scene, camera: cam, vfxList, skillIdx: i, resetAt: metas[i].peakTime + 1.1 });
       appendPanelOverlay(rects[i], el.color, sk.key, sk.name, sk.desc);
     });
+  } else if (mode === 'palace') {
+    const rects = computeLayoutRects(W, H, 'single');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x5da0de);
+    scene.environment = studioEnvTex;
+    scene.environmentIntensity = 0.65;
+    scene.fog = new THREE.FogExp2(0xbad8f2, 0.0028);
+    scene.add(new THREE.HemisphereLight(0xd9ecff, 0x7b6d54, 1.15));
+    const sun = new THREE.DirectionalLight(0xfff1d4, 2.2);
+    sun.position.set(55, 78, 62);
+    sun.castShadow = true;
+    scene.add(sun);
+    const ground = new THREE.Mesh(
+      new THREE.CylinderGeometry(130, 130, 1, 64),
+      new THREE.MeshStandardMaterial({ color: 0xd6cbb8, roughness: 0.62 })
+    );
+    ground.position.y = -0.5;
+    scene.add(ground);
+    const { palace } = buildLightThroneSanctuary();
+    scene.add(palace);
+    const cam = new THREE.PerspectiveCamera(44, rects[0].w / rects[0].h, 0.5, 420);
+    cam.position.set(42, 34, 88);
+    cam.lookAt(0, 18, -4);
+    viewports.push({ rect: rects[0], scene, camera: cam });
+    appendPanelOverlay(rects[0], '#f5c542', 'PALACE', 'Cung Điện Hoàng Gia Quang Minh (106m × 68m)', 'Đại Điện Ngai Vàng 6 Cánh, 2 Cánh Hoàng Cung, 4 Tháp Chuông & Thác Nước Hai Bên Cầu Thang');
   } else {
     // Single HD 1280x720 action render of 1 specific skill!
     const rects = computeLayoutRects(W, H, 'single');
@@ -403,7 +430,8 @@ function renderInteractiveBar() {
   const modeButtons = [
     { id: 'skill_sheet', label: '⚡ 5 Chiêu Thức' },
     { id: 'character', label: '🧍 4 Góc Nhân Vật 3D' },
-    { id: 'weapon', label: '⚔ 4 Góc Vũ Khí 3D' }
+    { id: 'weapon', label: '⚔ 4 Góc Vũ Khí 3D' },
+    { id: 'palace', label: '🏰 Cung Điện Thánh Đô' }
   ];
   interactiveBar.innerHTML = `
     ${ELEMENT_ORDER.map((id) => `<button class="ib-btn ${id === elemId ? 'active' : ''}" style="--c:${ELEMENTS[id].color}" data-el="${id}">${ELEMENTS[id].name}</button>`).join('')}

@@ -3,341 +3,465 @@ import {
   createStonePillarPBR,
   createRoyalCarpetTexture,
   createStainedGlassTexture,
+  createBuildingFacadeTexture,
   createGlowSpriteTexture
 } from '../graphics/textures.js';
 
 /**
- * Builds the iconic Luminaria Sanctum (Điện Ngai Vàng Thánh Đô Nguyên Tố):
- * - Grand marble staircase with royal crimson-and-gold velvet carpet
- * - Fluted ivory-and-gold classical columns & celestial gothic golden arches
- * - Backlit 5-Element stained glass sanctuary windows
- * - Sculpted 6-Winged Golden Throne of Light on an elevated golden dais
- * - Volumetric sunlit god-rays + 3 colossal rotating HDR Golden Sun-Halo Rings
+ * Builds the MONUMENTAL GRAND ROYAL PALACE OF LUMINARIA (Cung Điện Hoàng Gia Quang Minh — Thánh Đô Nguyên Tố):
+ * - 106m-wide elevated Royal Marble Acropolis Terrace with twin cascading waterfalls & grand 18m ceremonial staircase
+ * - Triumphant Classical Sun-Pediment Entrance Portico & Vaulted Arch
+ * - Central Imperial Cathedral Keep (height 68m!) with ribbed sapphire-and-gold dome, backlit stained-glass windows,
+ *   fluted colonnade, sunlit god-rays, and the 6-Winged Golden Throne of the Light Tribe
+ * - Symmetrical East & West 3-Story Royal Palace Wings connected by arched flying colonnade galleries
+ * - 4 Towering Corner Imperial Bell-Spires (46m tall) & Twin Courtyard Fountains
  */
 export function buildLightThroneSanctuary() {
   const palace = new THREE.Group();
   const sunRings = [];
   const braziers = [];
 
-  const pillarPBR = createStonePillarPBR();
+  const pillarPBR = createStonePBRSafe();
   const carpetTex = createRoyalCarpetTexture();
   const glassTex = createStainedGlassTexture();
+  const wingFacadeTex = createBuildingFacadeTexture('#efe7d6', '#bfa065', '#ffdf88');
+  wingFacadeTex.wrapS = wingFacadeTex.wrapT = THREE.RepeatWrapping;
+  wingFacadeTex.repeat.set(2, 1);
   const glowTex = createGlowSpriteTexture('#ffffff', '#ffe082', 'rgba(245,197,66,0)');
 
-  const marbleMat = new THREE.MeshStandardMaterial({ color: 0xded4c2, roughness: 0.44, metalness: 0.06 });
-  const warmStoneMat = new THREE.MeshStandardMaterial({ color: 0xc9bca4, roughness: 0.56, metalness: 0.05 });
+  const marbleMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 0.42, metalness: 0.06 });
+  const creamStoneMat = new THREE.MeshStandardMaterial({ color: 0xd5c9b3, roughness: 0.54, metalness: 0.05 });
   const flutedMat = new THREE.MeshStandardMaterial({
     map: pillarPBR.map,
     bumpMap: pillarPBR.bumpMap,
-    bumpScale: 0.18,
-    color: 0xe2d9c8,
-    roughness: 0.46,
+    bumpScale: 0.16,
+    color: 0xeae2d2,
+    roughness: 0.42,
     metalness: 0.08
   });
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xdba834,
-    roughness: 0.28,
-    metalness: 0.9
-  });
+  const wingWallMat = new THREE.MeshStandardMaterial({ map: wingFacadeTex, roughness: 0.52, metalness: 0.08 });
+  const royalRoofMat = new THREE.MeshStandardMaterial({ color: 0x1e4d7b, roughness: 0.34, metalness: 0.42 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe3b23c, roughness: 0.24, metalness: 0.92 });
   const goldGlowMat = new THREE.MeshStandardMaterial({
     color: 0xffe49c,
     emissive: 0xd99b26,
-    emissiveIntensity: 0.65,
-    roughness: 0.24,
+    emissiveIntensity: 0.72,
+    roughness: 0.22,
     metalness: 0.55
   });
-  const velvetMat = new THREE.MeshStandardMaterial({ color: 0x821420, roughness: 0.86, metalness: 0.04 });
+  const velvetMat = new THREE.MeshStandardMaterial({ color: 0x8a1424, roughness: 0.84, metalness: 0.05 });
+  const waterfallMat = new THREE.MeshStandardMaterial({
+    color: 0x7dd3fc,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 0.35,
+    roughness: 0.12,
+    transparent: true,
+    opacity: 0.72
+  });
 
-  // --- 1. ELEVATED SANCTUARY FOUNDATION & GRAND STAIRCASE ---
-  const mainPlatform = new THREE.Mesh(new THREE.CylinderGeometry(14.2, 15.6, 2.8, 24), marbleMat);
-  mainPlatform.position.y = 1.4;
-  mainPlatform.receiveShadow = true;
-  mainPlatform.castShadow = true;
-  palace.add(mainPlatform);
+  function createStonePBRSafe() {
+    return createStonePillarPBR();
+  }
 
-  const platformGoldTrim = new THREE.Mesh(new THREE.TorusGeometry(14.28, 0.22, 12, 64), goldMat);
-  platformGoldTrim.rotation.x = Math.PI / 2;
-  platformGoldTrim.position.y = 2.82;
-  palace.add(platformGoldTrim);
+  // =========================================================================
+  // 1. ELEVATED IMPERIAL MARBLE ACROPOLIS TERRACE (106m x 68m, Top Y = 3.6m)
+  // =========================================================================
+  const terraceMain = new THREE.Mesh(new THREE.BoxGeometry(106, 3.6, 62), marbleMat);
+  terraceMain.position.set(0, 1.8, -4);
+  terraceMain.receiveShadow = true;
+  terraceMain.castShadow = true;
+  palace.add(terraceMain);
 
-  // 9 Ceremonial Marble Steps descending toward South (+Z)
-  for (let s = 0; s < 9; s++) {
-    const stepW = 10.6 + (8 - s) * 0.45;
-    const step = new THREE.Mesh(new THREE.BoxGeometry(stepW, 0.32, 1.05), marbleMat);
-    step.position.set(0, 0.16 + s * 0.31, 18.2 - s * 0.82);
+  // Decorative gilded cornice trim framing the perimeter below top marble deck
+  const terraceTrim = new THREE.Mesh(new THREE.BoxGeometry(107.2, 0.42, 63.2), goldMat);
+  terraceTrim.position.set(0, 3.34, -4);
+  palace.add(terraceTrim);
+
+  // Curved Southern Royal Forecourt Balcony projecting toward the North Bridge (+Z)
+  const forecourt = new THREE.Mesh(new THREE.CylinderGeometry(24, 25.5, 3.6, 36), marbleMat);
+  forecourt.position.set(0, 1.8, 22);
+  forecourt.receiveShadow = true;
+  palace.add(forecourt);
+
+  // Grand 16-Meter-Wide Ceremonial Staircase descending cleanly from z=+27..+41 (Local)
+  const stepCount = 12;
+  for (let s = 0; s < stepCount; s++) {
+    const w = 15.6 + (stepCount - 1 - s) * 0.42;
+    const step = new THREE.Mesh(new THREE.BoxGeometry(w, 0.32, 1.35), marbleMat);
+    step.position.set(0, 0.16 + s * 0.30, 41.2 - s * 1.18);
     step.receiveShadow = true;
     step.castShadow = true;
     palace.add(step);
   }
 
-  // Royal Crimson & Gold Carpet draped from stairs straight to the Golden Throne!
+  // Royal Crimson & Gold Carpet leading from the bottom of the Grand Stairs straight to the Golden Throne!
   const carpetStairs = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.4, 8.6),
+    new THREE.PlaneGeometry(5.6, 15.2),
     new THREE.MeshStandardMaterial({ map: carpetTex, roughness: 0.85 })
   );
-  carpetStairs.rotation.x = -Math.PI / 2 + 0.36;
-  carpetStairs.position.set(0, 1.56, 14.8);
+  carpetStairs.rotation.x = -Math.PI / 2 + 0.252;
+  carpetStairs.position.set(0, 1.92, 34.4);
   carpetStairs.receiveShadow = true;
   palace.add(carpetStairs);
 
-  const carpetFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.4, 15.5),
+  const carpetHall = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.6, 34.0),
     new THREE.MeshStandardMaterial({ map: carpetTex, roughness: 0.85 })
   );
-  carpetFloor.rotation.x = -Math.PI / 2;
-  carpetFloor.position.set(0, 2.84, 3.3);
-  carpetFloor.receiveShadow = true;
-  palace.add(carpetFloor);
+  carpetHall.rotation.x = -Math.PI / 2;
+  carpetHall.position.set(0, 3.64, 10.2);
+  carpetHall.receiveShadow = true;
+  palace.add(carpetHall);
 
-  // Twin Stairway Balustrades & Golden Eternal Flame Braziers
-  [-5.6, 5.6].forEach((sideX) => {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, 8.2), marbleMat);
-    rail.position.set(sideX, 1.8, 14.6);
-    rail.rotation.x = 0.36;
+  // Twin Stairway Balustrades, Cascading Royal Waterfalls & Eternal Flame Braziers
+  [-9.8, 9.8].forEach((sideX) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.9, 15.0), marbleMat);
+    rail.position.set(sideX, 2.2, 34.5);
+    rail.rotation.x = 0.25;
     rail.castShadow = true;
     palace.add(rail);
 
-    // Pedestal brazier at foot of stairs & top of stairs
-    [18.8, 10.6].forEach((bz, bi) => {
-      const py = bi === 0 ? 1.2 : 3.8;
-      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 2.1, 8), warmStoneMat);
-      stand.position.set(sideX, py, bz);
+    // Cascading Shimmering Royal Waterfall wall flanking both sides of the Grand Staircase!
+    const fallWall = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.3, 1.4), creamStoneMat);
+    fallWall.position.set(sideX + Math.sign(sideX) * 4.4, 1.65, 29.5);
+    palace.add(fallWall);
+
+    const waterSheet = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 3.2), waterfallMat);
+    waterSheet.position.set(sideX + Math.sign(sideX) * 4.4, 1.7, 30.32);
+    palace.add(waterSheet);
+
+    const splashPool = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.55, 4.6), marbleMat);
+    splashPool.position.set(sideX + Math.sign(sideX) * 4.4, 0.28, 32.4);
+    const poolWater = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 3.8), waterfallMat);
+    poolWater.rotation.x = -Math.PI / 2;
+    poolWater.position.set(sideX + Math.sign(sideX) * 4.4, 0.58, 32.4);
+    palace.add(splashPool, poolWater);
+
+    // Eternal Golden Flame Braziers at foot & top of stairs
+    [41.5, 27.2].forEach((bz, bi) => {
+      const baseY = bi === 0 ? 1.4 : 4.6;
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.88, 2.4, 10), creamStoneMat);
+      stand.position.set(sideX, baseY, bz);
       stand.castShadow = true;
-      palace.add(stand);
-
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.45, 0.55, 10), goldMat);
-      bowl.position.set(sideX, py + 1.25, bz);
-      palace.add(bowl);
-
-      const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 1), goldGlowMat);
-      flame.scale.set(0.8, 1.5, 0.8);
-      flame.position.set(sideX, py + 1.85, bz);
-      palace.add(flame);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.55, 0.6, 12), goldMat);
+      bowl.position.set(sideX, baseY + 1.42, bz);
+      const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 1), goldGlowMat);
+      flame.scale.set(0.85, 1.55, 0.85);
+      flame.position.set(sideX, baseY + 2.1, bz);
+      palace.add(stand, bowl, flame);
       braziers.push(flame);
     });
   });
 
-  // --- 2. FLUTED CLASSICAL COLONNADE, CELESTIAL ARCHES & STAINED GLASS ---
-  const pillarCount = 10;
-  const colR = 11.4;
+  // =========================================================================
+  // 2. TRIUMPHANT CLASSICAL GRAND ENTRANCE PORTICO (Front Facade z = +18)
+  // =========================================================================
+  const portico = new THREE.Group();
+  portico.position.set(0, 3.6, 17.5);
+  [-11.5, -7.2, -3.8, 3.8, 7.2, 11.5].forEach((cx) => {
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.2, 1.9), creamStoneMat);
+    plinth.position.set(cx, 0.6, 0);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.82, 15.2, 16), flutedMat);
+    col.position.set(cx, 8.8, 0);
+    col.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 0.72, 1.0, 12), goldMat);
+    cap.position.set(cx, 16.8, 0);
+    portico.add(plinth, col, cap);
+  });
+
+  // Entablature Beam & Classical Sun-Emblem Triangular Pediment
+  const entablature = new THREE.Mesh(new THREE.BoxGeometry(27.0, 2.4, 4.2), marbleMat);
+  entablature.position.set(0, 18.4, 0);
+  entablature.castShadow = true;
+  portico.add(entablature);
+
+  const pedShape = new THREE.Shape();
+  pedShape.moveTo(-14.2, 0);
+  pedShape.lineTo(14.2, 0);
+  pedShape.lineTo(0, 6.2);
+  pedShape.closePath();
+  const pediment = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(pedShape, { depth: 3.4, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.25 }),
+    marbleMat
+  );
+  pediment.position.set(0, 19.6, -1.7);
+  pediment.castShadow = true;
+  portico.add(pediment);
+
+  // Glowing Golden Sun Crest embossed right in the center of the Palace Pediment!
+  const pedSun = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.22, 10, 32), goldGlowMat);
+  pedSun.position.set(0, 22.1, 2.05);
+  const pedCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 1), goldGlowMat);
+  pedCore.position.set(0, 22.1, 2.05);
+  portico.add(pedSun, pedCore);
+  palace.add(portico);
+
+  // =========================================================================
+  // 3. CENTRAL IMPERIAL THRONE CATHEDRAL KEEP (Height 68m — Visible Across Entire Capital!)
+  // =========================================================================
+  const keepCenterZ = -4.0;
+  const colR = 17.5;
+  const pillarCount = 12;
+
   for (let i = 0; i < pillarCount; i++) {
-    const ang = (i / pillarCount) * Math.PI * 2 + Math.PI / 10;
-    // Leave grand entrance open facing +Z
+    const ang = (i / pillarCount) * Math.PI * 2 + Math.PI / 12;
     const px = Math.sin(ang) * colR;
-    const pz = Math.cos(ang) * colR;
+    const pz = keepCenterZ + Math.cos(ang) * colR;
 
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.0, 1.7), warmStoneMat);
-    plinth.position.set(px, 3.3, pz);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.3, 2.1), creamStoneMat);
+    plinth.position.set(px, 4.25, pz);
     plinth.rotation.y = ang;
-    plinth.castShadow = true;
-    palace.add(plinth);
-
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.70, 11.2, 16), flutedMat);
-    shaft.position.set(px, 9.4, pz);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.92, 17.5, 16), flutedMat);
+    shaft.position.set(px, 13.6, pz);
     shaft.castShadow = true;
-    palace.add(shaft);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 0.82, 1.1, 12), goldMat);
+    cap.position.set(px, 22.8, pz);
+    palace.add(plinth, shaft, cap);
 
-    const capital = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 0.62, 0.95, 12), goldMat);
-    capital.position.set(px, 15.3, pz);
-    palace.add(capital);
-
-    // Connect adjacent pillars with sweeping golden celestial arches (except front opening)
-    const nextAng = ((i + 1) / pillarCount) * Math.PI * 2 + Math.PI / 10;
+    const nextAng = ((i + 1) / pillarCount) * Math.PI * 2 + Math.PI / 12;
     const midAng = (ang + nextAng) / 2;
-    const midZ = Math.cos(midAng) * colR;
     const midX = Math.sin(midAng) * colR;
+    const midZ = keepCenterZ + Math.cos(midAng) * colR;
 
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.24, 10, 24, Math.PI), goldMat);
-    arch.position.set(midX, 15.2, midZ);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.34, 10, 24, Math.PI), goldMat);
+    arch.position.set(midX, 22.5, midZ);
     arch.rotation.y = midAng;
     palace.add(arch);
 
-    // Install luminous backlit 5-Element Stained-Glass Cathedral Windows along the northern apse!
-    if (midZ < -2.5) {
-      const winFrame = new THREE.Mesh(new THREE.BoxGeometry(5.2, 9.4, 0.45), marbleMat);
-      winFrame.position.set(midX * 1.04, 8.6, midZ * 1.04);
-      winFrame.rotation.y = midAng;
-      palace.add(winFrame);
+    // Grand Backlit 5-Element Stained-Glass Cathedral Walls along back & sides (keep South entrance wide open!)
+    if (Math.cos(midAng) < 0.45) {
+      const winWall = new THREE.Mesh(new THREE.BoxGeometry(7.8, 15.8, 0.85), marbleMat);
+      winWall.position.set(midX * 1.03, 12.2, keepCenterZ + Math.cos(midAng) * colR * 1.03);
+      winWall.rotation.y = midAng;
+      winWall.castShadow = true;
+      palace.add(winWall);
 
       const glassPane = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.3, 8.3),
+        new THREE.PlaneGeometry(5.6, 12.6),
         new THREE.MeshStandardMaterial({
           map: glassTex,
           emissiveMap: glassTex,
           emissive: new THREE.Color(0xffe4a0),
-          emissiveIntensity: 0.36,
-          roughness: 0.22,
+          emissiveIntensity: 0.44,
+          roughness: 0.2,
           side: THREE.DoubleSide
         })
       );
-      glassPane.position.set(midX * 1.01, 8.6, midZ * 1.01);
+      glassPane.position.set(midX * 0.99, 12.2, keepCenterZ + Math.cos(midAng) * colR * 0.99);
       glassPane.rotation.y = midAng;
       palace.add(glassPane);
     }
   }
 
-  // --- 3. CATHEDRAL CORNICE, RIBBED WHITE-GOLD DOME & SPIRE ---
-  const cornice = new THREE.Mesh(new THREE.CylinderGeometry(12.6, 12.2, 1.5, 32), marbleMat);
-  cornice.position.y = 16.4;
-  cornice.castShadow = true;
-  palace.add(cornice);
+  // Cathedral Upper Drum, Sapphire-and-Gold Ribbed Imperial Dome & Towering 68m Sun Spire!
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(19.2, 18.8, 5.2, 36), marbleMat);
+  drum.position.set(0, 26.2, keepCenterZ);
+  drum.castShadow = true;
+  palace.add(drum);
 
-  const corniceGold = new THREE.Mesh(new THREE.TorusGeometry(12.65, 0.24, 10, 64), goldMat);
-  corniceGold.rotation.x = Math.PI / 2;
-  corniceGold.position.y = 17.15;
-  palace.add(corniceGold);
+  const drumGold = new THREE.Mesh(new THREE.TorusGeometry(19.3, 0.38, 12, 64), goldMat);
+  drumGold.rotation.x = Math.PI / 2;
+  drumGold.position.set(0, 28.8, keepCenterZ);
+  palace.add(drumGold);
 
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(11.6, 36, 20, 0, Math.PI * 2, 0, Math.PI * 0.48),
-    new THREE.MeshStandardMaterial({ color: 0xdcd3c2, roughness: 0.42, metalness: 0.08 })
+  // Upper Clerestory Glowing Windows ring around Dome Drum
+  for (let w = 0; w < 16; w++) {
+    const a = (w / 16) * Math.PI * 2;
+    const pane = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 3.2),
+      new THREE.MeshBasicMaterial({ color: 0xffebb3, side: THREE.DoubleSide })
+    );
+    pane.position.set(Math.sin(a) * 19.25, 26.2, keepCenterZ + Math.cos(a) * 19.25);
+    pane.rotation.y = a;
+    palace.add(pane);
+  }
+
+  const grandDome = new THREE.Mesh(
+    new THREE.SphereGeometry(18.0, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    royalRoofMat
   );
-  dome.position.y = 17.0;
-  dome.castShadow = true;
-  palace.add(dome);
+  grandDome.position.set(0, 28.6, keepCenterZ);
+  grandDome.castShadow = true;
+  palace.add(grandDome);
 
-  // 12 Gilded Ribs sweeping across the cathedral dome
-  for (let r = 0; r < 12; r++) {
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(11.68, 0.14, 8, 24, Math.PI * 0.48), goldMat);
-    rib.position.y = 17.0;
-    rib.rotation.y = (r / 12) * Math.PI * 2;
+  // 16 Gilded Cathedral Dome Ribs
+  for (let r = 0; r < 16; r++) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(18.12, 0.22, 8, 28, Math.PI * 0.5), goldMat);
+    rib.position.set(0, 28.6, keepCenterZ);
+    rib.rotation.y = (r / 16) * Math.PI * 2;
     palace.add(rib);
   }
 
-  const spireBase = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.6, 2.2, 12), goldMat);
-  spireBase.position.y = 28.8;
-  palace.add(spireBase);
+  // Lantern Cupola + Tall Golden Spire reaching Y = 64m!
+  const cupola = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.2, 5.5, 16), marbleMat);
+  cupola.position.set(0, 48.2, keepCenterZ);
+  const cupolaCap = new THREE.Mesh(new THREE.SphereGeometry(3.3, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), goldMat);
+  cupolaCap.position.set(0, 50.9, keepCenterZ);
+  const mainSpire = new THREE.Mesh(new THREE.ConeGeometry(1.5, 11.5, 10), goldMat);
+  mainSpire.position.set(0, 59.0, keepCenterZ);
+  palace.add(cupola, cupolaCap, mainSpire);
 
-  const spireTip = new THREE.Mesh(new THREE.ConeGeometry(1.05, 6.2, 8), goldMat);
-  spireTip.position.y = 32.8;
-  palace.add(spireTip);
+  // =========================================================================
+  // 4. EAST & WEST 3-STORY ROYAL PALACE WINGS + 4 CORNER BELL-SPIRES (46m Tall!)
+  // =========================================================================
+  [-1, 1].forEach((side) => {
+    // Connecting Arched Royal Colonnade Gallery between Central Keep and Wing
+    const gallery = new THREE.Mesh(new THREE.BoxGeometry(16, 12.5, 12), wingWallMat);
+    gallery.position.set(side * 24.5, 9.8, -5);
+    gallery.castShadow = true;
+    const galRoof = new THREE.Mesh(new THREE.BoxGeometry(16.8, 2.2, 13.0), royalRoofMat);
+    galRoof.position.set(side * 24.5, 17.1, -5);
+    const galGold = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.35, 13.4), goldMat);
+    galGold.position.set(side * 24.5, 16.0, -5);
+    palace.add(gallery, galRoof, galGold);
 
-  // --- 4. SCULPTED 6-WINGED GOLDEN THRONE OF LIGHT (NGAI VÀNG THẬT SỰ HOÀNH TRÁNG!) ---
+    // Grand 3-Story Royal Palace Wing Pavilion (x = ±40m)
+    const wingBody = new THREE.Mesh(new THREE.BoxGeometry(20, 17.5, 34), wingWallMat);
+    wingBody.position.set(side * 41, 12.35, -3);
+    wingBody.castShadow = true;
+    wingBody.receiveShadow = true;
+    palace.add(wingBody);
+
+    // Ornate Mansard Royal Sapphire Roof snugly crowning the 20m x 34m wing pavilion
+    const wingRoof = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 13.8, 7.2, 4), royalRoofMat);
+    wingRoof.rotation.y = Math.PI / 4;
+    wingRoof.scale.set(1.0, 1.0, 1.38);
+    wingRoof.position.set(side * 41, 24.6, -3);
+    wingRoof.castShadow = true;
+    palace.add(wingRoof);
+
+    const wingDome = new THREE.Mesh(new THREE.SphereGeometry(5.6, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), goldMat);
+    wingDome.position.set(side * 41, 28.4, -3);
+    const wingFinial = new THREE.Mesh(new THREE.ConeGeometry(0.75, 5.8, 8), goldMat);
+    wingFinial.position.set(side * 41, 36.2, -3);
+    palace.add(wingDome, wingFinial);
+
+    // 2 Tall Corner Royal Bell-Spires per Wing (4 Total Towers framing the Palace!)
+    [13.5, -19.5].forEach((tz) => {
+      const tx = side * 49.5;
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 4.1, 28, 12), marbleMat);
+      tower.position.set(tx, 17.6, tz);
+      tower.castShadow = true;
+      const towerTrim = new THREE.Mesh(new THREE.TorusGeometry(3.7, 0.25, 8, 24), goldMat);
+      towerTrim.rotation.x = Math.PI / 2;
+      towerTrim.position.set(tx, 31.4, tz);
+      const towerCone = new THREE.Mesh(new THREE.ConeGeometry(3.8, 12.5, 12), royalRoofMat);
+      towerCone.position.set(tx, 37.8, tz);
+      const towerTip = new THREE.Mesh(new THREE.ConeGeometry(0.48, 4.5, 8), goldMat);
+      towerTip.position.set(tx, 46.0, tz);
+      palace.add(tower, towerTrim, towerCone, towerTip);
+    });
+
+    // Twin Royal Courtyard Fountains flanking the South Forecourt
+    const ftn = new THREE.Group();
+    ftn.position.set(side * 34, 3.6, 19.5);
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 5.0, 0.9, 24), marbleMat);
+    basin.position.y = 0.45;
+    const fWater = new THREE.Mesh(new THREE.CircleGeometry(4.0, 24), waterfallMat);
+    fWater.rotation.x = -Math.PI / 2;
+    fWater.position.y = 0.85;
+    const tier = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.2, 3.8, 12), goldMat);
+    tier.position.y = 2.0;
+    ftn.add(basin, fWater, tier);
+    palace.add(ftn);
+  });
+
+  // =========================================================================
+  // 5. SCULPTED 6-WINGED GOLDEN THRONE OF LIGHT INSIDE THE GRAND THRONE HALL!
+  // =========================================================================
   const throne = new THREE.Group();
-  throne.position.set(0, 2.82, -4.6);
+  throne.position.set(0, 3.62, -9.2);
 
-  // 3-Tier Octagonal Golden-Marble Throne Dais
   for (let t = 0; t < 3; t++) {
-    const dStep = new THREE.Mesh(new THREE.CylinderGeometry(4.2 - t * 0.72, 4.5 - t * 0.72, 0.34, 8), t === 2 ? goldMat : marbleMat);
-    dStep.position.y = 0.17 + t * 0.34;
+    const dStep = new THREE.Mesh(new THREE.CylinderGeometry(5.2 - t * 0.85, 5.6 - t * 0.85, 0.38, 8), t === 2 ? goldMat : marbleMat);
+    dStep.position.y = 0.19 + t * 0.38;
     dStep.receiveShadow = true;
     dStep.castShadow = true;
     throne.add(dStep);
   }
 
-  // Ornate Throne Pedestal & Plush Royal Velvet Cushion
-  const seatFrame = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.95, 2.0), goldMat);
-  seatFrame.position.set(0, 1.5, 0);
+  const seatFrame = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.1, 2.2), goldMat);
+  seatFrame.position.set(0, 1.65, 0);
   seatFrame.castShadow = true;
-  throne.add(seatFrame);
+  const seatCushion = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.42, 1.8), velvetMat);
+  seatCushion.position.set(0, 2.28, 0.08);
+  throne.add(seatFrame, seatCushion);
 
-  const seatCushion = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.38, 1.65), velvetMat);
-  seatCushion.position.set(0, 2.05, 0.08);
-  throne.add(seatCushion);
-
-  // Curved Sculpted Armrests with Golden Lion/Sun Finials
-  [-1.25, 1.25].forEach((ax) => {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.15, 1.95), goldMat);
-    arm.position.set(ax, 2.22, 0.02);
-    arm.castShadow = true;
-    throne.add(arm);
-
-    const orbFinial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), goldGlowMat);
-    orbFinial.position.set(ax, 2.86, 0.85);
-    throne.add(orbFinial);
+  [-1.45, 1.45].forEach((ax) => {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.3, 2.15), goldMat);
+    arm.position.set(ax, 2.48, 0.02);
+    const orbFinial = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 14), goldGlowMat);
+    orbFinial.position.set(ax, 3.22, 0.92);
+    throne.add(arm, orbFinial);
   });
 
-  // Towering Velvet-Inlaid Cathedral Backrest
-  const backFrame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 4.6, 0.42), goldMat);
-  backFrame.position.set(0, 4.1, -0.82);
+  const backFrame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 5.4, 0.48), goldMat);
+  backFrame.position.set(0, 4.65, -0.9);
   backFrame.castShadow = true;
-  throne.add(backFrame);
-
-  const backVelvet = new THREE.Mesh(new THREE.BoxGeometry(1.75, 3.85, 0.46), velvetMat);
-  backVelvet.position.set(0, 4.1, -0.80);
-  throne.add(backVelvet);
-
-  // Crown Pinnacle atop the Throne Backrest
-  const throneCrown = new THREE.Mesh(new THREE.ConeGeometry(0.92, 1.8, 4), goldMat);
+  const backVelvet = new THREE.Mesh(new THREE.BoxGeometry(2.05, 4.5, 0.52), velvetMat);
+  backVelvet.position.set(0, 4.65, -0.88);
+  const throneCrown = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.1, 4), goldMat);
   throneCrown.rotation.y = Math.PI / 4;
-  throneCrown.position.set(0, 7.15, -0.82);
-  throne.add(throneCrown);
+  throneCrown.position.set(0, 8.2, -0.9);
+  throne.add(backFrame, backVelvet, throneCrown);
 
-  // 6 SCULPTED GOLDEN ANGELIC SUN-WINGS radiating behind the Throne!
+  // 6 Sculpted Golden Angelic Sun-Wings radiating behind the Throne!
   [-1, 1].forEach((side) => {
     for (let w = 0; w < 3; w++) {
-      const wingLen = 3.8 - w * 0.62;
-      const wing = new THREE.Mesh(new THREE.ConeGeometry(0.42 - w * 0.05, wingLen, 4), goldMat);
+      const wingLen = 4.6 - w * 0.72;
+      const wing = new THREE.Mesh(new THREE.ConeGeometry(0.48 - w * 0.06, wingLen, 4), goldMat);
       wing.scale.set(0.35, 1, 1.25);
-      wing.position.set(side * (1.55 + w * 0.55), 5.6 - w * 0.72, -1.08);
+      wing.position.set(side * (1.85 + w * 0.68), 6.4 - w * 0.85, -1.2);
       wing.rotation.z = -side * (0.72 + w * 0.28);
       wing.castShadow = true;
       throne.add(wing);
     }
   });
 
-  // Glowing Celestial Sun Halo Disc Floating Right Behind the Throne!
-  const throneHalo = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.11, 12, 48), goldGlowMat);
-  throneHalo.position.set(0, 5.2, -1.25);
+  const throneHalo = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.14, 12, 48), goldGlowMat);
+  throneHalo.position.set(0, 5.8, -1.45);
   throne.add(throneHalo);
   sunRings.push(throneHalo);
 
   const throneHaloGlow = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: glowTex,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      opacity: 0.2,
-      depthWrite: false
-    })
+    new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, opacity: 0.22, depthWrite: false })
   );
-  throneHaloGlow.scale.set(5.4, 5.4, 1);
-  throneHaloGlow.position.set(0, 5.2, -1.3);
+  throneHaloGlow.scale.set(6.5, 6.5, 1);
+  throneHaloGlow.position.set(0, 5.8, -1.5);
   throne.add(throneHaloGlow);
 
   palace.add(throne);
 
-  // --- 5. COLOSSAL FLOATING GOLDEN SUN-HALO RINGS ABOVE CATHEDRAL ---
-  const topY = 34.5;
-  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(9.8, 0.34, 14, 72), goldMat);
-  ring1.position.y = topY;
-  palace.add(ring1);
+  // =========================================================================
+  // 6. COLOSSAL FLOATING CELESTIAL SUN-HALO RINGS CROWNED ABOVE THE 68m SPIRE!
+  // =========================================================================
+  const topY = 63.0;
+  [
+    { r: 8.2, tube: 0.28, rotX: 0.35 },
+    { r: 6.2, tube: 0.22, rotX: -0.5 },
+    { r: 4.2, tube: 0.18, rotX: 0.8 }
+  ].forEach((cfg) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(cfg.r, cfg.tube, 12, 56), goldGlowMat);
+    ring.position.set(0, topY, keepCenterZ);
+    ring.rotation.x = cfg.rotX;
+    palace.add(ring);
+    sunRings.push(ring);
+  });
 
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.24, 12, 56), goldGlowMat);
-  ring2.position.y = topY;
-  palace.add(ring2);
-
-  const sunCore = new THREE.Mesh(new THREE.OctahedronGeometry(2.1, 2), goldGlowMat);
-  sunCore.position.y = topY;
-  palace.add(sunCore);
-
-  const topSunSprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: glowTex,
+  // Soft sunlit volumetric god-ray cone illuminating the Throne inside the Cathedral
+  const godRay = new THREE.Mesh(
+    new THREE.ConeGeometry(8.5, 24, 24, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xffe9a8,
       transparent: true,
+      opacity: 0.06,
       blending: THREE.AdditiveBlending,
-      opacity: 0.24,
+      side: THREE.DoubleSide,
       depthWrite: false
     })
   );
-  topSunSprite.scale.set(10.5, 10.5, 1);
-  topSunSprite.position.y = topY;
-  palace.add(topSunSprite);
-
-  sunRings.push(ring1, ring2, sunCore);
-
-  // --- 6. VOLUMETRIC GOLDEN SUN-SHAFT GOD-RAYS POURING ONTO THE THRONE ---
-  const rayMat = new THREE.MeshBasicMaterial({
-    color: 0xffe4a0,
-    transparent: true,
-    opacity: 0.032,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide
-  });
-  const mainRay = new THREE.Mesh(new THREE.ConeGeometry(7.2, 24, 24, 1, true), rayMat);
-  mainRay.position.set(0, 14.5, -2.5);
-  mainRay.rotation.x = 0.16;
-  palace.add(mainRay);
+  godRay.position.set(0, 15.5, -8.0);
+  palace.add(godRay);
 
   return { palace, sunRings, braziers };
 }

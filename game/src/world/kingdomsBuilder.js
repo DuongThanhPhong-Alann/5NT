@@ -26,6 +26,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   const swimmingFish = [];
   const windmills = [];
   const poiMarkers = []; // For the minimap!
+  let crystalOceanMat = null;
 
   const el = ELEMENTS[kingdomId];
   const dummy = new THREE.Object3D();
@@ -86,7 +87,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   const biomeColors = {
     kim: { low: 0x6e695f, mid: 0x878175, high: 0xd4be8a },
     moc: { low: 0x488c42, mid: 0x5ca64c, high: 0x3a6e39 },
-    thuy: { low: 0x0e4a6e, mid: 0xc9b88b, high: 0x4fa65b },
+    thuy: { low: 0x3b9bb8, mid: 0xd9cb9e, high: 0x52ad60 },
     hoa: { low: 0x2e211e, mid: 0x422a24, high: 0x6b2f1c },
     tho: { low: 0xd9a866, mid: 0xc9924d, high: 0xa66f35 }
   }[kingdomId];
@@ -427,33 +428,72 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     buildInstancedForest(420, 'green', 90, 820);
     buildInstancedForest(140, 'blossom', 110, 680);
   } else if (kingdomId === 'thuy') {
-    // 🌊 VƯƠNG QUỐC ĐẠI DƯƠNG — OCEANA KINGDOM (Gate Isle + Miracle Fruit + Underwater Coral City!)
-    skyConfig = { zenith: 0x0f5ba8, mid: 0x45a3e5, horizon: 0xc2ecff, fog: 0xbce6ff, fogDensity: 0.0008 };
+    // 🌊 VƯƠNG QUỐC ĐẠI DƯƠNG — OCEANA KINGDOM (Gate Isle + Miracle Fruit + CRYSTAL-CLEAR Underwater Coral Metropolis!)
+    skyConfig = { zenith: 0x1062b5, mid: 0x4db3ed, horizon: 0xcbf0ff, fog: 0xc2ecff, fogDensity: 0.00065 };
 
-    // Vast Shimmering Ocean Surface (y = 0) spanning 2,200m!
-    const oceanSurface = new THREE.Mesh(new THREE.PlaneGeometry(2200, 2200), waterShaderMat);
+    // Crystal-Clear Refractive Ocean Surface GLSL Shader (Transparent & DoubleSide so you ALWAYS see through the water!)
+    crystalOceanMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uCrystalVision: { value: 0.0 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uCrystalVision;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        void main() {
+          vec2 p = vWorldPos.xz * 0.045;
+          float w1 = sin(p.x * 2.4 + uTime * 1.6) * cos(p.y * 2.1 - uTime * 1.3) * 0.5 + 0.5;
+          float w2 = sin((p.x - p.y) * 3.8 - uTime * 2.2) * 0.5 + 0.5;
+          float caustic = pow(w1 * 0.55 + w2 * 0.45, 2.4);
+          vec3 col = mix(vec3(0.08, 0.58, 0.84), vec3(0.55, 0.94, 1.0), caustic * 0.65 + 0.2);
+          float sparkle = smoothstep(0.84, 0.98, caustic);
+          col += vec3(0.95, 0.99, 1.0) * sparkle * 0.55;
+          // Crystal clear! Even clearer (0.16..0.24) once Miracle Fruit vision is active so the entire seabed road shines!
+          float baseAlpha = mix(0.36, 0.16, uCrystalVision);
+          float alpha = baseAlpha + sparkle * 0.14;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    const oceanSurface = new THREE.Mesh(new THREE.PlaneGeometry(2200, 2200), crystalOceanMat);
     oceanSurface.rotation.x = -Math.PI / 2;
     oceanSurface.position.y = 0.0;
+    oceanSurface.renderOrder = 2;
     root.add(oceanSurface);
 
     // SPECIAL INTERACTABLE: MIRACLE AQUA-FRUIT TREE (Cây Trái Thần Kì) on Gate Isle at (12, -14)!
     const ftY = getHeight(12, -14);
     const fruitTree = new THREE.Group();
     fruitTree.position.set(12, ftY, -14);
-    const fTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 5.5, 10), woodMat);
+    const fTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.78, 5.5, 14), woodMat);
     fTrunk.position.y = 2.75;
     const fCrown = new THREE.Mesh(
-      new THREE.SphereGeometry(3.2, 16, 12),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65, roughness: 0.4 })
+      new THREE.SphereGeometry(3.2, 20, 16),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65, roughness: 0.38 })
     );
     fCrown.position.y = 6.2;
     fruitTree.add(fTrunk, fCrown);
 
-    // 6 Glowing Aqua Miracle Fruits hanging from the tree!
-    const fruitMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 1.8 });
+    const fruitMat = new THREE.MeshStandardMaterial({ color: 0x93f5ff, emissive: 0x38bdf8, emissiveIntensity: 1.7, roughness: 0.15 });
     for (let f = 0; f < 6; f++) {
       const a = (f / 6) * Math.PI * 2;
-      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 12), fruitMat);
+      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 14), fruitMat);
       fruit.position.set(Math.cos(a) * 2.1, 4.8 + (f % 2) * 0.6, Math.sin(a) * 2.1);
       fruitTree.add(fruit);
       animatedObjects.push({ type: 'float', mesh: fruit, baseY: fruit.position.y, phase: f });
@@ -461,14 +501,61 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     root.add(fruitTree);
     interactables.push({
       id: 'miracle_fruit_tree',
-      label: 'Ăn Trái Thần Kì (Hô hấp & đi dưới đáy đại dương!)',
+      label: 'Ăn Trái Thần Kì (Thị giác nước trong suốt & hô hấp dưới đáy biển!)',
       pos: new THREE.Vector3(12, ftY, -14),
-      radius: 6.5,
+      radius: 6.8,
       type: 'miracle_fruit'
     });
     poiMarkers.push({ x: 12, z: -14, color: '#38bdf8', label: 'Cây Trái Thần Kì' });
 
-    // Gate Isle Fishing Harbor Village (Ngư Nghiệp) + 22 Sailboats + Wooden Piers!
+    // ILLUMINATED PEARL-CORAL SEABED HIGHWAY: Guides player clearly from Gate Isle straight into Hải Đô Biển Sâu!
+    const pearlGlowMat = new THREE.MeshStandardMaterial({ color: 0xe0f9ff, emissive: 0x38bdf8, emissiveIntensity: 1.5, roughness: 0.15 });
+    const coralArchMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0369a1, emissiveIntensity: 0.45, roughness: 0.3 });
+    const sandRoadMat = new THREE.MeshStandardMaterial({ color: 0xe8f4f8, emissive: 0x1e6b8a, emissiveIntensity: 0.25, roughness: 0.72 });
+
+    for (let s = 0; s < 14; s++) {
+      const rz = -55 - s * 17.5;
+      const ry = getHeight(0, rz);
+      // Glowing pearl-sand paving tiles along seabed path
+      const tile = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 0.35, 16), sandRoadMat);
+      tile.position.set(0, ry + 0.12, rz);
+      root.add(tile);
+
+      // Every 2nd segment: Grand Sculpted Coral & Pearl Archway + Twin Floating Sea-Lanterns!
+      if (s % 2 === 1 && rz < -85) {
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.48, 12, 28, Math.PI), coralArchMat);
+        arch.position.set(0, ry + 0.2, rz);
+        root.add(arch);
+      }
+      [-6.2, 6.2].forEach((lx) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 3.2, 10), coralArchMat);
+        post.position.set(lx, ry + 1.6, rz);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 12), pearlGlowMat);
+        orb.position.set(lx, ry + 3.45, rz);
+        root.add(post, orb);
+      });
+    }
+
+    // 22 VOLUMETRIC UNDERWATER SUNLIGHT GOD-RAYS streaming diagonally from the crystal surface down to the seafloor!
+    const godRayMat = new THREE.MeshBasicMaterial({
+      color: 0xa5f3fc,
+      transparent: true,
+      opacity: 0.085,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    for (let g = 0; g < 22; g++) {
+      const gx = (rand() - 0.5) * 340;
+      const gz = -135 - rand() * 260;
+      const ray = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 6.8, 18.5, 12, 1, true), godRayMat);
+      ray.position.set(gx, -8.5, gz);
+      ray.rotation.z = 0.16;
+      ray.rotation.x = 0.08;
+      root.add(ray);
+    }
+
+    // Gate Isle Fishing Harbor Village + Underwater Coral Metropolis!
     buildTribalSettlements({
       wallHex: '#e4eff5', accentHex: '#255273', winHex: '#7dd3fc', roofHex: '#1f6ba6', roofDark: '#124269', useDomeRoof: true,
       clusters: [
@@ -480,7 +567,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     });
     buildBazaarDistrict(-85, -205, 18, [0x2998ff, 0x38bdf8, 0xf472b6, 0x7dd3fc]);
 
-    // Wooden Fishing Piers + 24 Floating Fishing Boats around Gate Isle!
+    // 24 Floating Fishing Sailboats around Gate Isle!
     const boatHullGeo = new THREE.BoxGeometry(3.2, 1.1, 7.6);
     const sailGeo = new THREE.ConeGeometry(2.6, 5.5, 3);
     const boatIM = new THREE.InstancedMesh(boatHullGeo, woodMat, 24);
@@ -501,47 +588,77 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     root.add(boatIM, sailIM);
 
-    // Giant Underwater Pearl Palace Spire + 180 Glowing Coral Spires + 45 Swimming Glowing Fish!
-    const palaceCore = new THREE.Mesh(
-      new THREE.OctahedronGeometry(26, 2),
-      new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.3 })
-    );
-    palaceCore.scale.set(1, 1.8, 1);
-    palaceCore.position.set(0, 12, -295);
-    root.add(palaceCore);
-    poiMarkers.push({ x: 0, z: -295, color: '#2998ff', label: 'Hải Đô Dưới Biển' });
+    // SCULPTED UNDERWATER PEARL & CORAL CATHEDRAL PALACE (Cung Điện Hải Vương at z = -295)!
+    const seaPalace = new THREE.Group();
+    const spY = getHeight(0, -295);
+    seaPalace.position.set(0, spY, -295);
+    const pearlMarble = new THREE.MeshStandardMaterial({ color: 0xe6f6ff, roughness: 0.28, metalness: 0.18 });
+    const seaGold = new THREE.MeshStandardMaterial({ color: 0xecc45c, roughness: 0.22, metalness: 0.88 });
 
-    const coralGeo = new THREE.ConeGeometry(3.2, 18, 6);
-    const coralMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+    const spBase = new THREE.Mesh(new THREE.CylinderGeometry(28, 32, 3.2, 32), pearlMarble);
+    spBase.position.y = 1.6;
+    seaPalace.add(spBase);
+    for (let p = 0; p < 8; p++) {
+      const a = (p / 8) * Math.PI * 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 20, 14), pearlMarble);
+      col.position.set(Math.cos(a) * 22, 13, Math.sin(a) * 22);
+      seaPalace.add(col);
+    }
+    const spDome = new THREE.Mesh(
+      new THREE.SphereGeometry(22.5, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, roughness: 0.16, metalness: 0.25, transparent: true, opacity: 0.78 })
+    );
+    spDome.position.y = 22.5;
+    seaPalace.add(spDome);
+    const spCrown = new THREE.Mesh(new THREE.TorusGeometry(22.6, 0.55, 10, 48), seaGold);
+    spCrown.rotation.x = Math.PI / 2;
+    spCrown.position.y = 22.6;
+    const spPearl = new THREE.Mesh(new THREE.SphereGeometry(5.5, 24, 24), pearlGlowMat);
+    spPearl.position.y = 12.5;
+    seaPalace.add(spCrown, spPearl);
+    root.add(seaPalace);
+    poiMarkers.push({ x: 0, z: -295, color: '#2998ff', label: 'Cung Điện Hải Vương (Hải Đô)' });
+
+    // Glowing Underwater Coral Spires
+    const coralGeo = new THREE.ConeGeometry(2.6, 14, 10);
+    const coralMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x164e63, emissiveIntensity: 0.28, roughness: 0.5 });
     const coralIM = new THREE.InstancedMesh(coralGeo, coralMat, 180);
     const coralPalette = [0xf472b6, 0x38bdf8, 0x2dd4bf, 0xa78bfa, 0xfb7185];
     for (let c = 0; c < 180; c++) {
-      const cx = (rand() - 0.5) * 780;
+      let cx = (rand() - 0.5) * 780;
       const cz = -155 - rand() * 520;
+      if (Math.abs(cx) < 16) cx += cx >= 0 ? 18 : -18; // keep pearl highway clear!
       const cy = getHeight(cx, cz);
-      dummy.position.set(cx, cy + 7, cz);
-      dummy.rotation.set((rand() - 0.5) * 0.3, rand() * 6, (rand() - 0.5) * 0.3);
-      dummy.scale.set(0.6 + rand() * 1.4, 0.6 + rand() * 1.8, 0.6 + rand() * 1.4);
+      dummy.position.set(cx, cy + 5.5, cz);
+      dummy.rotation.set((rand() - 0.5) * 0.28, rand() * 6, (rand() - 0.5) * 0.28);
+      dummy.scale.set(0.6 + rand() * 1.2, 0.5 + rand() * 1.5, 0.6 + rand() * 1.2);
       dummy.updateMatrix();
       coralIM.setMatrixAt(c, dummy.matrix);
       coralIM.setColorAt(c, tmpColor.setHex(coralPalette[c % coralPalette.length]));
     }
     root.add(coralIM);
 
-    // 40 Swimming Bioluminescent Fish circling Underwater City!
-    const fishMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
-    for (let f = 0; f < 40; f++) {
-      const fish = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.6, 4), fishMat);
-      fish.rotation.x = Math.PI / 2;
-      root.add(fish);
+    // 45 Smooth Sculpted Bioluminescent Fish & Manta Schools swimming gracefully around Hải Đô!
+    const fishColors = [0x7dd3fc, 0xf472b6, 0xfde047, 0x5eead4];
+    for (let f = 0; f < 45; f++) {
+      const fg = new THREE.Group();
+      const fMat = new THREE.MeshStandardMaterial({ color: fishColors[f % 4], emissive: fishColors[f % 4], emissiveIntensity: 0.65, roughness: 0.25 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), fMat);
+      body.scale.set(0.55, 0.72, 1.85);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.75, 4), fMat);
+      tail.rotation.x = Math.PI / 2;
+      tail.scale.set(0.25, 1, 1);
+      tail.position.z = -0.95;
+      fg.add(body, tail);
+      root.add(fg);
       swimmingFish.push({
-        mesh: fish,
+        mesh: fg,
         cx: (rand() - 0.5) * 260,
-        cz: -245 + (rand() - 0.5) * 220,
+        cz: -235 + (rand() - 0.5) * 220,
         r: 18 + rand() * 55,
-        y: -12 + rand() * 9,
+        y: -12.5 + rand() * 9.5,
         phase: rand() * Math.PI * 2,
-        speed: 0.4 + rand() * 0.5
+        speed: 0.38 + rand() * 0.45
       });
     }
   } else if (kingdomId === 'hoa') {
@@ -732,6 +849,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     windmills,
     poiMarkers,
     skyConfig,
+    crystalOceanMat,
     boundaryRadius: 960,
     spawnPos: new THREE.Vector3(0, getHeight(0, 12), 12),
     info: {
