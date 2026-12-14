@@ -7,17 +7,18 @@ import {
   createGlowSpriteTexture
 } from '../graphics/textures.js';
 import { buildDetailedAnimeCharacter } from './heroBuilder.js';
+import { buildHeroHouse } from './houseBuilder.js';
 
 /**
  * Builds ANY of the 5 MASSIVE (~100x area: 2,200m x 2,200m, playable radius 950m!)
  * Elemental Kingdoms in full 3D using InstancedMesh for silky 60 FPS:
- * - Stonework Kingdom (Kim)
- * - Naturalia Kingdom (Moc)
- * - Oceana Kingdom (Thuy — Gate Isle + Interactive Miracle Fruit Tree + Underwater Coral City!)
- * - Ignis Caldera (Hoa — 5 Volcanoes surrounding 1 Central Volcano!)
- * - Terrasand Oasis (Tho — Desert Dunes + 3 Lush Oases + 3D Livestock Herds!)
+ * - Stonework Kingdom (Kim) + Monolith Boulder Hero Villa
+ * - Naturalia Kingdom (Moc) + Giant Ancient Tree Hero Villa
+ * - Oceana Kingdom (Thuy — Gate Isle + Interactive Miracle Fruit Tree + Underwater Coral City + Pearl-Shell Hero Villa!)
+ * - Ignis Caldera (Hoa — 5 Volcanoes surrounding 1 Central Volcano + Obsidian-Spire Hero Villa!)
+ * - Terrasand Oasis (Tho — Desert Dunes + 3 Lush Oases + 3D Livestock Herds + Sandstone Oasis Hero Villa!)
  */
-export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalVortexShader }) {
+export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalVortexShader, ownerName = 'Người Được Chọn' }) {
   const root = new THREE.Group();
   const colliders = [];
   const interactables = [];
@@ -38,10 +39,20 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     return (seed - 1) / 2147483646;
   };
 
-  // --- 1. PROCEDURAL HEIGHT FUNCTION PER KINGDOM (Smooth walkable villages + epic 2.2km terrain!) ---
+  // Flat scenic estate location for this Kingdom's Bespoke Elemental Hero Villa!
+  const houseSpot = kingdomId === 'tho'
+    ? { x: 58, z: 24 }
+    : kingdomId === 'thuy'
+      ? { x: 40, z: 8 }
+      : { x: 44, z: -10 };
+
+  // --- 1. PROCEDURAL HEIGHT FUNCTION PER KINGDOM (Smooth walkable villages + flat Hero Villa pad + epic 2.2km terrain!) ---
   const getHeight = (x, z) => {
     const r = Math.hypot(x, z);
     if (kingdomId === 'thuy') {
+      // Flat scenic beachfront pad on Gate Isle for Oceana Pearl-Shell Hero Villa at (40, 8)!
+      const dVilla = Math.hypot(x - houseSpot.x, z - houseSpot.z);
+      if (dVilla < 18) return 2.4;
       // Gate Isle centered around (0, 0) radius ~115m above ocean (y = 0..4), descending via crystal slope to Underwater Seafloor (y = -18) at z < -125!
       const distIsle = Math.hypot(x, z - 5);
       if (distIsle < 95) return Math.max(0.2, (1 - distIsle / 95) * 3.8);
@@ -180,11 +191,13 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
         const rad = cl.minR + rand() * (cl.maxR - cl.minR);
         const hx = cl.cx + Math.cos(a) * rad;
         const hz = cl.cz + Math.sin(a) * rad;
+        if (Math.hypot(hx - houseSpot.x, hz - houseSpot.z) < 26) continue;
         const hy = getHeight(hx, hz);
         const w = 8 + rand() * 5.5;
         const h = 7.5 + rand() * 7;
         const d = 8 + rand() * 5;
         houses.push({ x: hx, y: hy, z: hz, w, h, d, rot: Math.atan2(cl.cx - hx, cl.cz - hz) + (rand() - 0.5) * 0.4 });
+        colliders.push({ x: hx, z: hz, r: Math.max(w, d) * 0.52 });
       }
     });
 
@@ -820,6 +833,22 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     poiMarkers.push({ x: npc.pos.x, z: npc.pos.z, color: '#ffffff', isNPC: true });
   });
 
+  // --- 6B. BESPOKE 4-LEVEL WALKABLE ELEMENTAL HERO VILLA IN THIS KINGDOM! ---
+  const villaY = getHeight(houseSpot.x, houseSpot.z);
+  const heroVilla = buildHeroHouse({ theme: kingdomId, ownerName });
+  heroVilla.house.position.set(houseSpot.x, villaY, houseSpot.z);
+  root.add(heroVilla.house);
+  heroVilla.interactablesLocal.forEach((it) => {
+    interactables.push({
+      ...it,
+      pos: it.pos.clone().add(new THREE.Vector3(houseSpot.x, villaY, houseSpot.z))
+    });
+  });
+  heroVilla.animatedRefs.forEach((ar) => {
+    animatedObjects.push({ type: ar.type, mesh: ar.mesh, baseY: ar.baseY, phase: 0.5 });
+  });
+  poiMarkers.push({ x: houseSpot.x, z: houseSpot.z, color: '#ffffff', label: heroVilla.themeConfig.buildingName });
+
   // --- 7. SPAWN 24 ROAMING TRIBAL VILLAGERS WEARING THIS TRIBE'S SIGNATURE COSTUME! ---
   for (let v = 0; v < 24; v++) {
     const rig = buildDetailedAnimeCharacter({
@@ -829,7 +858,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       hairColor: el.hairColor,
       eyeColor: el.eyeColor,
       skinTone: el.skinTone,
-      isFemale: v % 2 === 1
+      isFemale: v % 2 === 1,
+      isHero: false
     });
     const baseA = (v / 24) * Math.PI * 2;
     const baseR = kingdomId === 'thuy' ? (v < 12 ? 25 + (v % 4) * 14 : 45 + (v % 5) * 20) : 45 + (v % 6) * 32;
@@ -850,6 +880,10 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     poiMarkers,
     skyConfig,
     crystalOceanMat,
+    heroHouseOffset: new THREE.Vector3(houseSpot.x, villaY, houseSpot.z),
+    heroHouseEntrance: heroVilla.entranceOffset.clone().add(new THREE.Vector3(houseSpot.x, villaY, houseSpot.z)),
+    heroHousePhysics: heroVilla.physics,
+    heroHouseName: heroVilla.themeConfig.buildingName,
     boundaryRadius: 960,
     spawnPos: new THREE.Vector3(0, getHeight(0, 12), 12),
     info: {

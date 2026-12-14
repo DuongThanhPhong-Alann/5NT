@@ -153,23 +153,12 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
     barges.push({ mesh: barge, angle: bAng, radius: r, speed: isOuter ? 0.012 : 0.045 });
   }
 
-  // --- 5. TWIN HERO ROYAL GUILD HALLS FLANKING NORTH PALACE ACROPOLIS ---
-  [-28, 28].forEach((gx, idx) => {
-    const g = new THREE.Group();
-    g.position.set(gx, 0, -76);
-    g.rotation.y = idx === 0 ? 0.32 : -0.32;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(18, 15, 14), facadeMats[1]);
-    body.position.y = 7.5;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(7.2, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), roofMats[1]);
-    dome.position.y = 15.2;
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.8, 8), goldMat);
-    spire.position.y = 24.2;
-    g.add(body, dome, spire);
-    cityGroup.add(g);
-    colliders.push({ x: gx, z: -76, r: 10.5 });
-  });
+  // --- 5. GRAND LANDSCAPED DRIVEWAY TO HERO CAPITAL VILLA AT (x = 78, z = -34, facing South onto East Boulevard!) ---
+  const villaDrive = new THREE.Mesh(new THREE.PlaneGeometry(14, 24), marbleMat);
+  villaDrive.rotation.x = -Math.PI / 2;
+  villaDrive.position.set(78, 0.02, -20);
+  villaDrive.receiveShadow = true;
+  cityGroup.add(villaDrive);
 
   // --- 6. MASSIVE 480+ INSTANCED MULTI-STORY METROPOLIS BUILDINGS (60 FPS!) ---
   const housePositions = [];
@@ -197,9 +186,10 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
 
-      // Keep the 4 wide Grand Cardinal Commercial Boulevards (±18m) & Monumental Grand Royal Palace Acropolis completely clear!
+      // Keep the 4 wide Grand Cardinal Boulevards, 128m Grand Royal Palace Grounds, AND Hero Capital Villa Estate (78, 34) completely clear!
       if (Math.abs(x) < 18 || Math.abs(z) < 18) continue;
-      if (z < -52 && z > -164 && Math.abs(x) < 74) continue;
+      if (z < -52 && z > -176 && Math.abs(x) < 84) continue;
+      if (Math.hypot(x - 78, z + 34) < 30) continue;
 
       const s = ring.scaleMin + rand() * (ring.scaleMax - ring.scaleMin);
       const w = (9 + rand() * 5) * s;
@@ -208,10 +198,8 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
       const rotY = Math.atan2(-x, -z) + (rand() - 0.5) * 0.25;
       housePositions.push({ x, z, w, h, d, rotY, style: i % 4, roof: (i + ri) % 4 });
 
-      // Add colliders for near-to-mid city buildings (keep fast collision checks)
-      if (r < 210) {
-        colliders.push({ x, z, r: Math.max(w, d) * 0.5 });
-      }
+      // Add solid collision radii for ALL urban city buildings so player NEVER walks through walls!
+      colliders.push({ x, z, r: Math.max(w, d) * 0.52 });
     }
   });
 
@@ -441,7 +429,8 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
       capeColor: pal.primary,
       hairColor: pal.hair,
       eyeColor: pal.eye,
-      isFemale: pal.f
+      isFemale: pal.f,
+      isHero: false
     });
     const route = routes[c % routes.length];
     const phase = (c / 34) * Math.PI * 2 + c * 0.7;
@@ -454,7 +443,8 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
 
 export function getCapitalDistrictName(x, z) {
   const r = Math.hypot(x, z);
-  if (z < -42 && z > -115 && Math.abs(x) < 48) return 'Hoàng Thành Ánh Sáng • Palace Acropolis';
+  if (Math.hypot(x - 78, z + 34) < 20) return 'Tư Dinh Thánh Đô • Khu Biệt Phủ Nhân Vật Chính';
+  if (z < -56 && z > -168 && Math.abs(x) < 74) return 'Hoàng Cung Quang Minh (20 Phòng) • Grand Palace';
   if (r < 44) return 'Quảng Trường Ngũ Hành • Central Elemental Plaza';
   if (r >= 44 && r <= 56) return 'Kênh Đào Nội Thành • Inner Imperial Canal';
   if (r > 465) return 'Vành Đai Nông Nghiệp & Cối Xay Gió • Outer Farmlands';

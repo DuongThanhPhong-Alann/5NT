@@ -150,12 +150,13 @@ document.getElementById('btn-skip-to-select').addEventListener('click', () => {
 
 initTitleBackground();
 
-// Optional direct-stage deep link (?stage=select | ?stage=world&el=kim)
-const urlStage = new URLSearchParams(window.location.search).get('stage');
+// Optional direct-stage deep link (?stage=select | ?stage=world&el=kim&dest=palace_gate)
+const params = new URLSearchParams(window.location.search);
+const urlStage = params.get('stage');
 if (urlStage === 'select') {
   startCharacterSelectFlow();
 } else if (urlStage === 'world') {
-  const elId = new URLSearchParams(window.location.search).get('el') || 'kim';
+  const elId = params.get('el') || 'kim';
   const el = ELEMENTS[elId] || ELEMENTS.kim;
   startWorldFlow({
     name: el.defaultName,
@@ -164,6 +165,7 @@ if (urlStage === 'select') {
     gender: el.primaryGender,
     useAltGender: false,
     weaponTier: 5,
-    weapon: el.weapons[4]
+    weapon: el.weapons[4],
+    initialDest: params.get('dest') || null
   });
 }

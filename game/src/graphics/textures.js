@@ -561,123 +561,180 @@ export function createRoofTileTexture(baseHex = '#9e4738', darkHex = '#733024') 
 }
 
 /**
- * Crisp painted Genshin-inspired anime face texture mapped cleanly onto sculpted hero/NPC head!
+ * Crisp 1024x1024 illustrated Genshin-inspired anime face texture mapped cleanly onto sculpted hero/NPC head!
+ * Features multi-layered luminous anime iris, winged eyelashes, lower lashes, rosy anime blush hatch strokes,
+ * refined nose bridge highlight, and soft glossy lips!
  */
 export function createAnimeFaceTexture({ skinTone = '#fde4cf', eyeColor = '#f5b82e', hairColor = '#e4e8f0' }) {
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
+  c.width = 1024;
+  c.height = 1024;
   const ctx = c.getContext('2d');
 
-  // Smooth warm skin base with subtle nose & cheek shading
-  ctx.fillStyle = skinTone;
-  ctx.fillRect(0, 0, 512, 512);
+  // Smooth warm luminous anime skin base with subtle forehead/chin depth shading
+  const skinGrad = ctx.createLinearGradient(0, 260, 0, 780);
+  skinGrad.addColorStop(0, skinTone);
+  skinGrad.addColorStop(0.7, skinTone);
+  skinGrad.addColorStop(1, '#ecc0a8');
+  ctx.fillStyle = skinGrad;
+  ctx.fillRect(0, 0, 1024, 1024);
 
-  // Face center on equirectangular sphere UV sits around u=0.5 (x=256), v=0.52 (y=266)
-  // Soft warm cheekbone blush (aspect-corrected for equirectangular 2:1 sphere mapping!)
-  [208, 304].forEach((bx) => {
-    const bg = ctx.createRadialGradient(bx, 302, 3, bx, 302, 26);
-    bg.addColorStop(0, 'rgba(255, 128, 128, 0.36)');
-    bg.addColorStop(1, 'rgba(255, 128, 128, 0)');
+  // Soft warm cheekbone blush + subtle anime diagonal blush highlights
+  [412, 612].forEach((bx) => {
+    const bg = ctx.createRadialGradient(bx, 608, 6, bx, 608, 56);
+    bg.addColorStop(0, 'rgba(255, 118, 128, 0.34)');
+    bg.addColorStop(1, 'rgba(255, 118, 128, 0)');
     ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.ellipse(bx, 302, 18, 28, 0, 0, Math.PI * 2);
+    ctx.ellipse(bx, 608, 36, 52, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 110, 125, 0.24)';
+    ctx.lineWidth = 3;
+    for (let h = -1; h <= 1; h++) {
+      ctx.beginPath();
+      ctx.moveTo(bx + h * 11 - 5, 616);
+      ctx.lineTo(bx + h * 11 + 5, 598);
+      ctx.stroke();
+    }
   });
 
-  // Large, luminous Genshin-style Anime Eyes (tall vertical ratio compensates equirectangular 2:1 stretch!)
-  [224, 288].forEach((ex, idx) => {
+  // Large, crystal-luminous Genshin-style Anime Eyes (aspect-corrected for equirectangular 2:1 sphere mapping)
+  [444, 580].forEach((ex, idx) => {
     const dir = idx === 0 ? -1 : 1;
 
-    // Soft upper eyelid shadow
-    ctx.fillStyle = 'rgba(130, 82, 74, 0.22)';
+    // Soft lavender-peach upper eyelid ambient shadow
+    ctx.fillStyle = 'rgba(130, 74, 78, 0.20)';
     ctx.beginPath();
-    ctx.ellipse(ex, 250, 17, 26, 0, Math.PI, Math.PI * 2);
+    ctx.ellipse(ex, 496, 36, 52, 0, Math.PI, Math.PI * 2);
     ctx.fill();
 
-    // Crisp luminous sclera
-    ctx.fillStyle = '#ffffff';
+    // Luminous sclera with soft top shadow gradient (key to real anime eyes!)
+    const scG = ctx.createLinearGradient(ex, 476, ex, 594);
+    scG.addColorStop(0, '#cfd4e6');
+    scG.addColorStop(0.28, '#f8f9ff');
+    scG.addColorStop(1, '#ffffff');
+    ctx.fillStyle = scG;
     ctx.beginPath();
-    ctx.ellipse(ex, 266, 15.5, 29, 0, 0, Math.PI * 2);
+    ctx.ellipse(ex, 534, 33, 60, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Multi-layered Anime Iris Gradient (deep top -> vibrant elemental color -> radiant lower crescent)
-    const ig = ctx.createLinearGradient(ex, 240, ex, 294);
-    ig.addColorStop(0, '#121321');
-    ig.addColorStop(0.28, '#262038');
-    ig.addColorStop(0.55, eyeColor);
-    ig.addColorStop(0.88, '#fff2bf');
+    // Rich 5-stop jewel-like Anime Iris
+    const ig = ctx.createLinearGradient(ex, 480, ex, 590);
+    ig.addColorStop(0, '#0e1022');
+    ig.addColorStop(0.22, '#241c38');
+    ig.addColorStop(0.48, eyeColor);
+    ig.addColorStop(0.76, eyeColor);
+    ig.addColorStop(0.92, '#fff5c8');
     ig.addColorStop(1, '#ffffff');
     ctx.fillStyle = ig;
     ctx.beginPath();
-    ctx.ellipse(ex, 267, 11.5, 24, 0, 0, Math.PI * 2);
+    ctx.ellipse(ex, 536, 24.5, 49, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Expressive dark pupil
-    ctx.fillStyle = '#0d0d18';
+    // Subtle iris inner ring detail
+    ctx.strokeStyle = 'rgba(15, 12, 28, 0.55)';
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.ellipse(ex, 265, 5.2, 11.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Glowing lower iris crescent reflection
-    ctx.strokeStyle = 'rgba(255, 255, 245, 0.78)';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.arc(ex, 271, 8.5, 0.25, Math.PI - 0.25);
+    ctx.ellipse(ex, 536, 24.5, 49, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Dual crisp anime specular catchlights
+    // Expressive deep anime pupil + subtle radial star ring
+    ctx.fillStyle = '#0c0c1a';
+    ctx.beginPath();
+    ctx.ellipse(ex, 533, 10.5, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing luminous lower-iris crescent reflection
+    ctx.strokeStyle = 'rgba(255, 255, 248, 0.88)';
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    ctx.arc(ex, 544, 17, 0.22, Math.PI - 0.22);
+    ctx.stroke();
+
+    // Triple crisp anime specular catchlights (big upper-left star + tiny right pearl + brow glint)
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.ellipse(ex - 4.5, 253, 3.8, 6.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(ex - 9.5, 506, 8.2, 13.5, -0.15, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.ellipse(ex + 4.5, 277, 2.0, 3.4, 0, 0, Math.PI * 2);
+    ctx.ellipse(ex + 9.5, 554, 4.4, 7.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(ex + 7, 496, 3.2, 4.8, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Bold sweeping upper anime eyelash arch + outer wing flick
-    ctx.strokeStyle = '#1b141a';
-    ctx.lineWidth = 6.5;
+    // Bold sweeping tapered upper anime eyelash arch + outer wing flick
+    ctx.strokeStyle = '#181118';
+    ctx.lineWidth = 13.5;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(ex - 16, 258 + dir * 2);
-    ctx.quadraticCurveTo(ex, 229, ex + 16, 258 - dir * 2);
+    ctx.moveTo(ex - 33, 514 + dir * 4);
+    ctx.quadraticCurveTo(ex, 456, ex + 33, 514 - dir * 4);
     ctx.stroke();
 
-    // Delicate double-eyelid crease line above lashes
-    ctx.strokeStyle = 'rgba(92, 56, 48, 0.55)';
-    ctx.lineWidth = 2.2;
+    // Outer wing lash flick
+    ctx.lineWidth = 8.5;
     ctx.beginPath();
-    ctx.moveTo(ex - 12, 236);
-    ctx.quadraticCurveTo(ex, 224, ex + 12, 236);
+    ctx.moveTo(ex + dir * 30, 508);
+    ctx.lineTo(ex + dir * 41, 494);
     ctx.stroke();
 
-    // Expressive slender anime eyebrow
-    ctx.strokeStyle = hairColor === '#e4e8f0' ? '#7a7e8c' : hairColor;
-    ctx.lineWidth = 3.8;
+    // Delicate lower lash rim
+    ctx.strokeStyle = 'rgba(42, 26, 34, 0.52)';
+    ctx.lineWidth = 4.2;
     ctx.beginPath();
-    ctx.moveTo(ex - 13, 217 - dir * 3);
-    ctx.quadraticCurveTo(ex, 210, ex + 13, 217 + dir * 3);
+    ctx.moveTo(ex - 22, 586);
+    ctx.quadraticCurveTo(ex, 598, ex + 22, 586);
+    ctx.stroke();
+
+    // Fine double-eyelid crease line above lashes
+    ctx.strokeStyle = 'rgba(104, 62, 54, 0.58)';
+    ctx.lineWidth = 4.0;
+    ctx.beginPath();
+    ctx.moveTo(ex - 26, 466);
+    ctx.quadraticCurveTo(ex, 444, ex + 26, 466);
+    ctx.stroke();
+
+    // Expressive slender anime eyebrow matched cleanly to hair tone
+    ctx.strokeStyle = hairColor === '#e4e8f0' ? '#707486' : hairColor;
+    ctx.lineWidth = 7.2;
+    ctx.beginPath();
+    ctx.moveTo(ex - 27, 428 - dir * 6);
+    ctx.quadraticCurveTo(ex, 412, ex + 27, 428 + dir * 6);
     ctx.stroke();
   });
 
-  // Subtle nose bridge dot highlight
-  ctx.fillStyle = 'rgba(175, 112, 84, 0.38)';
+  // Refined anime nose highlight + delicate side shadow
+  ctx.fillStyle = 'rgba(175, 112, 88, 0.36)';
   ctx.beginPath();
-  ctx.ellipse(256, 297, 2.2, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(515, 598, 3.6, 8.5, 0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 250, 245, 0.55)';
+  ctx.beginPath();
+  ctx.ellipse(509, 593, 2.5, 6.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Soft anime lip smile
-  ctx.strokeStyle = '#a8574f';
-  ctx.lineWidth = 3.4;
+  // Soft anime lip smile with rosy lower lip shadow & tiny specular shine
+  ctx.fillStyle = 'rgba(218, 118, 118, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(512, 656, 17, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#9c4a46';
+  ctx.lineWidth = 5.5;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(246, 323);
-  ctx.quadraticCurveTo(256, 332, 266, 323);
+  ctx.moveTo(492, 648);
+  ctx.quadraticCurveTo(512, 664, 532, 648);
   ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 245, 245, 0.65)';
+  ctx.beginPath();
+  ctx.ellipse(512, 659, 6, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 

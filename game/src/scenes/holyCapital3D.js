@@ -15,6 +15,8 @@ import {
 } from '../graphics/textures.js';
 import { buildDetailedAnimeCharacter, buildDetailedWeapon3D } from '../world/heroBuilder.js';
 import { buildLightThroneSanctuary } from '../world/palaceBuilder.js';
+import { buildHeroHouse } from '../world/houseBuilder.js';
+import { WorldPhysics3D } from '../world/physics3D.js';
 import {
   buildRealisticTree,
   buildDesertPalmTree,
@@ -197,6 +199,7 @@ export class HolyCapital3DScene {
     this.interactPromptEl = document.getElementById('interact-prompt');
     this.interactLabelEl = document.getElementById('interact-label');
     this.toastEl = document.getElementById('world-toast');
+    this.roomBadgeEl = document.getElementById('room-indicator-badge');
 
     this.hudAvatarImg = document.getElementById('hud-avatar-img');
     this.hudAvatarRing = document.getElementById('hud-avatar-ring');
@@ -246,6 +249,17 @@ export class HolyCapital3DScene {
     this.capitalWindmills = [];
     this.sharedWaterMat = null;
 
+    // True 3D Gravity, Solid Wall/Floor/Stair/Basement Physics & Named Room Engine!
+    this.physics = new WorldPhysics3D();
+    this.palaceOrigin = new THREE.Vector3(0, 0, -122);
+    this.capitalHouseOrigin = new THREE.Vector3(78, 0, -34);
+    this.capitalPalacePhysics = null;
+    this.capitalHousePhysics = null;
+    this.capitalHouseGroup = null;
+    this.capitalHouseAnimRefs = [];
+    this.capitalHouseEntrance = new THREE.Vector3(76.4, 0, -22.5);
+    this.lastRoomKey = '';
+
     // Camera & controls state (Multi-touch aware!)
     this.keys = {};
     this.joyVec = { x: 0, z: 0 };
@@ -255,8 +269,8 @@ export class HolyCapital3DScene {
     this.camPointerId = null;
     this.activeTouches = new Map();
     this.lastPinchDist = 0;
-    this.camYaw = Math.PI;
-    this.camPitch = 0.26;
+    this.camYaw = 0;
+    this.camPitch = 0.24;
     this.camDist = 8.4;
     this.isDragging = false;
     this.dragMoved = false;
@@ -533,20 +547,43 @@ export class HolyCapital3DScene {
       type: 'altar'
     });
 
-    // --- 2. MONUMENTAL GRAND ROYAL PALACE OF LUMINARIA & 6-WINGED GOLDEN THRONE (North Acropolis, z = -104) ---
-    const { palace, sunRings, braziers } = buildLightThroneSanctuary();
-    palace.position.set(0, 0, -104);
-    this.sunRings = sunRings;
-    this.braziers = braziers;
-    cap.add(palace);
+    // --- 2. MONUMENTAL 20-ROOM WALKABLE GRAND ROYAL PALACE & TRIUMPHAL GATE (z = -122) ---
+    const palaceRes = buildLightThroneSanctuary();
+    palaceRes.palace.position.copy(this.palaceOrigin);
+    this.sunRings = palaceRes.sunRings;
+    this.braziers = palaceRes.braziers;
+    this.capitalPalacePhysics = palaceRes.physics;
+    cap.add(palaceRes.palace);
 
-    this.colliders.push({ x: 0, z: -113.2, r: 4.5 });
+    palaceRes.interactablesLocal.forEach((it) => {
+      this.interactables.push({
+        ...it,
+        pos: it.pos.clone().add(this.palaceOrigin)
+      });
+    });
+
     this.interactables.push({
       id: 'golden_throne',
-      label: 'Chiêm ngưỡng Ngai Vàng Hoàng Gia — Đại Điện Cung Điện Quang Minh',
-      pos: new THREE.Vector3(0, 3.6, -112.5),
-      radius: 9.0,
+      label: 'Chiêm ngưỡng Ngai Vàng Hoàng Gia — Chánh Điện Hoàng Cung (20 Phòng)',
+      pos: new THREE.Vector3(0, 3.6, this.palaceOrigin.z - 15.5),
+      radius: 8.5,
       type: 'throne'
+    });
+
+    // --- 2B. HERO'S 4-LEVEL REALISTIC CAPITAL VILLA (Tư Dinh Thánh Đô: 78, 0, -34) ---
+    const capHouseRes = buildHeroHouse({ theme: 'capital', ownerName: 'Người Được Chọn' });
+    capHouseRes.house.position.copy(this.capitalHouseOrigin);
+    this.capitalHouseGroup = capHouseRes.house;
+    this.capitalHousePhysics = capHouseRes.physics;
+    this.capitalHouseAnimRefs = capHouseRes.animatedRefs;
+    this.capitalHouseEntrance = capHouseRes.entranceOffset.clone().add(this.capitalHouseOrigin);
+    cap.add(capHouseRes.house);
+
+    capHouseRes.interactablesLocal.forEach((it) => {
+      this.interactables.push({
+        ...it,
+        pos: it.pos.clone().add(this.capitalHouseOrigin)
+      });
     });
 
     // --- 3. ALL 5 ELEMENTAL KINGDOM TELEPORT PORTALS RIGHT ON THE CENTRAL PLAZA (R = 30m)! ---
@@ -716,8 +753,8 @@ export class HolyCapital3DScene {
       { x: 19, z: 25, scale: 1.1, tint: 'blossom' },
       { x: -18, z: -60, scale: 1.25, tint: 'golden' },
       { x: 18, z: -60, scale: 1.25, tint: 'golden' },
-      { x: -32, z: -92, scale: 1.35, tint: 'green', planter: false },
-      { x: 32, z: -92, scale: 1.35, tint: 'green', planter: false }
+      { x: -58, z: -78, scale: 1.35, tint: 'green', planter: false },
+      { x: 58, z: -78, scale: 1.35, tint: 'green', planter: false }
     ];
     treePlacements.forEach((tp, idx) => {
       const tree = buildRealisticTree({
@@ -766,9 +803,10 @@ export class HolyCapital3DScene {
       });
     });
 
-    // Save baseline capital lists so switching back from any Kingdom restores instantly!
+    // Save baseline capital lists & populate initial 3D physics world!
     this.capitalInteractables = this.interactables.slice();
     this.capitalColliders = this.colliders.slice();
+    this._rebuildPhysicsForCurrentRegion();
 
     // --- 7. DRIFTING SUNLIT GOLDEN BLOSSOM PETALS & LIGHT MOTES ---
     const pCount = 300;
@@ -835,18 +873,32 @@ export class HolyCapital3DScene {
     this.scene.add(this.playerRig.group);
   }
 
+  _rebuildPhysicsForCurrentRegion() {
+    this.physics.reset();
+    if (this.currentRegion === 'capital') {
+      if (this.capitalPalacePhysics) {
+        this.physics.mergeLocal(this.capitalPalacePhysics, this.palaceOrigin.x, this.palaceOrigin.y, this.palaceOrigin.z);
+      }
+      if (this.capitalHousePhysics) {
+        this.physics.mergeLocal(this.capitalHousePhysics, this.capitalHouseOrigin.x, this.capitalHouseOrigin.y, this.capitalHouseOrigin.z);
+      }
+      for (const c of this.capitalColliders) {
+        this.physics.addCylinder(c.x, c.z, c.r, -2, 60);
+      }
+    } else if (this.activeKingdom) {
+      if (this.activeKingdom.heroHousePhysics && this.activeKingdom.heroHouseOffset) {
+        const off = this.activeKingdom.heroHouseOffset;
+        this.physics.mergeLocal(this.activeKingdom.heroHousePhysics, off.x, off.y, off.z);
+      }
+      for (const c of this.activeKingdom.colliders) {
+        this.physics.addCylinder(c.x, c.z, c.r, -30, 120);
+      }
+    }
+  }
+
   _getGroundHeight(x, z) {
     if (this.currentRegion !== 'capital' && this.activeKingdom) {
       return this.activeKingdom.getHeight(x, z);
-    }
-    // Grand Ceremonial Staircase leading up into the Grand Royal Palace of Luminaria (Palace origin at z = -104)
-    if (Math.abs(x) < 9.5 && z < -62.0 && z > -77.5) {
-      const t = Math.max(0, Math.min(1, (-62.0 - z) / (77.5 - 62.0)));
-      return t * 3.62;
-    }
-    // Walkable Royal Marble Acropolis Terrace & Forecourt (106m wide x 68m deep, Top Y = 3.62m)
-    if ((Math.abs(x) < 52.5 && z <= -77.0 && z >= -139.0) || Math.hypot(x, z + 82) < 23.5) {
-      return 3.62;
     }
     const r = Math.hypot(x, z);
     // Inner Canal Bridges (R = 44..56) and Outer Canal Bridges (R = 444..466)
@@ -1133,10 +1185,11 @@ export class HolyCapital3DScene {
   }
 
   /**
-   * Seamless 3D Teleportation between Thánh Đô Nguyên Tố (50x) and ANY of the 5 Kingdoms (100x)!
+   * Seamless 3D Teleportation between Thánh Đô Nguyên Tố (50x), Hoàng Cung (20 Phòng),
+   * Tư Dinh Nhân Vật Chính & ANY of the 5 Kingdoms (100x)!
    */
-  travelToRegion(regionId) {
-    if (this.currentRegion === regionId && this.running) {
+  travelToRegion(regionId, spot = null) {
+    if (this.currentRegion === regionId && this.running && !spot) {
       this._closeWorldMap();
       this._closeDialogue();
       return;
@@ -1146,6 +1199,12 @@ export class HolyCapital3DScene {
     this._closeDialogue();
     soundEngine.playElementSelect(regionId === 'capital' ? 'kim' : regionId);
     this.portalCooldown = 3.5;
+
+    // Instant in-region fast travel (e.g. Plaza <-> Palace Gate <-> Hero Villa in Thánh Đô!)
+    if (this.currentRegion === regionId && this.running && spot) {
+      this._placePlayerAtSpot(spot);
+      return;
+    }
 
     this.curtainEl.classList.add('active');
     setTimeout(() => {
@@ -1162,32 +1221,41 @@ export class HolyCapital3DScene {
 
       this.currentRegion = regionId;
       this.lastDistrict = '';
+      this.lastRoomKey = '';
 
       if (regionId === 'capital') {
         this.capitalRoot.visible = true;
         this.interactables = this.capitalInteractables.slice();
         this.colliders = this.capitalColliders.slice();
+        this._rebuildPhysicsForCurrentRegion();
         this.playerPos.set(0, 0, 19);
+        this.playerVelY = 0;
+        this.isGrounded = true;
         this.playerFacing = Math.PI;
-        this.camYaw = Math.PI;
+        this.camYaw = 0;
         this.skyMat.uniforms.uZenith.value.setHex(0x1f5cb8);
         this.skyMat.uniforms.uMid.value.setHex(0x5c9ed9);
         this.skyMat.uniforms.uHorizon.value.setHex(0xdbc9ad);
         this.scene.fog.color.setHex(0xd8e8f8);
         this.scene.fog.density = 0.00085;
-        this._showLocationBanner('THÁNH ĐÔ NGUYÊN TỐ', 'LUMINARIA SANCTUM • Đại Đô Thị Trung Tâm Kinh Tế (50×)');
+        if (spot) this._placePlayerAtSpot(spot);
+        else this._showLocationBanner('THÁNH ĐÔ NGUYÊN TỐ', 'LUMINARIA SANCTUM • Hoàng Cung 20 Phòng & Tư Dinh');
       } else {
         this.capitalRoot.visible = false;
         this.activeKingdom = buildElementalKingdom(regionId, {
           waterShaderMat: this.sharedWaterMat,
-          createPortalVortexShader
+          createPortalVortexShader,
+          ownerName: this.hero?.name || 'Người Được Chọn'
         });
         this.scene.add(this.activeKingdom.root);
         this.interactables = this.activeKingdom.interactables;
         this.colliders = this.activeKingdom.colliders;
+        this._rebuildPhysicsForCurrentRegion();
         this.playerPos.copy(this.activeKingdom.spawnPos);
+        this.playerVelY = 0;
+        this.isGrounded = true;
         this.playerFacing = Math.PI;
-        this.camYaw = Math.PI;
+        this.camYaw = 0;
 
         const sc = this.activeKingdom.skyConfig;
         this.skyMat.uniforms.uZenith.value.setHex(sc.zenith);
@@ -1196,25 +1264,102 @@ export class HolyCapital3DScene {
         this.scene.fog.color.setHex(sc.fog);
         this.scene.fog.density = sc.fogDensity;
 
-        this._showLocationBanner(
-          this.activeKingdom.info.viName,
-          `${this.activeKingdom.info.enName} • ${this.activeKingdom.info.subtitle}`
-        );
+        if (spot) {
+          this._placePlayerAtSpot(spot);
+        } else {
+          this._showLocationBanner(
+            this.activeKingdom.info.viName,
+            `${this.activeKingdom.info.enName} • ${this.activeKingdom.info.subtitle}`
+          );
+        }
 
         if (regionId === this.hero.elementId && !this.questState.resonatedPortal) {
           this.questState.resonatedPortal = true;
           this._renderQuestUI();
         }
         if (regionId === 'thuy') {
-          this._showToast('🏝 Bạn đang ở Đảo Cánh Cổng! Hãy ăn Trái Thần Kì (phím E) để lặn xuống Hải Đô Dưới Đáy Biển!');
-        } else {
-          this._showToast(`✨ Đã dịch chuyển đến ${ELEMENTS[regionId].kingdom.name} (Nhấn F để Lướt Nhanh khám phá bản đồ 100×)!`);
+          this._showToast('🏝 Bạn đang ở Đảo Cánh Cổng! Hãy ăn Trái Thần Kì (E) để lặn biển, hoặc ghé Trân Châu Hải Dinh gần đó!');
+        } else if (!spot) {
+          this._showToast(`✨ Đã dịch chuyển đến ${ELEMENTS[regionId].kingdom.name} (Gồm Tư Dinh Nguyên Tố 4 tầng của bạn)!`);
         }
       }
 
-      this.introPanTimer = 1.6;
+      this.introPanTimer = spot ? 0 : 1.6;
       setTimeout(() => this.curtainEl.classList.remove('active'), 160);
     }, 320);
+  }
+
+  _snapCameraImmediate() {
+    const target = new THREE.Vector3(this.playerPos.x, this.playerPos.y + 1.65, this.playerPos.z);
+    const camX = target.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+    const camY = Math.max(this.playerPos.y + 0.6, target.y + Math.sin(this.camPitch) * this.camDist + 0.45);
+    const camZ = target.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+    const safePos = this.physics.clampCameraPosition(target, new THREE.Vector3(camX, camY, camZ));
+    this.camera.position.copy(safePos);
+    this.camera.lookAt(target);
+  }
+
+  _placePlayerAtSpot(spot) {
+    this.playerVelY = 0;
+    this.isGrounded = true;
+    this.introPanTimer = 0;
+    // camYaw = 0 places camera SOUTH (+Z) of hero looking NORTH (-Z) straight into buildings & gates!
+    if (spot === 'plaza') {
+      this.playerPos.set(0, 0, 19);
+      this.playerFacing = Math.PI;
+      this.camYaw = 0;
+      this.camPitch = 0.22;
+      this.camDist = 9.0;
+      this._showToast('🏛 Đã dịch chuyển về Quảng Trường Ngũ Hành!');
+    } else if (spot === 'palace_gate') {
+      this.playerPos.set(0, 0, this.palaceOrigin.z + 67);
+      this.playerFacing = Math.PI;
+      this.camYaw = 0;
+      this.camPitch = 0.14;
+      this.camDist = 11.5;
+      this._showToast('👑 Cổng Hoàng Cung Quang Minh! Tiến thẳng vào Chánh Điện & khám phá 20 Phòng Hoàng Gia!');
+    } else if (spot === 'palace_throne') {
+      this.playerPos.set(0, 3.6, this.palaceOrigin.z + 9);
+      this.playerFacing = Math.PI;
+      this.camYaw = 0;
+      this.camPitch = 0.16;
+      this.camDist = 11.0;
+      this._showToast('👑 Chánh Điện Ngai Vàng! Rẽ trái/phải qua hành lang hoặc lên cầu thang khám phá 20 Phòng!');
+    } else if (spot === 'capital_house') {
+      this.playerPos.set(this.capitalHouseOrigin.x - 1.6, 0, this.capitalHouseOrigin.z + 13.5);
+      this.playerFacing = Math.PI;
+      this.camYaw = 0;
+      this.camPitch = 0.16;
+      this.camDist = 12.5;
+      this._showToast('🏡 Tư Dinh Thánh Đô của bạn! Đủ 4 tầng: Hầm Phép Thuật, Phòng Khách, Bếp, Tắm, 2 Phòng Ngủ & Sân Thượng!');
+    } else if (spot === 'capital_lab') {
+      this.playerPos.set(this.capitalHouseOrigin.x + 1.2, -5.4, this.capitalHouseOrigin.z + 3.4);
+      this.playerFacing = Math.PI;
+      this.camYaw = 0;
+      this.camPitch = 0.14;
+      this.camDist = 5.0;
+      this._showToast('🔮 Hầm Ngầm Nghiên Cứu Phép Thuật (Tư Dinh Thánh Đô)!');
+    } else if (spot === 'capital_rooftop') {
+      this.playerPos.set(this.capitalHouseOrigin.x + 0.5, 9.2, this.capitalHouseOrigin.z + 3.0);
+      this.playerFacing = Math.PI;
+      this.camYaw = 0;
+      this.camPitch = 0.2;
+      this.camDist = 9.0;
+      this._showToast('🌤 Sân Thượng Tư Dinh Thánh Đô!');
+    } else if (spot === 'kingdom_house' && this.activeKingdom?.heroHouseEntrance) {
+      const off = this.activeKingdom.heroHouseOffset;
+      this.playerPos.set(off.x - 1.6, off.y, off.z + 15.5);
+      this.playerFacing = Math.PI;
+      this.camYaw = 0;
+      this.camPitch = 0.16;
+      this.camDist = 14.5;
+      this._showToast(`🏠 ${this.activeKingdom.heroHouseName} — Đủ Hầm Phép Thuật, Phòng Khách, Bếp, Tắm, 2 Phòng Ngủ & Sân Thượng!`);
+    }
+    if (this.playerRig) {
+      this.playerRig.group.position.copy(this.playerPos);
+      this.playerRig.group.rotation.y = this.playerFacing;
+    }
+    this._snapCameraImmediate();
   }
 
   _showLocationBanner(title, sub) {
@@ -1259,7 +1404,14 @@ export class HolyCapital3DScene {
       })
     ];
 
+    const homeEl = this.hero?.element || ELEMENTS.kim;
     this.worldMapBody.innerHTML = `
+      <div class="wm-quick-strip">
+        <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="plaza">🏛 Quảng Trường Ngũ Hành</button>
+        <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="palace_gate">👑 Cổng Hoàng Cung (20 Phòng)</button>
+        <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="capital_house">🏡 Tư Dinh Thánh Đô (Nhà Bạn)</button>
+        <button class="wm-quick-btn" data-quick-region="${homeEl.id}" data-quick-spot="kingdom_house">🏠 Nhà Nguyên Tố (${homeEl.kingdom.shortName})</button>
+      </div>
       <div class="worldmap-grid">
         ${regions.map((r) => `
           <div class="wm-card ${this.currentRegion === r.id ? 'current' : ''}" style="--c:${r.color}">
@@ -1279,6 +1431,9 @@ export class HolyCapital3DScene {
       </div>
     `;
 
+    this.worldMapBody.querySelectorAll('.wm-quick-btn').forEach((btn) => {
+      btn.addEventListener('click', () => this.travelToRegion(btn.dataset.quickRegion, btn.dataset.quickSpot));
+    });
     this.worldMapBody.querySelectorAll('.wm-go-btn:not(:disabled)').forEach((btn) => {
       btn.addEventListener('click', () => this.travelToRegion(btn.dataset.region));
     });
@@ -1302,10 +1457,13 @@ export class HolyCapital3DScene {
     this.capitalRoot.visible = true;
     this.interactables = this.capitalInteractables.slice();
     this.colliders = this.capitalColliders.slice();
+    this._rebuildPhysicsForCurrentRegion();
     this.playerPos.set(0, 0, 19);
+    this.playerVelY = 0;
+    this.isGrounded = true;
     this.playerFacing = Math.PI;
-    this.camYaw = Math.PI;
-    this.camPitch = 0.25;
+    this.camYaw = 0;
+    this.camPitch = 0.24;
     this.camDist = 8.4;
     this.introPanTimer = 3.2;
 
@@ -1315,13 +1473,22 @@ export class HolyCapital3DScene {
 
     document.getElementById('btn-world-mute').textContent = soundEngine.muted ? '🔇' : '🔊';
     soundEngine.startAmbience('capital');
-    this._showLocationBanner('THÁNH ĐÔ NGUYÊN TỐ', 'LUMINARIA SANCTUM • Đại Đô Thị Trung Tâm Kinh Tế (50×)');
+    this._showLocationBanner('THÁNH ĐÔ NGUYÊN TỐ', 'LUMINARIA SANCTUM • Hoàng Cung 20 Phòng & Tư Dinh');
 
-    this._showToast(`Chào mừng ${heroData.name}! Đi thẳng vào 1 trong 5 Cổng tại Quảng Trường để dịch chuyển sang 5 Vương Quốc (100×)!`);
+    this._showToast(`Chào mừng ${heroData.name}! Nhấn M mở Bản Đồ để thăm Hoàng Cung 20 Phòng & Tư Dinh 4 Tầng của bạn!`);
 
     this.running = true;
     this.clock.start();
     this._loop();
+
+    if (heroData.initialDest) {
+      const dest = heroData.initialDest;
+      if (dest === 'kingdom_house') {
+        this.travelToRegion(heroData.elementId, 'kingdom_house');
+      } else {
+        this._placePlayerAtSpot(dest);
+      }
+    }
   }
 
   stop() {
@@ -1391,8 +1558,8 @@ export class HolyCapital3DScene {
   }
 
   _tryDisplacePlayer(dx, dz) {
-    // Step smoothly in increments so we never clip through canals or walls
-    const steps = 6;
+    // Step smoothly with true 3D wall collision so dash skills NEVER clip through walls!
+    const steps = 8;
     for (let s = 1; s <= steps; s++) {
       const nextX = this.playerPos.x + dx / steps;
       const nextZ = this.playerPos.z + dz / steps;
@@ -1407,6 +1574,9 @@ export class HolyCapital3DScene {
         if (!blocked && this.currentRegion === 'thuy' && !this.ateMiracleFruit) {
           if (this.activeKingdom.getHeight(nextX, nextZ) < -2.4) blocked = true;
         }
+      }
+      if (!blocked && this.physics.collidesHorizontal(nextX, nextZ, this.playerPos.y)) {
+        blocked = true;
       }
       if (blocked) break;
       this.playerPos.x = nextX;
@@ -1536,6 +1706,9 @@ export class HolyCapital3DScene {
       );
     } else if (item.type === 'return_capital') {
       this.travelToRegion('capital');
+    } else if (item.type === 'lore_spot') {
+      soundEngine.playElementSelect(this.hero?.elementId || 'kim');
+      this._openDialogue(item.speaker, item.role, item.lines);
     } else if (item.type === 'miracle_fruit') {
       soundEngine.playElementSelect('thuy');
       this.ateMiracleFruit = true;
@@ -1797,9 +1970,17 @@ export class HolyCapital3DScene {
       c.rig.rightArm.rotation.x = sw * 0.65;
     }
 
-    // Spin Capital Agricultural Windmills!
+    // Spin Capital Agricultural Windmills & Animate Hero Villa Crystals / Fireplace!
     for (const rot of this.capitalWindmills) {
       rot.rotation.z -= dt * 0.75;
+    }
+    for (const hr of this.capitalHouseAnimRefs) {
+      if (hr.type === 'float') {
+        hr.mesh.position.y = hr.baseY + Math.sin(t * 2.4) * 0.18;
+        hr.mesh.rotation.y += dt * 1.1;
+      } else if (hr.type === 'flame') {
+        hr.mesh.scale.setScalar(0.85 + Math.sin(t * 14) * 0.18);
+      }
     }
 
     // Active 100x Kingdom Animations (villagers, floating crystals, return portal, windmills, swimming fish!)
@@ -1871,68 +2052,70 @@ export class HolyCapital3DScene {
     const baseSpeed = this.speedStride ? 55.0 : (this.keys['shift'] || this.joySprint) ? 20.0 : 10.5;
     const speed = baseSpeed * Math.max(0.35, inputMag);
 
+    let dx = 0;
+    let dz = 0;
     if (moving) {
       const inputAngle = Math.atan2(moveX, moveZ);
       const worldAngle = this.camYaw + inputAngle;
-      const nextX = this.playerPos.x + Math.sin(worldAngle) * speed * dt;
-      const nextZ = this.playerPos.z + Math.cos(worldAngle) * speed * dt;
-
-      const distFromCenter = Math.hypot(nextX, nextZ);
-      let blocked = false;
-
-      if (this.currentRegion === 'capital') {
-        // 50x Capital Boundary (R = 748m) + Inner Canal (44.6..55.4) & Outer Canal (445..465) except on wide Bridges!
-        const inInnerCanal = distFromCenter > 44.6 && distFromCenter < 55.4 && Math.abs(nextX) > 5.0 && Math.abs(nextZ) > 5.0;
-        const inOuterCanal = distFromCenter > 445 && distFromCenter < 465 && Math.abs(nextX) > 9.5 && Math.abs(nextZ) > 9.5;
-        blocked = distFromCenter > 748 || inInnerCanal || inOuterCanal;
-      } else if (this.activeKingdom) {
-        blocked = distFromCenter > this.activeKingdom.boundaryRadius;
-        // Oceana Kingdom Underwater Breathing Gate: must eat Miracle Fruit on Gate Isle before descending deep underwater!
-        if (!blocked && this.currentRegion === 'thuy' && !this.ateMiracleFruit) {
-          const nextY = this.activeKingdom.getHeight(nextX, nextZ);
-          if (nextY < -2.4) {
-            blocked = true;
-            this._showToast('🌊 Hãy ăn Trái Thần Kì (phím E ở cây xanh phát sáng trên Đảo Cánh Cổng) để thở dưới đáy đại dương!');
-          }
-        }
-      }
-
-      if (!blocked) {
-        for (const col of this.colliders) {
-          if (Math.hypot(nextX - col.x, nextZ - col.z) < col.r + 0.65) {
-            blocked = true;
-            break;
-          }
-        }
-      }
-
-      if (!blocked) {
-        this.playerPos.x = nextX;
-        this.playerPos.z = nextZ;
-      }
+      dx = Math.sin(worldAngle) * speed * dt;
+      dz = Math.cos(worldAngle) * speed * dt;
 
       let diff = worldAngle - this.playerFacing;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       this.playerFacing += diff * Math.min(1, dt * 12);
-
       this.walkCycle += dt * (sprinting ? 14 : 9);
     } else {
       this.walkCycle *= 0.86;
     }
 
-    const floorY = this._getGroundHeight(this.playerPos.x, this.playerPos.z);
-
-    if (!this.isGrounded) {
-      this.playerVelY -= 20 * dt;
-      this.playerPos.y += this.playerVelY * dt;
-      if (this.playerPos.y <= floorY) {
-        this.playerPos.y = floorY;
-        this.playerVelY = 0;
-        this.isGrounded = true;
+    const extraBlockCheck = (nx, nz, footY) => {
+      const distFromCenter = Math.hypot(nx, nz);
+      if (this.currentRegion === 'capital') {
+        const inInnerCanal = footY > -0.5 && distFromCenter > 44.6 && distFromCenter < 55.4 && Math.abs(nx) > 5.0 && Math.abs(nz) > 5.0;
+        const inOuterCanal = footY > -0.5 && distFromCenter > 445 && distFromCenter < 465 && Math.abs(nx) > 9.5 && Math.abs(nz) > 9.5;
+        return distFromCenter > 748 || inInnerCanal || inOuterCanal;
       }
-    } else {
-      this.playerPos.y += (floorY - this.playerPos.y) * Math.min(1, dt * 15);
+      if (this.activeKingdom) {
+        if (distFromCenter > this.activeKingdom.boundaryRadius) return true;
+        if (this.currentRegion === 'thuy' && !this.ateMiracleFruit) {
+          const nextY = this.activeKingdom.getHeight(nx, nz);
+          if (nextY < -2.4 && footY > -2.5) {
+            this._showToast('🌊 Hãy ăn Trái Thần Kì (phím E ở cây xanh phát sáng trên Đảo Cánh Cổng) để thở dưới đáy đại dương!');
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+
+    // TRUE 3D MULTI-FLOOR GRAVITY, STAIR CLIMBING, SOLID WALL SLIDING & CEILING COLLISION!
+    const physRes = this.physics.moveAndCollide({
+      pos: this.playerPos,
+      velY: this.playerVelY,
+      isGrounded: this.isGrounded,
+      dx,
+      dz,
+      dt,
+      getBaseTerrainY: (x, z) => this._getGroundHeight(x, z),
+      extraBlockCheck
+    });
+    this.playerVelY = physRes.velY;
+    this.isGrounded = physRes.isGrounded;
+
+    // Live Interior Room & Floor HUD Badge (Palace 20 Rooms & Hero Multi-Floor Villas!)
+    const room = this.physics.getRoomAt(this.playerPos.x, this.playerPos.y, this.playerPos.z);
+    const roomKey = room ? `${room.building}|${room.floor}|${room.room}` : '';
+    if (roomKey !== this.lastRoomKey) {
+      this.lastRoomKey = roomKey;
+      if (this.roomBadgeEl) {
+        if (room) {
+          this.roomBadgeEl.innerHTML = `<strong>${room.building}</strong> • ${room.floor} — ${room.room}`;
+          this.roomBadgeEl.classList.remove('hidden');
+        } else {
+          this.roomBadgeEl.classList.add('hidden');
+        }
+      }
     }
 
     // Dynamic CRYSTAL-CLEAR Underwater Atmosphere once Miracle Fruit is eaten in Oceana Kingdom!
@@ -2086,12 +2269,14 @@ export class HolyCapital3DScene {
       return;
     }
 
-    const target = new THREE.Vector3(this.playerPos.x, this.playerPos.y + 1.68, this.playerPos.z);
+    const target = new THREE.Vector3(this.playerPos.x, this.playerPos.y + 1.65, this.playerPos.z);
     const camX = target.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-    const camY = target.y + Math.sin(this.camPitch) * this.camDist + 0.55;
+    const camY = Math.max(this.playerPos.y + 0.6, target.y + Math.sin(this.camPitch) * this.camDist + 0.45);
     const camZ = target.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
 
-    this.camera.position.lerp(new THREE.Vector3(camX, Math.max(1.2, camY), camZ), Math.min(1, dt * 10));
+    // Smart 3D Indoor Camera Pull-In so Walls & Ceilings Never Obstruct View inside Houses or the 20 Palace Rooms!
+    const safePos = this.physics.clampCameraPosition(target, new THREE.Vector3(camX, camY, camZ));
+    this.camera.position.lerp(safePos, Math.min(1, dt * 12));
     if (this.cameraShake > 0) {
       this.cameraShake = Math.max(0, this.cameraShake - dt * 1.4);
       const amp = this.cameraShake * 0.45;
@@ -2133,6 +2318,8 @@ export class HolyCapital3DScene {
     let bestDist = Infinity;
     for (const item of this.interactables) {
       const d = Math.hypot(this.playerPos.x - item.pos.x, this.playerPos.z - item.pos.z);
+      const dy = Math.abs(this.playerPos.y - (item.pos.y || 0));
+      if (dy > 3.2) continue;
       // WALK DIRECTLY INTO PORTAL CENTER (< 2.6m) TO TELEPORT IMMEDIATELY!
       if (this.portalCooldown <= 0 && d < 2.6) {
         if (item.type === 'portal') {
@@ -2215,10 +2402,15 @@ export class HolyCapital3DScene {
       ctx.lineTo(mid + 750 * scale, mid);
       ctx.stroke();
 
-      // Palace of Light Throne (z = -78)
+      // Palace of Light Throne (z = -122) & Hero Capital Villa (x = 78, z = -34)!
       ctx.fillStyle = '#fff1b8';
       ctx.beginPath();
-      ctx.arc(mid, mid - 78 * scale, 5.5, 0, Math.PI * 2);
+      ctx.arc(mid, mid + this.palaceOrigin.z * scale, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(mid + this.capitalHouseOrigin.x * scale, mid + this.capitalHouseOrigin.z * scale, 4.4, 0, Math.PI * 2);
       ctx.fill();
 
       // 5 Kingdom Portals at Plaza
