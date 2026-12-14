@@ -158,6 +158,7 @@ if (urlStage === 'select') {
 } else if (urlStage === 'world') {
   const elId = params.get('el') || 'kim';
   const el = ELEMENTS[elId] || ELEMENTS.kim;
+  const hourParam = params.get('hour');
   startWorldFlow({
     name: el.defaultName,
     elementId: el.id,
@@ -166,6 +167,11 @@ if (urlStage === 'select') {
     useAltGender: false,
     weaponTier: 5,
     weapon: el.weapons[4],
-    initialDest: params.get('dest') || null
+    initialDest: params.get('dest') || null,
+    initialHour: hourParam !== null ? Number(hourParam) : undefined,
+    initialWeather: params.get('weather') || null,
+    initialSeason: params.get('season') || null,
+    initialCam: params.get('cam') || null,
+    initialFly: params.get('fly') === '1'
   });
 }

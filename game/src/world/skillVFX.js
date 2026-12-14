@@ -1931,3 +1931,138 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
     }
   }
 }
+
+/**
+ * ULTRA-ANIME STUDIO-GRADE ELEMENTAL MAGIC BEAM (for firing rays into the Central Astral Sphere
+ * to teleport across the 5 Kingdoms AND for radiant elemental magic effects!):
+ * - High-speed scrolling GLSL plasma beam shader + incandescent white core
+ * - Twin coiling elemental mana energy ribbons spiraling from Caster to Target
+ * - 6 Expanding anime calligraphic shock-rings + 22 sparkling star-diamond motes
+ * - Dramatic 8-Point Anime Starburst Impact Flare & Rune Halo at target Orb!
+ */
+export function spawnAnimeMagicBeam({
+  scene,
+  vfxEffects,
+  fromPos,
+  toPos,
+  colorHex = 0xf5c542,
+  elemId = 'kim',
+  duration = 1.45,
+  onImpact = null
+}) {
+  const assets = getVFXAssets();
+  const delta = new THREE.Vector3().subVectors(toPos, fromPos);
+  const len = Math.max(1.5, delta.length());
+
+  const beamGroup = new THREE.Group();
+  beamGroup.position.copy(fromPos);
+  beamGroup.lookAt(toPos);
+
+  const ribbonMat = createEnergyRibbonShader(colorHex, 0xffffff);
+
+  // 1. White-hot Anime Plasma Core + Scrolling Energy Sheath
+  const core = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.24, len, 14),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  core.rotation.x = Math.PI / 2;
+  core.position.z = len / 2;
+  const sheath = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 0.78, len, 20, 12, true),
+    ribbonMat
+  );
+  sheath.rotation.x = Math.PI / 2;
+  sheath.position.z = len / 2;
+  beamGroup.add(core, sheath);
+
+  // 2. Twin Coiling Anime Mana Helical Energy Ribbons spiraling smoothly to the Orb!
+  for (let h = 0; h < 2; h++) {
+    const pts = [];
+    for (let s = 0; s <= 36; s++) {
+      const u = s / 36;
+      const a = u * Math.PI * 8 + h * Math.PI;
+      const rad = 0.72 * Math.sin(u * Math.PI) + 0.24;
+      pts.push(new THREE.Vector3(Math.cos(a) * rad, Math.sin(a) * rad, u * len));
+    }
+    const coil = new THREE.Mesh(
+      createTaperedOrganicTube(pts, 0.05, 0.14, 42, 7),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+    );
+    beamGroup.add(coil);
+  }
+
+  // 3. Expanding Anime Calligraphic Shockwave Rune Rings along the beam axis!
+  const rings = [];
+  for (let r = 0; r < 6; r++) {
+    const ring = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.2 + r * 0.35, 2.2 + r * 0.35),
+      new THREE.MeshBasicMaterial({
+        map: assets.runes[elemId] || assets.runes.kim,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    ring.position.z = (r / 5) * len;
+    beamGroup.add(ring);
+    rings.push({ mesh: ring, baseZ: ring.position.z });
+  }
+
+  // 4. Streaming Anime Sparkle Motes & Dual 8-Point Starburst Flares (Origin + Orb Impact!)
+  const startFlare = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: assets.starFlares[elemId] || assets.starFlares.kim, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  startFlare.scale.set(3.2, 3.2, 1);
+  const impactFlare = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: assets.starFlares[elemId] || assets.starFlares.kim, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  impactFlare.scale.set(7.5, 7.5, 1);
+  impactFlare.position.z = len;
+  beamGroup.add(startFlare, impactFlare);
+
+  const motes = [];
+  for (let m = 0; m < 22; m++) {
+    const sp = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: assets.glowTex, color: colorHex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    sp.scale.set(0.55, 0.55, 1);
+    const a = (m / 22) * Math.PI * 2;
+    const rad = 0.6 + (m % 4) * 0.35;
+    sp.position.set(Math.cos(a) * rad, Math.sin(a) * rad, (m / 22) * len);
+    beamGroup.add(sp);
+    motes.push({ sp, a, rad, phase: m / 22 });
+  }
+
+  let impactFired = false;
+  scene.add(beamGroup);
+  vfxEffects.push({
+    mesh: beamGroup,
+    age: 0,
+    maxAge: duration,
+    update(dt, age, ma) {
+      const p = age / ma;
+      ribbonMat.uniforms.uTime.value = age * 2.2;
+      const growZ = Math.min(1, p * 4.5);
+      const thick = p < 0.16 ? p / 0.16 : p > 0.78 ? Math.max(0.01, (1 - p) / 0.22) : 1.0 + Math.sin(age * 28) * 0.12;
+      beamGroup.scale.set(thick, thick, growZ);
+      sheath.rotation.y += dt * 7.5;
+      rings.forEach((rg, idx) => {
+        rg.mesh.rotation.z += dt * (idx % 2 === 0 ? 4.2 : -4.2);
+        const pulse = 1 + Math.sin(age * 10 + idx) * 0.22;
+        rg.mesh.scale.setScalar(pulse);
+      });
+      motes.forEach((mt) => {
+        const u = (mt.phase + age * 1.8) % 1;
+        const a = mt.a + age * 5.0;
+        mt.sp.position.set(Math.cos(a) * mt.rad, Math.sin(a) * mt.rad, u * len);
+      });
+      impactFlare.scale.setScalar(growZ >= 0.98 ? 6.5 + Math.sin(age * 24) * 1.8 : 0.01);
+      if (!impactFired && p >= 0.72) {
+        impactFired = true;
+        onImpact?.();
+      }
+    }
+  });
+}

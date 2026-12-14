@@ -218,12 +218,13 @@ export function createAnimeHairTexture(hairHex = '#e4e8f0') {
 }
 
 /**
- * Painted High-Craft Anime RPG Brocade / Embroidered Fabric Texture per Element!
- * Gives garments rich stitched seams, gold embroidery borders & elemental motifs instead of flat solid color!
+ * Painted High-Craft Anime RPG Brocade / Embroidered Fabric Texture per Element & Motif!
+ * Distinct tribal textile designs for Kim (geometric stone), Mộc (botanical vines/leaves),
+ * Thủy (ocean waves/scales), Hỏa (phoenix flames), Thổ (desert tribal zig-zag), & Royal (celestial sunbursts)!
  */
 const garmentTexCache = new Map();
-export function createElementalGarmentTexture(primaryHex, trimHex = 0xe8b948, darkHex = 0x1e1b26) {
-  const key = `${primaryHex}_${trimHex}_${darkHex}`;
+export function createElementalGarmentTexture(primaryHex, trimHex = 0xe8b948, darkHex = 0x1e1b26, motif = 'geometric') {
+  const key = `${primaryHex}_${trimHex}_${darkHex}_${motif}`;
   if (garmentTexCache.has(key)) return garmentTexCache.get(key);
 
   const c = document.createElement('canvas');
@@ -247,35 +248,94 @@ export function createElementalGarmentTexture(primaryHex, trimHex = 0xe8b948, da
   ctx.strokeStyle = 'rgba(255,255,255,0.06)';
   ctx.lineWidth = 1;
   for (let i = 0; i < 512; i += 8) {
-    ctx.beginPath();
-    ctx.moveTo(0, i);
-    ctx.lineTo(512, i);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i, 512);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
   }
 
-  // Ornate diamond brocade embroidery motif across body
-  ctx.strokeStyle = 'rgba(255, 240, 190, 0.22)';
-  ctx.lineWidth = 2;
-  for (let y = 32; y < 440; y += 64) {
-    for (let x = 32; x < 512; x += 64) {
+  ctx.strokeStyle = 'rgba(255, 245, 205, 0.30)';
+  ctx.lineWidth = 2.6;
+
+  if (motif === 'botanical') {
+    // Mộc: Flowing botanical vine scrolls & painted leaf-blossom sprigs!
+    for (let y = 40; y < 420; y += 72) {
       ctx.beginPath();
-      ctx.moveTo(x, y - 20);
-      ctx.lineTo(x + 20, y);
-      ctx.lineTo(x, y + 20);
-      ctx.lineTo(x - 20, y);
-      ctx.closePath();
+      for (let x = 0; x <= 512; x += 16) {
+        const wy = y + Math.sin(x * 0.04) * 16;
+        if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+      }
       ctx.stroke();
+      for (let x = 32; x < 512; x += 64) {
+        ctx.beginPath();
+        ctx.ellipse(x, y - 10, 12, 5, -0.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(x + 18, y + 10, 12, 5, 0.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  } else if (motif === 'wave') {
+    // Thủy: Traditional Seigaiha overlapping ocean wave crests & pearl dots!
+    for (let y = 32; y < 430; y += 44) {
+      const off = (Math.floor(y / 44) % 2) * 32;
+      for (let x = -32; x < 544; x += 64) {
+        [30, 20, 10].forEach((r) => {
+          ctx.beginPath();
+          ctx.arc(x + off, y, r, Math.PI, Math.PI * 2);
+          ctx.stroke();
+        });
+      }
+    }
+  } else if (motif === 'flame') {
+    // Hỏa: Sweeping upward phoenix-flame tongues & ember diamond sparks!
+    for (let y = 80; y < 430; y += 84) {
+      for (let x = 32; x < 512; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + 24);
+        ctx.quadraticCurveTo(x - 22, y, x, y - 30);
+        ctx.quadraticCurveTo(x + 22, y, x, y + 24);
+        ctx.stroke();
+      }
+    }
+  } else if (motif === 'tribal') {
+    // Thổ: Woven desert oasis chevron / zig-zag textile stripes & turquoise diamonds!
+    for (let y = 36; y < 420; y += 56) {
       ctx.beginPath();
-      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      for (let x = 0; x <= 512; x += 32) {
+        ctx.lineTo(x, y + ((x / 32) % 2 === 0 ? -14 : 14));
+      }
       ctx.stroke();
+      ctx.fillStyle = '#' + tCol.getHexString();
+      for (let x = 32; x < 512; x += 64) {
+        ctx.fillRect(x - 5, y - 5, 10, 10);
+      }
+    }
+  } else if (motif === 'royal') {
+    // Hoàng Gia Ánh Sáng: Radiant 8-ray golden sun medallions & imperial laurel filigree!
+    for (let y = 64; y < 420; y += 96) {
+      for (let x = 64; x < 512; x += 96) {
+        ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.stroke();
+        for (let r = 0; r < 8; r++) {
+          const a = (r / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(x + Math.cos(a) * 14, y + Math.sin(a) * 14);
+          ctx.lineTo(x + Math.cos(a) * 32, y + Math.sin(a) * 32);
+          ctx.stroke();
+        }
+      }
+    }
+  } else {
+    // Kim (geometric): Sharp stone-rune hexagonal & diamond architectural lattice!
+    for (let y = 32; y < 440; y += 64) {
+      for (let x = 32; x < 512; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, y - 22); ctx.lineTo(x + 22, y); ctx.lineTo(x, y + 22); ctx.lineTo(x - 22, y);
+        ctx.closePath(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.stroke();
+      }
     }
   }
 
-  // Tailored dark vertical side-panels & golden hem embroidery band
+  // Tailored dark vertical hem & golden embroidered trim border
   ctx.fillStyle = '#' + dCol.getHexString();
   ctx.fillRect(0, 444, 512, 68);
   ctx.fillStyle = '#' + tCol.getHexString();
@@ -283,7 +343,6 @@ export function createElementalGarmentTexture(primaryHex, trimHex = 0xe8b948, da
   ctx.fillRect(0, 496, 512, 10);
   ctx.fillRect(0, 12, 512, 8);
 
-  // Decorative scalloped filigree along hem
   ctx.strokeStyle = '#' + tCol.getHexString();
   ctx.lineWidth = 3;
   for (let x = 16; x < 512; x += 32) {

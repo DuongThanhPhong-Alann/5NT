@@ -8,6 +8,8 @@ import {
 } from '../graphics/textures.js';
 import { buildDetailedAnimeCharacter } from './heroBuilder.js';
 import { buildHeroHouse } from './houseBuilder.js';
+import { getElementOutfit } from '../data/fashionCatalog.js';
+import { buildKingdomEcosystem } from './ecosystemBuilder.js';
 
 /**
  * Builds ANY of the 5 MASSIVE (~100x area: 2,200m x 2,200m, playable radius 950m!)
@@ -849,24 +851,34 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   });
   poiMarkers.push({ x: houseSpot.x, z: houseSpot.z, color: '#ffffff', label: heroVilla.themeConfig.buildingName });
 
-  // --- 7. SPAWN 24 ROAMING TRIBAL VILLAGERS WEARING THIS TRIBE'S SIGNATURE COSTUME! ---
-  for (let v = 0; v < 24; v++) {
+  // --- 7. SPAWN 30 ROAMING TRIBAL VILLAGERS WEARING ALL 10 UNIQUE OUTFITS OF THIS ELEMENT'S STYLE! ---
+  for (let v = 0; v < 30; v++) {
+    const of = getElementOutfit(kingdomId, v % 10);
     const rig = buildDetailedAnimeCharacter({
-      primaryColor: el.colorHex,
-      accentColor: el.accentDark ? parseInt(el.accentDark.replace('#', '0x')) : 0x262626,
-      capeColor: el.colorHex,
-      hairColor: el.hairColor,
-      eyeColor: el.eyeColor,
+      primaryColor: of.primary,
+      accentColor: of.accent,
+      capeColor: of.cape,
+      trimColor: of.trim,
+      hairColor: of.hair,
+      eyeColor: of.eye,
       skinTone: el.skinTone,
-      isFemale: v % 2 === 1,
+      motif: of.motif,
+      silhouette: of.silhouette,
+      shoulder: of.shoulder,
+      headgear: of.headgear,
+      isFemale: of.isFemale,
       isHero: false
     });
-    const baseA = (v / 24) * Math.PI * 2;
-    const baseR = kingdomId === 'thuy' ? (v < 12 ? 25 + (v % 4) * 14 : 45 + (v % 5) * 20) : 45 + (v % 6) * 32;
-    const centerZ = kingdomId === 'thuy' && v >= 12 ? -240 : 0;
+    const baseA = (v / 30) * Math.PI * 2;
+    const baseR = kingdomId === 'thuy' ? (v < 15 ? 25 + (v % 4) * 14 : 45 + (v % 5) * 20) : 45 + (v % 6) * 32;
+    const centerZ = kingdomId === 'thuy' && v >= 15 ? -240 : 0;
     root.add(rig.group);
     villagers.push({ rig, centerZ, r: baseR, phase: baseA, speed: (v % 2 === 0 ? 1 : -1) * (0.04 + (v % 3) * 0.02), walkT: v });
   }
+
+  // --- 8. SIGNATURE LIVING ECOSYSTEM (Wildlife, Magical Creatures & Flora for this Kingdom!) ---
+  const eco = buildKingdomEcosystem(kingdomId, getHeight);
+  root.add(eco.group);
 
   return {
     root,
@@ -880,10 +892,12 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     poiMarkers,
     skyConfig,
     crystalOceanMat,
+    ecosystemCreatures: eco.creatures,
     heroHouseOffset: new THREE.Vector3(houseSpot.x, villaY, houseSpot.z),
     heroHouseEntrance: heroVilla.entranceOffset.clone().add(new THREE.Vector3(houseSpot.x, villaY, houseSpot.z)),
     heroHousePhysics: heroVilla.physics,
     heroHouseName: heroVilla.themeConfig.buildingName,
+    heroHouseDoors: heroVilla.doors || [],
     boundaryRadius: 960,
     spawnPos: new THREE.Vector3(0, getHeight(0, 12), 12),
     info: {

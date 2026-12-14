@@ -164,14 +164,18 @@ export function buildDetailedAnimeCharacter({
   isLightTribe = false,
   isFemale = false,
   isHero = true,
+  motif = 'geometric',
+  silhouette = 'coat',
+  shoulder = 'pauldron',
+  headgear = 'circlet',
   elementStoneTex = null,
   elementHexStr = '#f5c542'
 }) {
   const group = new THREE.Group();
   const useOutline = isHero;
 
-  const brocadeTex = createElementalGarmentTexture(primaryColor, trimColor, accentColor);
-  const darkBrocadeTex = createElementalGarmentTexture(accentColor, trimColor, 0x12101a);
+  const brocadeTex = createElementalGarmentTexture(primaryColor, trimColor, accentColor, motif);
+  const darkBrocadeTex = createElementalGarmentTexture(accentColor, trimColor, 0x12101a, motif);
   const hairTex = createAnimeHairTexture(hairColor);
 
   const outfitMat = createAnimeMaterial({
@@ -383,17 +387,25 @@ export function buildDetailedAnimeCharacter({
     group.add(sash, tasselBead);
   });
 
-  // --- 3. MULTI-PANEL LAYERED SCALLOPED PLEATED COAT-TAILS / SKIRT ---
+  // --- 3. ELEMENT-SPECIFIC GARMENT SILHOUETTE (Petal Dress / Flowing Robe / Nomad Poncho / Haori / Armor / Royal!) ---
   const skirtMat = outfitMat.clone();
   skirtMat.side = THREE.DoubleSide;
-  const panelCount = isFemale ? 6 : 5;
-  const panelAngles = isFemale
+  const fullWrap = isFemale || silhouette === 'petal_dress' || silhouette === 'flowing_robe' || silhouette === 'royal_regalia';
+  const panelAngles = fullWrap
     ? [0, 1.05, 2.1, 3.14, 4.19, 5.24]
-    : [0.85, 1.65, 3.14, 4.63, 5.43]; // Open cleanly in front for male warrior!
+    : [0.85, 1.65, 3.14, 4.63, 5.43];
+
+  const pLenBase = silhouette === 'flowing_robe' || silhouette === 'royal_regalia'
+    ? 0.86
+    : silhouette === 'petal_dress'
+      ? 0.56
+      : silhouette === 'haori'
+        ? 0.62
+        : 0.66;
 
   panelAngles.forEach((ang, pi) => {
-    const pW = isFemale ? 0.24 : 0.27;
-    const pLen = isFemale ? 0.56 : 0.68;
+    const pW = silhouette === 'petal_dress' ? 0.27 : fullWrap ? 0.25 : 0.27;
+    const pLen = pLenBase;
     const pGeo = new THREE.PlaneGeometry(pW, pLen, 5, 8);
     pGeo.translate(0, -pLen / 2, 0);
     const pPos = pGeo.attributes.position;
@@ -401,11 +413,11 @@ export function buildDetailedAnimeCharacter({
       const px = pPos.getX(k);
       const py = pPos.getY(k);
       const u = Math.abs(py) / pLen;
-      // Graceful outward flare + sculpted pleated wave + pointed swallowtail tip!
-      pPos.setX(k, px * (0.68 + u * 0.65));
-      pPos.setZ(k, u * (isFemale ? 0.20 : 0.14) + Math.sin((px / pW) * Math.PI * 3) * 0.025 * u);
-      if (u > 0.82) {
-        pPos.setY(k, py - (1 - Math.abs(px / (pW * 0.6))) * 0.06);
+      const flare = silhouette === 'petal_dress' ? 0.78 : silhouette === 'flowing_robe' ? 0.52 : 0.64;
+      pPos.setX(k, px * (0.68 + u * flare));
+      pPos.setZ(k, u * (fullWrap ? 0.21 : 0.14) + Math.sin((px / pW) * Math.PI * 3) * 0.028 * u);
+      if (u > 0.80) {
+        pPos.setY(k, py - (1 - Math.abs(px / (pW * 0.6))) * (silhouette === 'petal_dress' ? 0.10 : 0.06));
       }
     }
     pGeo.computeVertexNormals();
@@ -418,26 +430,78 @@ export function buildDetailedAnimeCharacter({
     group.add(panel);
   });
 
-  // Layered Ornamental Curved Shoulder Pauldrons
-  [-1, 1].forEach((side) => {
-    const pGroup = new THREE.Group();
-    pGroup.position.set(side * (isFemale ? 0.24 : 0.295), 1.64, 0);
-    for (let layer = 0; layer < 2; layer++) {
-      const plate = maybeOutline(
-        new THREE.Mesh(
-          new THREE.SphereGeometry(0.125 - layer * 0.012, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.48),
-          layer === 0 ? goldMat : darkFabricMat
-        ),
-        0.0055
-      );
-      plate.scale.set(1.16, 0.72, 1.0);
-      plate.position.set(side * layer * 0.024, -layer * 0.048, 0);
-      plate.rotation.z = -side * (0.36 + layer * 0.14);
-      plate.castShadow = true;
-      pGroup.add(plate);
-    }
-    group.add(pGroup);
-  });
+  // Nomad Poncho Draped Shoulder Shawl for Thổ / Desert Travelers!
+  if (silhouette === 'nomad_poncho' || shoulder === 'desert_scarf') {
+    const poncho = new THREE.Mesh(
+      new THREE.ConeGeometry(0.42, 0.36, 12, 1, true),
+      outfitMat.clone()
+    );
+    poncho.material.side = THREE.DoubleSide;
+    poncho.position.set(0, 1.54, 0);
+    poncho.scale.set(1.06, 1, 0.86);
+    group.add(poncho);
+  }
+
+  // Element-Specific 3D Shoulder Architecture (NOT uniform pauldrons for everyone!)
+  if (shoulder === 'vine_mantle') {
+    // Mộc: Layered Botanical Leaf Shoulder Mantle!
+    [-1, 1].forEach((side) => {
+      for (let l = 0; l < 3; l++) {
+        const leafM = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), l % 2 === 0 ? outfitMat : goldMat);
+        leafM.scale.set(1.4, 0.32, 0.85);
+        leafM.position.set(side * (0.24 + l * 0.03), 1.66 - l * 0.04, (l - 1) * 0.06);
+        leafM.rotation.z = -side * (0.35 + l * 0.15);
+        group.add(leafM);
+      }
+    });
+  } else if (shoulder === 'coral_shawl') {
+    // Thủy: Sheer Translucent Ocean-Wave Floating Silk Ribbon Shawl around Shoulders!
+    const ribbon = new THREE.Mesh(
+      new THREE.TorusGeometry(0.34, 0.045, 8, 28),
+      createAnimeMaterial({ color: trimColor, rimColor: 0xe0f2fe, rimStrength: 0.7, transparent: true, opacity: 0.82 })
+    );
+    ribbon.rotation.x = Math.PI / 2 - 0.15;
+    ribbon.position.set(0, 1.58, -0.02);
+    group.add(ribbon);
+  } else if (shoulder === 'flame_collar') {
+    // Hỏa: Dramatic Sweeping Upturned Phoenix-Flame High Collar & Plume Shoulders!
+    [-1, 1].forEach((side) => {
+      const flare = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.32, 5), goldMat);
+      flare.position.set(side * 0.25, 1.78, -0.06);
+      flare.rotation.z = -side * 0.55;
+      flare.rotation.x = -0.25;
+      group.add(flare);
+    });
+  } else if (shoulder === 'royal_cape') {
+    // Hoàng Gia: Twin Plush Imperial Gold-Epaulette Mantles!
+    [-1, 1].forEach((side) => {
+      const ep = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.16), goldMat);
+      ep.position.set(side * 0.27, 1.71, 0);
+      ep.rotation.z = -side * 0.22;
+      group.add(ep);
+    });
+  } else {
+    // Kim / Armored Pauldrons
+    [-1, 1].forEach((side) => {
+      const pGroup = new THREE.Group();
+      pGroup.position.set(side * (isFemale ? 0.24 : 0.295), 1.64, 0);
+      for (let layer = 0; layer < 2; layer++) {
+        const plate = maybeOutline(
+          new THREE.Mesh(
+            new THREE.SphereGeometry(0.125 - layer * 0.012, useOutline ? 18 : 10, useOutline ? 12 : 8, 0, Math.PI * 2, 0, Math.PI * 0.48),
+            layer === 0 ? goldMat : darkFabricMat
+          ),
+          0.0055
+        );
+        plate.scale.set(1.16, 0.72, 1.0);
+        plate.position.set(side * layer * 0.024, -layer * 0.048, 0);
+        plate.rotation.z = -side * (0.36 + layer * 0.14);
+        plate.castShadow = true;
+        pGroup.add(plate);
+      }
+      group.add(pGroup);
+    });
+  }
 
   // --- 4. VERTEX-ANIMATED FLOWING SWALLOWTAIL BROCADE CAPE ---
   const capeGeo = new THREE.PlaneGeometry(0.76, 1.36, 12, 18);
@@ -454,7 +518,7 @@ export function buildDetailedAnimeCharacter({
     }
   }
   capeGeo.computeVertexNormals();
-  const capeTex = createElementalGarmentTexture(capeColor, trimColor, accentColor);
+  const capeTex = createElementalGarmentTexture(capeColor, trimColor, accentColor, motif);
   const capeMat = createAnimeMaterial({
     color: 0xffffff,
     map: capeTex,
@@ -652,15 +716,106 @@ export function buildDetailedAnimeCharacter({
   }
   headGroup.add(ponytailPivot);
 
-  // Delicate Gilded Crown Circlet & Gem Hairpin Ornament
-  const hairpin = new THREE.Mesh(new THREE.TorusGeometry(0.216, 0.013, 8, 28, Math.PI * 0.88), goldMat);
-  hairpin.rotation.x = Math.PI / 2 - 0.26;
-  hairpin.rotation.z = Math.PI * 0.06;
-  hairpin.position.set(0, 0.152, 0.008);
-  const crownGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.034, 1), glowMat);
-  crownGem.scale.set(0.85, 1.35, 0.5);
-  crownGem.position.set(0.14, 0.14, 0.14);
-  headGroup.add(hairpin, crownGem);
+  // --- ELEMENT & ROLE-SPECIFIC 3D HEADGEAR (12 Distinct Tribal / Royal / Academy Silhouettes!) ---
+  if (headgear === 'stone_crown') {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.018, 8, 24), goldMat);
+    band.rotation.x = Math.PI / 2 - 0.12;
+    band.position.set(0, 0.16, 0);
+    const spire = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), glowMat);
+    spire.scale.set(0.65, 1.8, 0.5);
+    spire.position.set(0, 0.23, 0.20);
+    headGroup.add(band, spire);
+  } else if (headgear === 'leaf_wreath') {
+    const wreathMat = createAnimeMaterial({ color: 0x34d399, rimColor: 0xd9f99d, rimStrength: 0.55 });
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.022, 8, 24), wreathMat);
+    wreath.rotation.x = Math.PI / 2 - 0.16;
+    wreath.position.set(0, 0.15, 0);
+    headGroup.add(wreath);
+    for (let f = 0; f < 5; f++) {
+      const a = -0.8 + f * 0.4;
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), f % 2 === 0 ? glowMat : goldMat);
+      fl.position.set(Math.sin(a) * 0.23, 0.17, Math.cos(a) * 0.23);
+      headGroup.add(fl);
+    }
+  } else if (headgear === 'wide_hat') {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.03, 20), outfitMat);
+    brim.position.set(0, 0.18, -0.02);
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.26, 16), darkFabricMat);
+    crown.position.set(0, 0.31, -0.02);
+    headGroup.add(brim, crown);
+  } else if (headgear === 'pearl_tiara') {
+    const tiara = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.015, 8, 24, Math.PI), goldMat);
+    tiara.rotation.x = Math.PI / 2 - 0.35;
+    tiara.position.set(0, 0.16, 0.02);
+    headGroup.add(tiara);
+    [-0.1, 0, 0.1].forEach((px, pi) => {
+      const pearl = new THREE.Mesh(new THREE.SphereGeometry(pi === 1 ? 0.038 : 0.026, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.08 }));
+      pearl.position.set(px, 0.22 + (pi === 1 ? 0.02 : 0), 0.18);
+      headGroup.add(pearl);
+    });
+  } else if (headgear === 'sailor_beret') {
+    const beret = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.21, 0.12, 18), outfitMat);
+    beret.position.set(0.03, 0.22, -0.01);
+    beret.rotation.z = -0.18;
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), goldMat);
+    badge.position.set(0.08, 0.21, 0.20);
+    headGroup.add(beret, badge);
+  } else if (headgear === 'phoenix_plume') {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.218, 0.016, 8, 22), goldMat);
+    band.rotation.x = Math.PI / 2 - 0.15;
+    band.position.set(0, 0.15, 0);
+    [-1, 1].forEach((side) => {
+      const plume = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.32, 6), glowMat);
+      plume.position.set(side * 0.20, 0.24, 0.04);
+      plume.rotation.z = -side * 0.55;
+      plume.rotation.x = -0.35;
+      headGroup.add(plume);
+    });
+    headGroup.add(band);
+  } else if (headgear === 'oni_band') {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.216, 0.024, 8, 22), darkFabricMat);
+    band.rotation.x = Math.PI / 2 - 0.1;
+    band.position.set(0, 0.14, 0);
+    const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.03), goldMat);
+    emblem.position.set(0, 0.14, 0.21);
+    headGroup.add(band, emblem);
+  } else if (headgear === 'turban' || headgear === 'desert_hood') {
+    const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.068, 10, 22), outfitMat);
+    wrap.rotation.x = Math.PI / 2 - 0.12;
+    wrap.position.set(0, 0.17, -0.01);
+    const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.044, 1), glowMat);
+    jewel.position.set(0, 0.19, 0.24);
+    headGroup.add(wrap, jewel);
+  } else if (headgear === 'sun_crown') {
+    // Exclusive Royal Crown of the Light Tribe!
+    const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.20, 0.09, 16), goldMat);
+    crownBase.position.set(0, 0.21, 0);
+    headGroup.add(crownBase);
+    for (let s = 0; s < 6; s++) {
+      const a = (s / 6) * Math.PI * 2;
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.034, s === 0 ? 0.22 : 0.14, 4), goldMat);
+      ray.position.set(Math.sin(a) * 0.20, 0.30, Math.cos(a) * 0.20);
+      headGroup.add(ray);
+    }
+  } else if (headgear === 'scholar_cap') {
+    const capBase = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.20, 0.09, 14), darkFabricMat);
+    capBase.position.set(0, 0.21, -0.01);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.42), darkFabricMat);
+    board.position.set(0, 0.26, -0.01);
+    board.rotation.y = Math.PI / 4;
+    const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.18, 6), goldMat);
+    tassel.position.set(0.20, 0.17, 0.08);
+    headGroup.add(capBase, board, tassel);
+  } else if (headgear === 'circlet') {
+    const hairpin = new THREE.Mesh(new THREE.TorusGeometry(0.216, 0.013, 8, 28, Math.PI * 0.88), goldMat);
+    hairpin.rotation.x = Math.PI / 2 - 0.26;
+    hairpin.rotation.z = Math.PI * 0.06;
+    hairpin.position.set(0, 0.152, 0.008);
+    const crownGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.034, 1), glowMat);
+    crownGem.scale.set(0.85, 1.35, 0.5);
+    crownGem.position.set(0.14, 0.14, 0.14);
+    headGroup.add(hairpin, crownGem);
+  }
 
   group.add(headGroup);
 

@@ -178,11 +178,15 @@
         </div>
       </div>
 
-      <!-- Top-Right HUD: Quick Controls -->
+      <!-- Top-Right HUD: Quick Controls (Time/Weather/Camera/Flight/Wardrobe/Map/Performance) -->
       <div class="hud-top-right">
-        <button id="btn-world-map" class="hud-pill gold-accent"><span class="pill-ico">🗺</span><span class="pill-txt"> Bản Đồ 5 Vương Quốc (M)</span><span class="pill-short"> Bản Đồ</span></button>
-        <button id="btn-speed-stride" class="hud-pill"><span class="pill-ico">⚡</span><span class="pill-txt"> Lướt Nhanh (F): Tắt</span><span class="pill-short"> Lướt</span></button>
-        <button id="btn-open-codex" class="hud-pill"><span class="pill-ico">📖</span><span class="pill-txt"> Cẩm nang (C)</span></button>
+        <button id="btn-env-panel" class="hud-pill env-status-pill" title="Thời gian, Thời tiết, Mùa, Túi đồ & Đồ họa"><span id="hud-clock-txt">🌤 09:30</span> • <span id="hud-season-txt">🌸</span> <span id="hud-weather-txt">☀️</span> • <span id="hud-gold-txt">🪙 250</span></button>
+        <button id="btn-world-map" class="hud-pill gold-accent"><span class="pill-ico">🗺</span><span class="pill-txt"> Bản Đồ (M)</span><span class="pill-short"> Bản Đồ</span></button>
+        <button id="btn-wardrobe" class="hud-pill"><span class="pill-ico">👘</span><span class="pill-txt"> Thời Trang</span><span class="pill-short"> Đồ</span></button>
+        <button id="btn-fly-toggle" class="hud-pill"><span class="pill-ico">🪽</span><span class="pill-txt"> Bay (V)</span><span class="pill-short"> Bay</span></button>
+        <button id="btn-cam-toggle" class="hud-pill"><span class="pill-ico">🎥</span><span class="pill-txt"> Góc nhìn 3 (P)</span><span class="pill-short"> Cam</span></button>
+        <button id="btn-speed-stride" class="hud-pill"><span class="pill-ico">⚡</span><span class="pill-txt"> Lướt (F)</span><span class="pill-short"> Lướt</span></button>
+        <button id="btn-open-codex" class="hud-pill desktop-only-pill"><span class="pill-ico">📖</span><span class="pill-txt"> Cẩm nang (C)</span></button>
         <button id="btn-change-hero" class="hud-pill"><span class="pill-ico">✦</span><span class="pill-txt"> Đổi Hệ</span></button>
         <button id="btn-world-intro" class="hud-pill desktop-only-pill">▶ Phim</button>
         <button id="btn-world-mute" class="hud-pill">🔊</button>
@@ -230,18 +234,21 @@
           </div>
         </div>
         <div class="controls-hint-bar">
-          <span><b>WASD</b> Di chuyển</span>
-          <span><b>Shift / F</b> Chạy / Lướt 55m/s</span>
-          <span><b>E</b> Tương tác / Qua Cổng</span>
-          <span><b>M</b> Bản Đồ 5 Vương Quốc</span>
-          <span><b>1-2-3-Q-R</b> 5 Chiêu Thức</span>
+          <span><b>WASD</b> Đi/Bơi</span>
+          <span><b>Space</b> Nhảy/Bay lên</span>
+          <span><b>V</b> Bay</span>
+          <span><b>P</b> Góc nhìn 1/3</span>
+          <span><b>E</b> Tương tác</span>
+          <span><b>M</b> Bản Đồ</span>
+          <span><b>1-2-3-Q-R</b> 5 Chiêu</span>
         </div>
       </div>
 
-      <!-- Bottom-Right HUD: Elemental Skills + Mobile Jump & Sprint Controls -->
+      <!-- Bottom-Right HUD: Elemental Skills + Mobile Jump, Fly & Sprint Controls -->
       <div class="hud-bottom-right">
         <div class="mobile-aux-actions">
-          <button id="btn-mobile-jump" class="mobile-circle-btn" type="button" title="Nhảy">⬆<span>Nhảy</span></button>
+          <button id="btn-mobile-fly" class="mobile-circle-btn" type="button" title="Bay nguyên tố">🪽<span>Bay</span></button>
+          <button id="btn-mobile-jump" class="mobile-circle-btn" type="button" title="Nhảy / Bay lên">⬆<span>Nhảy</span></button>
           <button id="btn-mobile-dash" class="mobile-circle-btn" type="button" title="Lướt nhanh">⚡<span>Lướt</span></button>
         </div>
         <div class="skill-dock" id="skill-dock"></div>
@@ -273,6 +280,17 @@
             <button id="btn-close-codex" class="btn-mini">✕ Đóng (Esc)</button>
           </div>
           <div class="codex-body" id="codex-body"></div>
+        </div>
+      </div>
+
+      <!-- Astral Orb Beam-Cast & 50-Outfit Wardrobe Modal -->
+      <div id="wardrobe-modal" class="codex-modal hidden">
+        <div class="codex-panel">
+          <div class="codex-header">
+            <h3 id="wardrobe-title">👘 Tủ Đồ Thời Trang Ngũ Hành (50 Mẫu + Độc Quyền)</h3>
+            <button id="btn-close-wardrobe" class="btn-mini">✕ Đóng (Esc)</button>
+          </div>
+          <div class="codex-body" id="wardrobe-body"></div>
         </div>
       </div>
 

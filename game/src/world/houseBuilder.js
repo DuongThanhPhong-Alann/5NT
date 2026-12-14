@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { createLeafClusterTexture, createGlowSpriteTexture } from '../graphics/textures.js';
+import {
+  createLeafClusterTexture,
+  createGlowSpriteTexture,
+  createBuildingFacadeTexture,
+  createSculptedRockWallTexture,
+  createAncientBarkWallTexture
+} from '../graphics/textures.js';
 import {
   createWoodFloorTexture,
   createInteriorTileTexture,
@@ -126,7 +132,26 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   const tileTex = createInteriorTileTexture(cfg.tileBase, '#b8ab94', cfg.accentHex);
   tileTex.repeat.set(6, 5);
 
-  const wallExtMat = new THREE.MeshStandardMaterial({ color: cfg.wallColor, roughness: 0.62, metalness: 0.06 });
+  const extTexMap = {
+    capital: createBuildingFacadeTexture('#f3ecdf', '#6b4728', '#ffdf88'),
+    kim: createSculptedRockWallTexture(),
+    moc: createAncientBarkWallTexture(),
+    thuy: createInteriorTileTexture('#d7f0fa', '#7dd3fc', '#38bdf8'),
+    hoa: createSculptedRockWallTexture(),
+    tho: createInteriorTileTexture('#e0be8d', '#a67540', '#14b8a6')
+  };
+  const extTex = extTexMap[theme] || null;
+  if (extTex) {
+    extTex.wrapS = extTex.wrapT = THREE.RepeatWrapping;
+    extTex.repeat.set(2, 1);
+  }
+
+  const wallExtMat = new THREE.MeshStandardMaterial({
+    color: theme === 'hoa' ? 0x6b2f26 : 0xffffff,
+    map: extTex,
+    roughness: 0.62,
+    metalness: theme === 'kim' ? 0.16 : 0.06
+  });
   const wallIntMat = new THREE.MeshStandardMaterial({ color: cfg.innerWallColor, roughness: 0.68, metalness: 0.04 });
   const stoneLabMat = new THREE.MeshStandardMaterial({ color: 0x3b3d4a, roughness: 0.78, metalness: 0.08 });
   const woodFloorMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.58 });
@@ -313,16 +338,10 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
 
   interactablesLocal.push({
     id: `house_lab_${theme}`,
-    label: 'Nghiên cứu Phép Thuật Ngũ Hành tại Hầm Ngầm',
+    label: '🔮 Nghiên Cứu Phép Thuật & Luyện Kim tại Hầm Ngầm',
     pos: new THREE.Vector3(1.2, BASE_Y, 0.2),
-    radius: 3.6,
-    type: 'lore_spot',
-    speaker: `${cfg.buildingName} — Hầm Ngầm Nghiên Cứu Phép Thuật`,
-    role: `Phòng Thí Nghiệm Bí Mật của ${ownerName}`,
-    lines: [
-      'Vòng tròn luyện kim Ngũ Hành phát sáng rực rỡ khi cộng hưởng với Viên Đá Nguyên Tố của bạn!',
-      'Nơi đây lưu giữ sách cổ, bình dược thảo hồi phục và tinh thể năng lượng giúp bạn nghiên cứu chiến thuật chống lại 6 Đại Phản Diện.'
-    ]
+    radius: 4.0,
+    type: 'magic_research'
   });
 
   // =========================================================================
@@ -349,7 +368,7 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   addWall(-10.0, -9.55, F1, F2, -7.8, 7.8, wallExtMat);
   addWall(9.55, 10.0, F1, F2, -7.8, 7.8, wallExtMat);
 
-  // Gilded House Entrance Nameplate Plaque above Front Door!
+  // Gilded House Entrance Nameplate Plaque above Front Door + Real Interactive Hinged Double Doors!
   const housePlaque = new THREE.Mesh(
     new THREE.PlaneGeometry(4.8, 1.2),
     new THREE.MeshBasicMaterial({
@@ -359,6 +378,37 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   );
   housePlaque.position.set(-1.6, F1 + 3.95, 8.15);
   house.add(housePlaque);
+
+  const doors = [];
+  const doorPivotL = new THREE.Group();
+  doorPivotL.position.set(-3.16, F1, 7.8);
+  const leafL = new THREE.Mesh(new THREE.BoxGeometry(1.52, 3.3, 0.16), darkWoodMat);
+  leafL.position.set(0.76, 1.65, 0);
+  const knobL = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), trimMat);
+  knobL.position.set(1.32, 1.55, 0.12);
+  doorPivotL.add(leafL, knobL);
+
+  const doorPivotR = new THREE.Group();
+  doorPivotR.position.set(-0.04, F1, 7.8);
+  const leafR = new THREE.Mesh(new THREE.BoxGeometry(1.52, 3.3, 0.16), darkWoodMat);
+  leafR.position.set(-0.76, 1.65, 0);
+  const knobR = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), trimMat);
+  knobR.position.set(-1.32, 1.55, 0.12);
+  doorPivotR.add(leafR, knobR);
+  // Start slightly ajar (open = true so first walk-in is effortless, press E anytime to open/close!)
+  doorPivotL.rotation.y = -1.55;
+  doorPivotR.rotation.y = 1.55;
+  house.add(doorPivotL, doorPivotR);
+  const frontDoorObj = { id: `front_door_${theme}`, pivotL: doorPivotL, pivotR: doorPivotR, isOpen: true, targetAngle: 1.55, curAngle: 1.55 };
+  doors.push(frontDoorObj);
+  interactablesLocal.push({
+    id: `door_interact_${theme}`,
+    label: '🚪 Đóng / Mở Cửa Chính Nhà',
+    pos: new THREE.Vector3(-1.6, F1, 8.2),
+    radius: 4.2,
+    type: 'toggle_door',
+    doorRef: frontDoorObj
+  });
 
   // Interior Partition Walls on Floor 1:
   // Separate Phòng Tắm (North-Center: x ∈ [-6.0, +2.0], z ∈ [-7.6, -0.8]) from Phòng Khách (South-Center: z ∈ [-0.8, +7.6])!
@@ -395,6 +445,15 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   house.add(hearthFire);
   animatedRefs.push({ mesh: hearthFire, baseY: F1 + 0.65, type: 'flame' });
   addCeilingLamp(-2.0, F2, 3.6);
+  interactablesLocal.push({
+    id: `house_sofa_${theme}`,
+    label: '🪑 Ngồi nghỉ trên Sofa Phòng Khách',
+    pos: new THREE.Vector3(-2.0, F1, 1.6),
+    seatPos: new THREE.Vector3(-2.0, F1 + 0.65, 1.55),
+    seatFacing: 0,
+    radius: 3.4,
+    type: 'sit_seat'
+  });
 
   // --- ROOM 1B: PHÒNG BẾP & PHÒNG ĂN (Kitchen & Dining, x ∈ [+2.0, +6.5], z ∈ [-7.6, +7.6]) ---
   phys.addRoomZone({
@@ -407,6 +466,13 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   const stewPot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.35, 12), darkWoodMat);
   stewPot.position.set(4.0, F1 + 1.22, -6.8);
   house.add(stewPot);
+  interactablesLocal.push({
+    id: `house_stove_${theme}`,
+    label: '🍳 Nấu Ăn tại Bếp Nguyên Tố (Chế biến Nông sản, Cá & Thịt)',
+    pos: new THREE.Vector3(4.0, F1, -5.8),
+    radius: 3.8,
+    type: 'cook_stove'
+  });
   // Dining Table + 4 Chairs in South Dining Nook!
   addProp(4.2, F1, 4.2, 2.2, 0.92, 3.2, darkWoodMat);
   [-1.3, 1.3].forEach((ox) => {
@@ -494,13 +560,10 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
 
   interactablesLocal.push({
     id: `house_bed_${theme}`,
-    label: 'Nghỉ ngơi hồi phục năng lượng (Phòng Ngủ Chủ Nhân)',
+    label: '🛏 Ngủ nghỉ trên Giường Chủ Nhân (Hồi sức & Tua sang Sáng hôm sau)',
     pos: new THREE.Vector3(-2.8, F2, 5.0),
-    radius: 3.4,
-    type: 'lore_spot',
-    speaker: `${cfg.buildingName} — Phòng Ngủ Chủ Nhân`,
-    role: 'Tầng 2 • Không Gian Nghỉ Dưỡng',
-    lines: ['Bạn đã nghỉ ngơi trong căn phòng ấm áp đầy nắng, mọi mệt mỏi tan biến và năng lượng Ngũ Hành tràn đầy trở lại!']
+    radius: 3.8,
+    type: 'sleep_bed'
   });
 
   // --- ROOM 2B: PHÒNG NGỦ 2 — PHÒNG ĐỒNG ĐỘI / KHÁCH (Guest Bedroom, x ∈ [-6.0, +6.4], z ∈ [-7.6, -1.6]) ---
@@ -559,6 +622,15 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   addProp(0.8, ROOF_Y, 0.2, 2.2, 0.78, 2.2, lightWoodMat);
   addProp(-1.2, ROOF_Y, 0.2, 0.9, 1.0, 1.8, sofaMat);
   addProp(2.8, ROOF_Y, 0.2, 0.9, 1.0, 1.8, sofaMat);
+  interactablesLocal.push({
+    id: `house_rooftop_seat_${theme}`,
+    label: '🪑 Ngồi thưởng trà & ngắm cảnh trên Sân Thượng',
+    pos: new THREE.Vector3(-1.2, ROOF_Y, 0.2),
+    seatPos: new THREE.Vector3(-1.2, ROOF_Y + 0.65, 0.2),
+    seatFacing: Math.PI / 2,
+    radius: 3.4,
+    type: 'sit_seat'
+  });
   // Brass Stargazing Telescope overlooking the vista!
   const teleStand = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.42, 1.45, 8), trimMat);
   teleStand.position.set(6.8, ROOF_Y + 0.72, 5.2);
@@ -629,7 +701,7 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
     house.add(porchRoof);
   } else if (theme === 'kim') {
     // 🪨 HỆ KIM — HÌNH DẠNG TẢNG ĐÁ MẸ NGUYÊN KHỐI KHỔNG LỒ CÓ GÂN VÀNG PHÁT SÁNG!
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x625d55, roughness: 0.84, metalness: 0.14 });
+    const rockMat = new THREE.MeshStandardMaterial({ map: createSculptedRockWallTexture(), roughness: 0.78, metalness: 0.16 });
     const boulderClusters = [
       { x: -11.4, y: 4.5, z: -2.0, sx: 3.4, sy: 6.2, sz: 8.6 },
       { x: 11.4, y: 4.5, z: -1.0, sx: 3.6, sy: 6.4, sz: 9.2 },
@@ -660,7 +732,7 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
     house.add(archTop);
   } else if (theme === 'moc') {
     // 🌳 HỆ MỘC — HÌNH DẠNG CÂY CỔ THỤ KHỔNG LỒ (GỐC RỄ BỌC QUANH + TÁN LÁ XANH MÁT PHỦ TRÊN SÂN THƯỢNG!)
-    const barkMat = new THREE.MeshStandardMaterial({ color: 0x5c3c22, roughness: 0.9 });
+    const barkMat = new THREE.MeshStandardMaterial({ map: createAncientBarkWallTexture(), roughness: 0.88 });
     const leafTex = createLeafClusterTexture('green');
     const leafMat = new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.82 });
 
@@ -779,6 +851,7 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
     physics: phys.data,
     animatedRefs,
     interactablesLocal,
+    doors,
     entranceOffset: new THREE.Vector3(-1.6, 0, 11.2),
     themeConfig: cfg
   };

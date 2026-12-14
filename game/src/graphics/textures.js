@@ -372,28 +372,184 @@ export function createLeafClusterTexture(tintMode = 'green') {
   return tex;
 }
 
+/**
+ * Studio Ghibli / Genshin-inspired Painterly Anime Meadow Ground Texture
+ * with sunlit clover patches, brushstrokes & scattered meadow wildflowers!
+ */
 export function createGrassGroundTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 512, 512);
-  g.addColorStop(0, '#4f8c42');
-  g.addColorStop(0.5, '#5da34c');
-  g.addColorStop(1, '#447a39');
+  g.addColorStop(0, '#58a146');
+  g.addColorStop(0.5, '#6cb852');
+  g.addColorStop(1, '#4b9040');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
 
-  for (let i = 0; i < 6500; i++) {
+  // Soft sunlit dappled Ghibli clover & grass color variation patches
+  for (let p = 0; p < 28; p++) {
+    const px = Math.random() * 512;
+    const py = Math.random() * 512;
+    const pr = 28 + Math.random() * 64;
+    const pg = ctx.createRadialGradient(px, py, 2, px, py, pr);
+    pg.addColorStop(0, p % 2 === 0 ? 'rgba(155, 224, 96, 0.28)' : 'rgba(48, 108, 46, 0.24)');
+    pg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Hand-painted grass blade brushstrokes
+  for (let i = 0; i < 7200; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(135, 200, 92, 0.45)' : i % 3 === 1 ? 'rgba(52, 95, 42, 0.4)' : 'rgba(225, 240, 145, 0.16)';
-    ctx.fillRect(x, y, 2, 7 + Math.random() * 4);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(152, 224, 98, 0.52)' : i % 3 === 1 ? 'rgba(46, 98, 42, 0.42)' : 'rgba(235, 248, 148, 0.22)';
+    ctx.fillRect(x, y, 2.2, 7 + Math.random() * 5);
+  }
+
+  // Tiny cheerful Ghibli meadow wildflowers (daisies, buttercups, pink blossoms!)
+  const flowerCols = ['#fffdf2', '#fde047', '#fbcfe8', '#bae6fd'];
+  for (let f = 0; f < 65; f++) {
+    const fx = Math.random() * 512;
+    const fy = Math.random() * 512;
+    ctx.fillStyle = flowerCols[f % flowerCols.length];
+    ctx.beginPath();
+    ctx.arc(fx, fy, 2.2 + (f % 2), 0, Math.PI * 2);
+    ctx.fill();
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(22, 22);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Alpha-cutout Painterly Anime 3D Grass Blade Tuft + Tiny Wildflower Texture (for InstancedMesh 3D Grass!)
+ */
+export function createAnimeGrassTuftTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  for (let b = 0; b < 15; b++) {
+    const bx = 28 + (b / 14) * 200;
+    const lean = ((b - 7) / 7) * 42 + (Math.random() - 0.5) * 20;
+    const h = 115 + Math.random() * 110;
+    const g = ctx.createLinearGradient(bx, 256, bx + lean, 256 - h);
+    g.addColorStop(0, '#2a6b2e');
+    g.addColorStop(0.55, '#59b848');
+    g.addColorStop(1, '#bdf278');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(bx - 10, 256);
+    ctx.quadraticCurveTo(bx + lean * 0.4 - 4, 256 - h * 0.55, bx + lean, 256 - h);
+    ctx.quadraticCurveTo(bx + lean * 0.4 + 6, 256 - h * 0.55, bx + 10, 256);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Tiny sunlit blossom dots crowning grass tips
+  ['#fff8d6', '#fde047', '#fda4af'].forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(72 + i * 56, 92 + (i % 2) * 26, 9, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Painterly Anime Granite Cliff & Golden Mineral Seam Texture (for Stonework Monolith Boulder Villa!)
+ */
+export function createSculptedRockWallTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 512, 512);
+  g.addColorStop(0, '#787266');
+  g.addColorStop(0.5, '#625c52');
+  g.addColorStop(1, '#4c4740');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Chiseled cel-shaded anime stone facets & crack lines
+  for (let i = 0; i < 48; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const w = 36 + Math.random() * 72;
+    const h = 24 + Math.random() * 48;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(218, 208, 190, 0.14)' : 'rgba(28, 25, 22, 0.22)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(24, 20, 18, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+  }
+  // Glowing golden ore veins snaking through Motherstone rock!
+  ctx.strokeStyle = '#f5c542';
+  ctx.shadowColor = '#f5c542';
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 4;
+  for (let v = 0; v < 5; v++) {
+    ctx.beginPath();
+    let vx = v * 105 + 24;
+    let vy = 0;
+    ctx.moveTo(vx, vy);
+    for (let s = 0; s < 8; s++) {
+      vx += (Math.random() - 0.5) * 65;
+      vy += 68;
+      ctx.lineTo(vx, vy);
+    }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Painterly Ghibli Ancient Living Tree Bark & Emerald Moss Texture (for Naturalia Giant Treehouse Villa!)
+ */
+export function createAncientBarkWallTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#5e3d24';
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 240; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const w = 5 + Math.random() * 14;
+    const h = 40 + Math.random() * 120;
+    ctx.fillStyle = i % 3 === 0 ? '#785031' : i % 3 === 1 ? '#422917' : '#8c5e3a';
+    ctx.fillRect(x, y, w, h);
+  }
+  // Lush anime moss & glowing emerald vine streaks growing along bark grooves!
+  for (let m = 0; m < 45; m++) {
+    const mx = Math.random() * 512;
+    const my = Math.random() * 512;
+    const mg = ctx.createRadialGradient(mx, my, 3, mx, my, 32);
+    mg.addColorStop(0, 'rgba(74, 184, 86, 0.55)');
+    mg.addColorStop(1, 'rgba(34, 120, 52, 0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(mx, my, 32, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -504,9 +660,23 @@ export function createBuildingFacadeTexture(wallHex = '#e6dcc8', accentHex = '#5
       ctx.fillStyle = accentHex;
       ctx.fillRect(wx - 2, wy + 2, 4, 70);
       ctx.fillRect(wx - 26, wy + 35, 52, 4);
-      // Sill
+      // Sill + Ghibli Blooming Window Flower Box with lush greenery & bright blossoms!
       ctx.fillStyle = '#d4c8b2';
       ctx.fillRect(wx - 38, wy + 76, 76, 8);
+      ctx.fillStyle = '#5c381f';
+      ctx.fillRect(wx - 34, wy + 80, 68, 12);
+      ctx.fillStyle = '#3c8c42';
+      for (let fl = -26; fl <= 26; fl += 13) {
+        ctx.beginPath();
+        ctx.arc(wx + fl, wy + 78, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ['#f43f5e', '#fbbf24', '#f472b6'].forEach((fc, fi) => {
+        ctx.fillStyle = fc;
+        ctx.beginPath();
+        ctx.arc(wx - 20 + fi * 20, wy + 76, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
     });
   });
 

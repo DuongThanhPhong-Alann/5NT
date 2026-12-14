@@ -678,6 +678,13 @@ export function buildLightThroneSanctuary() {
         palace.add(fire);
       });
       addPropBox(cx, y0, cz + 0.5, 5.2, 1.1, 2.4, lightWoodMat);
+      interactablesLocal.push({
+        id: 'palace_kitchen_cook',
+        label: '🍳 Nấu Yến Tiệc tại Phòng Bếp Hoàng Cung',
+        pos: new THREE.Vector3(cx, y0, cz - 1.5),
+        radius: 4.5,
+        type: 'cook_stove'
+      });
       for (let p = -1.6; p <= 1.6; p += 1.6) {
         const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.42, 0.55, 14), goldMat);
         pot.position.set(cx + p, y0 + 1.38, cz + 0.5);
@@ -793,6 +800,13 @@ export function buildLightThroneSanctuary() {
         new THREE.RingGeometry(2.0, 2.4, 32),
         new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
       );
+      interactablesLocal.push({
+        id: 'palace_alchemy_research',
+        label: '🔮 Nghiên Cứu Phép Thuật tại Phòng Giả Kim Hoàng Gia',
+        pos: new THREE.Vector3(cx, y0, cz),
+        radius: 4.5,
+        type: 'magic_research'
+      });
       rune.rotation.x = -Math.PI / 2;
       rune.position.set(cx, y0 + 0.06, cz + 1.2);
       palace.add(rune);
