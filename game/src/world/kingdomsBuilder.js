@@ -8,6 +8,7 @@ import {
 } from '../graphics/textures.js';
 import { buildDetailedAnimeCharacter } from './heroBuilder.js';
 import { buildHeroHouse } from './houseBuilder.js';
+import { buildWalkableVillageHouse3D } from './interiorProps3D.js';
 import { getElementOutfit } from '../data/fashionCatalog.js';
 import { buildKingdomEcosystem } from './ecosystemBuilder.js';
 
@@ -840,16 +841,48 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   const heroVilla = buildHeroHouse({ theme: kingdomId, ownerName });
   heroVilla.house.position.set(houseSpot.x, villaY, houseSpot.z);
   root.add(heroVilla.house);
+  const heroOff = new THREE.Vector3(houseSpot.x, villaY, houseSpot.z);
   heroVilla.interactablesLocal.forEach((it) => {
-    interactables.push({
-      ...it,
-      pos: it.pos.clone().add(new THREE.Vector3(houseSpot.x, villaY, houseSpot.z))
-    });
+    const wi = { ...it, pos: it.pos.clone().add(heroOff) };
+    if (it.seatPos) wi.seatPos = it.seatPos.clone().add(heroOff);
+    interactables.push(wi);
   });
   heroVilla.animatedRefs.forEach((ar) => {
     animatedObjects.push({ type: ar.type, mesh: ar.mesh, baseY: ar.baseY, phase: 0.5 });
   });
   poiMarkers.push({ x: houseSpot.x, z: houseSpot.z, color: '#ffffff', label: heroVilla.themeConfig.buildingName });
+
+  // --- 6C. 3 SPACIOUS WALKABLE 3D VILLAGE HOMES IN EVERY ELEMENTAL KINGDOM! ---
+  // Open the real 3D hinged door (E) and step straight inside spacious furnished rooms with Beds, Hearths & Kho Chứa Đồ!
+  const allDoors = [...(heroVilla.doors || [])];
+  const villagePhysicsList = [];
+  const villageNamesByKingdom = {
+    kim: ['Nhà Thợ Rèn Đá Mẹ', 'Quán Trọ & Kho Đá Quý', 'Nhà Trưởng Làng Stonework'],
+    moc: ['Nhà Dược Sư Thảo Mộc', 'Kho Nông Sản & Lữ Quán Rừng Xanh', 'Nhà Trưởng Làng Naturalia'],
+    thuy: ['Nhà Ngư Dân Đảo Cánh Cổng', 'Kho Ngọc Trai & Hải Sản', 'Nhà Trưởng Làng Oceana'],
+    hoa: ['Nhà Nghệ Nhân Lò Rèn Hỏa Sơn', 'Kho Khoáng Thạch & Quán Trọ', 'Nhà Trưởng Làng Ignis'],
+    tho: ['Nhà Thương Đoàn Ốc Đảo', 'Kho Lương Thực & Lữ Quán Sa Mạc', 'Nhà Trưởng Làng Terrasand']
+  };
+  const vTitles = villageNamesByKingdom[kingdomId] || villageNamesByKingdom.kim;
+  const vSpots = kingdomId === 'thuy'
+    ? [{ x: 32, z: 22 }, { x: -34, z: 20 }, { x: 28, z: -225 }]
+    : [{ x: -34, z: 28 }, { x: 34, z: 32 }, { x: -42, z: -38 }];
+
+  vSpots.forEach((vs, vi) => {
+    const vy = getHeight(vs.x, vs.z);
+    const vh = buildWalkableVillageHouse3D({ theme: kingdomId, title: vTitles[vi] });
+    vh.house.position.set(vs.x, vy, vs.z);
+    root.add(vh.house);
+    const vOff = new THREE.Vector3(vs.x, vy, vs.z);
+    villagePhysicsList.push({ physics: vh.physics, offset: vOff });
+    allDoors.push(...vh.doors);
+    vh.interactablesLocal.forEach((it) => {
+      const wi = { ...it, pos: it.pos.clone().add(vOff) };
+      if (it.seatPos) wi.seatPos = it.seatPos.clone().add(vOff);
+      interactables.push(wi);
+    });
+    poiMarkers.push({ x: vs.x, z: vs.z, color: el.color, label: vTitles[vi] });
+  });
 
   // --- 7. SPAWN 30 ROAMING TRIBAL VILLAGERS WEARING ALL 10 UNIQUE OUTFITS OF THIS ELEMENT'S STYLE! ---
   for (let v = 0; v < 30; v++) {
@@ -897,7 +930,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     heroHouseEntrance: heroVilla.entranceOffset.clone().add(new THREE.Vector3(houseSpot.x, villaY, houseSpot.z)),
     heroHousePhysics: heroVilla.physics,
     heroHouseName: heroVilla.themeConfig.buildingName,
-    heroHouseDoors: heroVilla.doors || [],
+    heroHouseDoors: allDoors,
+    villagePhysicsList,
     boundaryRadius: 960,
     spawnPos: new THREE.Vector3(0, getHeight(0, 12), 12),
     info: {

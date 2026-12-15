@@ -1947,7 +1947,7 @@ export function spawnAnimeMagicBeam({
   toPos,
   colorHex = 0xf5c542,
   elemId = 'kim',
-  duration = 1.45,
+  duration = 2.0,
   onImpact = null
 }) {
   const assets = getVFXAssets();
@@ -1960,46 +1960,60 @@ export function spawnAnimeMagicBeam({
 
   const ribbonMat = createEnergyRibbonShader(colorHex, 0xffffff);
 
-  // 1. White-hot Anime Plasma Core + Scrolling Energy Sheath
+  // 1. Bold White-Hot Plasma Core + Saturated Daylight-Visible Elemental Aura Sleeve + GLSL Scrolling Sheath!
   const core = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.24, len, 14),
+    new THREE.CylinderGeometry(0.28, 0.40, len, 14),
     new THREE.MeshBasicMaterial({ color: 0xffffff })
   );
   core.rotation.x = Math.PI / 2;
   core.position.z = len / 2;
+
+  const vividSleeve = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.62, 0.88, len, 16, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  vividSleeve.rotation.x = Math.PI / 2;
+  vividSleeve.position.z = len / 2;
+
   const sheath = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.55, 0.78, len, 20, 12, true),
+    new THREE.CylinderGeometry(1.05, 1.38, len, 18, 8, true),
     ribbonMat
   );
   sheath.rotation.x = Math.PI / 2;
   sheath.position.z = len / 2;
-  beamGroup.add(core, sheath);
+  beamGroup.add(core, vividSleeve, sheath);
 
-  // 2. Twin Coiling Anime Mana Helical Energy Ribbons spiraling smoothly to the Orb!
+  // 2. Twin Thick Coiling Anime Mana Helical Energy Ribbons spiraling smoothly to the Orb!
   for (let h = 0; h < 2; h++) {
     const pts = [];
-    for (let s = 0; s <= 36; s++) {
-      const u = s / 36;
-      const a = u * Math.PI * 8 + h * Math.PI;
-      const rad = 0.72 * Math.sin(u * Math.PI) + 0.24;
+    for (let s = 0; s <= 24; s++) {
+      const u = s / 24;
+      const a = u * Math.PI * 7 + h * Math.PI;
+      const rad = 1.05 * Math.sin(u * Math.PI) + 0.34;
       pts.push(new THREE.Vector3(Math.cos(a) * rad, Math.sin(a) * rad, u * len));
     }
     const coil = new THREE.Mesh(
-      createTaperedOrganicTube(pts, 0.05, 0.14, 42, 7),
-      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+      createTaperedOrganicTube(pts, 0.08, 0.22, 26, 6),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.94 })
     );
     beamGroup.add(coil);
   }
 
-  // 3. Expanding Anime Calligraphic Shockwave Rune Rings along the beam axis!
+  // 3. 6 Expanding Anime Calligraphic Shockwave Rune Rings along the beam axis!
   const rings = [];
   for (let r = 0; r < 6; r++) {
     const ring = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.2 + r * 0.35, 2.2 + r * 0.35),
+      new THREE.PlaneGeometry(3.0 + r * 0.48, 3.0 + r * 0.48),
       new THREE.MeshBasicMaterial({
         map: assets.runes[elemId] || assets.runes.kim,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.95,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false
@@ -2010,56 +2024,95 @@ export function spawnAnimeMagicBeam({
     rings.push({ mesh: ring, baseZ: ring.position.z });
   }
 
-  // 4. Streaming Anime Sparkle Motes & Dual 8-Point Starburst Flares (Origin + Orb Impact!)
+  // 4. Dual 8-Point Starburst Flares (Weapon Origin + Massive Orb Impact!)
   const startFlare = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: assets.starFlares[elemId] || assets.starFlares.kim, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  startFlare.scale.set(3.2, 3.2, 1);
+  startFlare.scale.set(4.2, 4.2, 1);
   const impactFlare = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: assets.starFlares[elemId] || assets.starFlares.kim, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  impactFlare.scale.set(7.5, 7.5, 1);
+  impactFlare.scale.set(0.01, 0.01, 1);
   impactFlare.position.z = len;
   beamGroup.add(startFlare, impactFlare);
 
+  // 5. Dramatic World-Space Orb Impact Shockwave Ring + Celestial Sky Pillar (erupts when beam hits Orb!)
+  const impactWorldGroup = new THREE.Group();
+  impactWorldGroup.position.copy(toPos);
+  const shockRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.2, 2.3, 36),
+    new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
+  );
+  shockRing.rotation.x = -Math.PI / 2;
+  const shockSphere = new THREE.Mesh(
+    new THREE.SphereGeometry(2.5, 18, 14),
+    new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  const skyPillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.4, 2.2, 46, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+  );
+  skyPillar.position.y = 22;
+  impactWorldGroup.add(shockRing, shockSphere, skyPillar);
+  impactWorldGroup.visible = false;
+
+  const wrapper = new THREE.Group();
+  wrapper.add(beamGroup, impactWorldGroup);
+
   const motes = [];
-  for (let m = 0; m < 22; m++) {
+  for (let m = 0; m < 18; m++) {
     const sp = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: assets.glowTex, color: colorHex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    sp.scale.set(0.55, 0.55, 1);
-    const a = (m / 22) * Math.PI * 2;
-    const rad = 0.6 + (m % 4) * 0.35;
-    sp.position.set(Math.cos(a) * rad, Math.sin(a) * rad, (m / 22) * len);
+    sp.scale.set(0.75, 0.75, 1);
+    const a = (m / 18) * Math.PI * 2;
+    const rad = 0.8 + (m % 4) * 0.4;
+    sp.position.set(Math.cos(a) * rad, Math.sin(a) * rad, (m / 18) * len);
     beamGroup.add(sp);
-    motes.push({ sp, a, rad, phase: m / 22 });
+    motes.push({ sp, a, rad, phase: m / 18 });
   }
 
   let impactFired = false;
-  scene.add(beamGroup);
+  scene.add(wrapper);
   vfxEffects.push({
-    mesh: beamGroup,
+    mesh: wrapper,
     age: 0,
     maxAge: duration,
     update(dt, age, ma) {
       const p = age / ma;
-      ribbonMat.uniforms.uTime.value = age * 2.2;
-      const growZ = Math.min(1, p * 4.5);
-      const thick = p < 0.16 ? p / 0.16 : p > 0.78 ? Math.max(0.01, (1 - p) / 0.22) : 1.0 + Math.sin(age * 28) * 0.12;
+      ribbonMat.uniforms.uTime.value = age * 2.5;
+      // Smoothly shoot forward from weapon to Orb over first 20% of duration, then blaze powerfully!
+      const growZ = Math.min(1, p / 0.20);
+      const thick = p < 0.12 ? 0.35 + (p / 0.12) * 0.65 : p > 0.84 ? Math.max(0.01, (1 - p) / 0.16) : 1.0 + Math.sin(age * 28) * 0.14;
       beamGroup.scale.set(thick, thick, growZ);
       sheath.rotation.y += dt * 7.5;
+      vividSleeve.rotation.y -= dt * 4.5;
       rings.forEach((rg, idx) => {
-        rg.mesh.rotation.z += dt * (idx % 2 === 0 ? 4.2 : -4.2);
-        const pulse = 1 + Math.sin(age * 10 + idx) * 0.22;
-        rg.mesh.scale.setScalar(pulse);
+        rg.mesh.rotation.z += dt * (idx % 2 === 0 ? 4.5 : -4.5);
+        rg.mesh.scale.setScalar(1 + Math.sin(age * 11 + idx) * 0.24);
       });
       motes.forEach((mt) => {
-        const u = (mt.phase + age * 1.8) % 1;
-        const a = mt.a + age * 5.0;
+        const u = (mt.phase + age * 1.9) % 1;
+        const a = mt.a + age * 5.2;
         mt.sp.position.set(Math.cos(a) * mt.rad, Math.sin(a) * mt.rad, u * len);
       });
-      impactFlare.scale.setScalar(growZ >= 0.98 ? 6.5 + Math.sin(age * 24) * 1.8 : 0.01);
-      if (!impactFired && p >= 0.72) {
+
+      const hit = growZ >= 0.98;
+      impactFlare.scale.setScalar(hit ? 9.2 + Math.sin(age * 24) * 2.2 : 0.01);
+      impactWorldGroup.visible = hit;
+      if (hit) {
+        const hitP = Math.min(1, (p - 0.20) / 0.80);
+        const fade = p > 0.82 ? Math.max(0, (1 - p) / 0.18) : 1.0;
+        shockRing.scale.setScalar(1.0 + hitP * 4.2);
+        shockRing.material.opacity = 0.85 * (1 - hitP * 0.75) * fade;
+        shockSphere.scale.setScalar(1.0 + Math.sin(hitP * Math.PI) * 1.15);
+        shockSphere.material.opacity = 0.48 * fade;
+        skyPillar.scale.set(1.0 + Math.sin(age * 16) * 0.18, Math.min(1, hitP * 3.5), 1.0 + Math.sin(age * 16) * 0.18);
+        skyPillar.material.opacity = 0.56 * fade;
+      }
+
+      // Only invoke onImpact AFTER the user has watched the FULL beam hit & light up the Orb (p >= 0.86)!
+      if (!impactFired && p >= 0.86) {
         impactFired = true;
         onImpact?.();
       }

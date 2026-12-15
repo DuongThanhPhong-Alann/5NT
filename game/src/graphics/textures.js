@@ -973,3 +973,254 @@ export function loadExtractedElementalStoneTextures() {
     img.src = './assets/stones/bo_5_vien_da_ngu_hanh.jpg';
   });
 }
+
+/**
+ * REALISTIC PLOWED FARM SOIL FURROW TEXTURE + BUMP MAP (No flat brown rectangles!)
+ * Draws deep sun-lit parallel plowed ridges, soil clods, organic pebbles & damp irrigation troughs.
+ */
+export function createFurrowedSoilTexture(baseHex = '#5d3e24', ridgeHex = '#7c5534', furrowHex = '#3a2414') {
+  const size = 512;
+  const c = document.createElement('canvas');
+  const b = document.createElement('canvas');
+  c.width = b.width = size;
+  c.height = b.height = size;
+  const ctx = c.getContext('2d');
+  const btx = b.getContext('2d');
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+  btx.fillStyle = '#808080';
+  btx.fillRect(0, 0, size, size);
+
+  const furrows = 12;
+  const step = size / furrows;
+  for (let i = 0; i < furrows; i++) {
+    const y0 = i * step;
+    const g = ctx.createLinearGradient(0, y0, 0, y0 + step);
+    g.addColorStop(0.0, furrowHex);
+    g.addColorStop(0.28, ridgeHex);
+    g.addColorStop(0.55, baseHex);
+    g.addColorStop(0.88, furrowHex);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y0, size, step);
+
+    const bg = btx.createLinearGradient(0, y0, 0, y0 + step);
+    bg.addColorStop(0.0, '#181818');
+    bg.addColorStop(0.32, '#f0f0f0');
+    bg.addColorStop(0.62, '#a8a8a8');
+    bg.addColorStop(1.0, '#181818');
+    btx.fillStyle = bg;
+    btx.fillRect(0, y0, size, step);
+  }
+
+  // Organic soil clods & mineral speckles
+  for (let k = 0; k < 2200; k++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = 1 + Math.random() * 2.8;
+    ctx.fillStyle = k % 3 === 0 ? 'rgba(42,24,12,0.35)' : k % 3 === 1 ? 'rgba(155,112,72,0.28)' : 'rgba(92,118,58,0.16)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const bumpMap = new THREE.CanvasTexture(b);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  return { map, bumpMap };
+}
+
+/**
+ * HAND-PAINTED ANIME/GHIBLI BOTANICAL PLANT CARD TEXTURE (Zero fake geometric cones/spheres!)
+ * Renders authentic drooping rice sheaves, leafy carrot/radish tops, trellised tomato/cucumber vines,
+ * giant sunflowers, purple lavender spikes, red roses, tulips, strawberries & orchard fruit clusters!
+ */
+export function createBotanicalPlantCardTexture(kind = 'rice') {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  const drawBlade = (x0, y0, cx, cy, x1, y1, w, col) => {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(cx, cy, x1, y1);
+    ctx.stroke();
+  };
+
+  const drawLeaf = (x, y, rx, ry, rot, col) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  if (kind === 'rice' || kind === 'wheat') {
+    // Lush drooping golden rice stalks heavy with sunlit grain panicles!
+    for (let i = 0; i < 24; i++) {
+      const bx = 50 + (i / 23) * 156;
+      const lean = (bx - 128) * 0.72 + (i % 3 - 1) * 18;
+      const topY = 26 + (i % 4) * 14;
+      drawBlade(bx, 252, bx + lean * 0.4, 145, bx + lean, topY + 22, 4.5, i % 3 === 0 ? '#659632' : '#c8a832');
+      // Heavy drooping golden grain head
+      ctx.fillStyle = i % 2 === 0 ? '#f6c83b' : '#eab308';
+      for (let g = 0; g < 6; g++) {
+        const t = g / 5;
+        const gx = bx + lean * (0.72 + t * 0.34);
+        const gy = topY + 12 + t * 28;
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 5.5, 9.5, lean > 0 ? 0.55 : -0.55, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (kind === 'sunflower') {
+    // Tall leafy stalks crowned by radiant golden-brown Sunflowers!
+    const stems = [[78, 72, 34], [134, 52, 40], [186, 84, 32]];
+    stems.forEach(([sx, sy, rad]) => {
+      drawBlade(sx, 252, sx + 8, 175, sx, sy + 10, 9, '#2e7d32');
+      drawLeaf(sx - 24, 168, 28, 13, -0.45, '#3da342');
+      drawLeaf(sx + 24, 195, 26, 12, 0.5, '#2e7d32');
+      // 16 bright yellow petals
+      for (let p = 0; p < 16; p++) {
+        const a = (p / 16) * Math.PI * 2;
+        drawLeaf(sx + Math.cos(a) * rad, sy + Math.sin(a) * rad, 13, 6, a, p % 2 === 0 ? '#facc15' : '#eab308');
+      }
+      ctx.fillStyle = '#4a2511';
+      ctx.beginPath();
+      ctx.arc(sx, sy, rad * 0.56, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (kind === 'lavender') {
+    // Fragrant purple-violet French Lavender spikes!
+    for (let i = 0; i < 20; i++) {
+      const bx = 42 + (i / 19) * 172;
+      const lean = (bx - 128) * 0.35;
+      const topY = 34 + (i % 4) * 18;
+      drawBlade(bx, 252, bx + lean * 0.4, 165, bx + lean, topY + 35, 4, '#3e7c4c');
+      for (let b = 0; b < 7; b++) {
+        ctx.fillStyle = b % 2 === 0 ? '#9333ea' : '#c084fc';
+        ctx.beginPath();
+        ctx.ellipse(bx + lean * (0.75 + b * 0.04) + ((b % 2) * 6 - 3), topY + b * 10, 6.5, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (kind === 'rose' || kind === 'tulip' || kind === 'daisy') {
+    const colA = kind === 'rose' ? '#e11d48' : kind === 'tulip' ? '#f43f5e' : '#ffffff';
+    const colB = kind === 'rose' ? '#fb7185' : kind === 'tulip' ? '#facc15' : '#fef08a';
+    for (let i = 0; i < 16; i++) {
+      const bx = 38 + (i / 15) * 180;
+      const topY = 58 + (i % 3) * 32;
+      drawBlade(bx, 252, bx + (i % 2 ? 10 : -10), 180, bx, topY + 12, 4.5, '#2d7a36');
+      drawLeaf(bx - 14, topY + 62, 16, 8, -0.5, '#399e44');
+      drawLeaf(bx + 14, topY + 80, 16, 8, 0.5, '#2d7a36');
+      ctx.fillStyle = i % 2 === 0 ? colA : colB;
+      ctx.beginPath();
+      ctx.arc(bx, topY, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = kind === 'daisy' ? '#f59e0b' : '#ffe4e6';
+      ctx.beginPath();
+      ctx.arc(bx, topY, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === 'tomato' || kind === 'cucumber' || kind === 'grape') {
+    // Bamboo Trellis Stakes + Lush Climbing Vines + Clusters of Red Tomatoes / Green Cucumbers / Purple Grapes!
+    ctx.strokeStyle = '#9e7540';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(64, 254); ctx.lineTo(118, 22);
+    ctx.moveTo(192, 254); ctx.lineTo(138, 22);
+    ctx.moveTo(46, 118); ctx.lineTo(210, 118);
+    ctx.stroke();
+
+    for (let l = 0; l < 36; l++) {
+      const lx = 48 + Math.random() * 160;
+      const ly = 45 + Math.random() * 185;
+      drawLeaf(lx, ly, 18 + Math.random() * 10, 11 + Math.random() * 6, Math.random() * Math.PI, l % 2 === 0 ? '#277a32' : '#43a847');
+    }
+    for (let f = 0; f < 14; f++) {
+      const fx = 58 + (f % 5) * 34 + (f % 2) * 8;
+      const fy = 62 + Math.floor(f / 5) * 56 + (f % 3) * 8;
+      if (kind === 'tomato') {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(fx, fy, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fca5a5';
+        ctx.beginPath(); ctx.arc(fx - 4, fy - 4, 4, 0, Math.PI * 2); ctx.fill();
+      } else if (kind === 'cucumber') {
+        drawLeaf(fx, fy, 8, 22, 0.25, '#16a34a');
+        drawLeaf(fx - 2, fy - 4, 3, 14, 0.25, '#86efac');
+      } else {
+        // Hanging purple grape cluster!
+        for (let b = 0; b < 6; b++) {
+          ctx.fillStyle = b % 2 === 0 ? '#7e22ce' : '#a855f7';
+          ctx.beginPath();
+          ctx.arc(fx + (b % 3 - 1) * 7, fy + Math.floor(b / 3) * 9, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  } else {
+    // Lush Root & Ground Crops (Carrots, White Radishes, Potatoes, Strawberries, Pumpkin/Watermelon Vines!)
+    const isCarrot = kind === 'carrot';
+    const isRadish = kind === 'radish';
+    const isStrawberry = kind === 'strawberry';
+    const isPumpkin = kind === 'pumpkin';
+    const isMelon = kind === 'watermelon';
+
+    // Dense feathery green foliage!
+    for (let i = 0; i < 28; i++) {
+      const bx = 40 + (i / 27) * 176;
+      const topY = isPumpkin || isMelon ? 115 + (i % 3) * 20 : 62 + (i % 4) * 20;
+      drawBlade(bx, 238, bx + (bx - 128) * 0.35, 160, bx + (bx - 128) * 0.55, topY, 6, i % 2 === 0 ? '#2e8a38' : '#4cc452');
+      drawLeaf(bx + (bx - 128) * 0.42, topY + 12, 18, 10, (bx - 128) * 0.01, '#3da846');
+    }
+
+    if (isCarrot || isRadish) {
+      // Bright orange carrots / white radishes peeking crisply out of the base!
+      [74, 128, 182].forEach((rx) => {
+        ctx.fillStyle = isCarrot ? '#f97316' : '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(rx - 14, 212);
+        ctx.lineTo(rx + 14, 212);
+        ctx.lineTo(rx, 254);
+        ctx.closePath();
+        ctx.fill();
+      });
+    } else if (isStrawberry) {
+      for (let s = 0; s < 12; s++) {
+        const sx = 54 + (s % 4) * 48 + (s % 2) * 10;
+        const sy = 152 + Math.floor(s / 4) * 32;
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath(); ctx.ellipse(sx, sy, 9, 12, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (isPumpkin || isMelon) {
+      [82, 174].forEach((px) => {
+        ctx.fillStyle = isPumpkin ? '#ea580c' : '#15803d';
+        ctx.beginPath(); ctx.ellipse(px, 216, 36, 26, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = isPumpkin ? '#9a3412' : '#052e16';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(px, 216, 18, 25, 0, 0, Math.PI * 2); ctx.stroke();
+      });
+    } else {
+      // Potatoes peeking out of plowed loam
+      [76, 128, 180].forEach((px) => {
+        ctx.fillStyle = '#c49250';
+        ctx.beginPath(); ctx.ellipse(px, 228, 22, 15, 0.2, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

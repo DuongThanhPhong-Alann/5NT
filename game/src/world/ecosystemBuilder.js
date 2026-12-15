@@ -87,12 +87,12 @@ function createQuadrupedAnimal(bodyCol, legCol, scale = 1.0, hasAntlers = false,
  * - Glowing Sakura Butterflies / Spirit Fireflies across Plaza, Hero Villa & Sakura Park
  * - Swimming Colorful Koi Fish inside the Inner Canal & Central Fountain
  */
-export function buildCapitalEcosystem() {
+export function buildCapitalEcosystem({ lowDetail = false } = {}) {
   const group = new THREE.Group();
   const creatures = [];
 
   // 1. 18 Soaring White & Gold Doves circling overhead
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < (lowDetail ? 6 : 18); i++) {
     const b = createWingedBird(0xfdfbf7, i % 3 === 0 ? 0xf5d78e : 0xe2e8f0, 0.95 + (i % 3) * 0.18);
     const center = i < 10 ? { x: 0, z: -30 } : i < 14 ? { x: 285, z: 285 } : { x: -250, z: 0 };
     group.add(b.mesh);
@@ -110,7 +110,7 @@ export function buildCapitalEcosystem() {
 
   // 2. 20 Magical Butterflies & Luminescent Light Sprites in Plaza, Sakura Park & Villa Garden
   const spriteColors = [0xffa8d8, 0xffe078, 0x7dd3fc, 0x86efac];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < (lowDetail ? 8 : 20); i++) {
     const col = spriteColors[i % spriteColors.length];
     const sp = createMagicalSpirit(col, col, 0.52);
     const zone = i < 8 ? { x: 0, z: 10, r: 24 } : i < 14 ? { x: 285, z: 285, r: 42 } : { x: 78, z: -26, r: 16 };

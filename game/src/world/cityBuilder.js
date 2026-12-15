@@ -13,6 +13,11 @@ import {
   ROYAL_OUTFITS,
   ACADEMY_OUTFITS
 } from '../data/fashionCatalog.js';
+import {
+  buildFourCapitalCityGates,
+  buildMassiveRealisticFarmlands
+} from './agricultureBuilder.js';
+import { buildWalkableVillageHouse3D } from './interiorProps3D.js';
 
 /**
  * Planned District Teleport Gate Registry for the 100x Grand Luminaria Sanctum (Radius ~1,650m!)
@@ -40,7 +45,7 @@ export const CAPITAL_DISTRICT_GATES = [
  * - 50+ Visually Distinct Tribal Citizens using ALL 50 Elemental Outfits + Royal Guards + Academy Scholars!
  * - Painterly Ghibli/Genshin 3D Swaying Grass Tufts & Wildflowers across meadows!
  */
-export function buildSprawlingCapitalCity({ waterShaderMat }) {
+export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false }) {
   const cityGroup = new THREE.Group();
   const colliders = [];
   const barges = [];
@@ -49,6 +54,8 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
   const districtInteractables = [];
   const streamingZones = [];
   const harvestableCrops = [];
+  const doors = [];
+  const walkablePhysicsList = [];
 
   const cobblePBR = createCobbleStreetPBR();
   cobblePBR.map.repeat.set(110, 110);
@@ -112,9 +119,9 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
   festParkGround.receiveShadow = true;
   cityGroup.add(festParkGround);
 
-  // 4 Grand Cardinal Highways extending all the way out through the Outer Intercropped Farmlands (3.2km long!)
+  // 4 Grand Cardinal Highways extending all the way through the 4 City Gates & 10x Outer Farmlands (4.4km long!)
   [0, Math.PI / 2].forEach((rot) => {
-    const highway = new THREE.Mesh(new THREE.PlaneGeometry(22, 3220), cobbleMat);
+    const highway = new THREE.Mesh(new THREE.PlaneGeometry(24, 4460), cobbleMat);
     highway.rotation.x = -Math.PI / 2;
     highway.rotation.z = rot;
     highway.position.y = 0.02;
@@ -675,201 +682,54 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
   cityGroup.add(towerIM, towerRoofIM, wallIM);
 
   // =========================================================================
-  // 9. KHU NÔNG NGHIỆP XEN CANH NGOẠI THÀNH (> 1/3 DIỆN TÍCH THÁNH ĐÔ! R = 945..1,600m)
-  //    7 COLORFUL INTERCROPPED 3D CROPS: Lúa, Cà rốt, Củ cải, Khoai tây, Cà chua, Dưa leo, Bí đỏ!
+  // 8B. 4 MONUMENTAL FORTIFIED 3D CITY GATEHOUSES (CỔNG THÀNH BẮC • NAM • ĐÔNG • TÂY AT R = 920m!)
   // =========================================================================
-  const cropTypes = [
-    { name: 'Lúa chín vàng', soilCol: 0x8f7438, cropCol: 0xf4c430, scale: [1.3, 2.2, 1.3], shape: 'rice' },
-    { name: 'Cà rốt', soilCol: 0x5c3c24, cropCol: 0xf97316, scale: [0.65, 1.25, 0.65], shape: 'carrot' },
-    { name: 'Củ cải trắng', soilCol: 0x523722, cropCol: 0xf8fafc, scale: [0.75, 1.15, 0.75], shape: 'radish' },
-    { name: 'Khoai tây', soilCol: 0x63452a, cropCol: 0xc28b46, scale: [1.1, 0.75, 0.9], shape: 'potato' },
-    { name: 'Cà chua', soilCol: 0x4d3420, cropCol: 0xef4444, scale: [0.95, 1.8, 0.95], shape: 'tomato' },
-    { name: 'Dưa leo', soilCol: 0x455429, cropCol: 0x22c55e, scale: [0.75, 1.65, 1.3], shape: 'cucumber' },
-    { name: 'Bí đỏ', soilCol: 0x573b22, cropCol: 0xea580c, scale: [1.55, 1.05, 1.55], shape: 'pumpkin' }
-  ];
-
-  // Build 112 Vivid Intercropped Patchwork Agricultural Plots surrounding the entire outside of the City Walls!
-  const farmPlots = [];
-  const farmRadii = [1010, 1140, 1280, 1430];
-  farmRadii.forEach((fr, ri) => {
-    const count = 24 + ri * 6;
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + ri * 0.11;
-      const fx = Math.cos(a) * fr;
-      const fz = Math.sin(a) * fr;
-      if (Math.abs(fx) < 38 || Math.abs(fz) < 38) continue;
-      farmPlots.push({ x: fx, z: fz, rot: -a, cropIdx: (i + ri * 2) % cropTypes.length });
-    }
+  const cityGates = buildFourCapitalCityGates({
+    wallStoneMat,
+    marbleMat,
+    roofMat: roofMats[1],
+    goldMat,
+    woodMat
   });
+  cityGroup.add(cityGates.group);
+  colliders.push(...cityGates.colliders);
 
-  const plotPlaneGeo = new THREE.PlaneGeometry(76, 52);
-  plotPlaneGeo.rotateX(-Math.PI / 2);
-  const plotIM = new THREE.InstancedMesh(plotPlaneGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }), farmPlots.length);
-  const cropPropGeo = new THREE.DodecahedronGeometry(0.68, 0);
-  const cropLeafGeo = new THREE.ConeGeometry(0.65, 1.35, 5);
-  const propsPerPlot = 16;
-  const cropFruitIM = new THREE.InstancedMesh(cropPropGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.58 }), farmPlots.length * propsPerPlot);
-  const cropFoliageIM = new THREE.InstancedMesh(cropLeafGeo, new THREE.MeshStandardMaterial({ color: 0x3da342, roughness: 0.78 }), farmPlots.length * propsPerPlot);
-
-  farmPlots.forEach((fp, pi) => {
-    const ct = cropTypes[fp.cropIdx];
-    dummy.position.set(fp.x, 0.08, fp.z);
-    dummy.rotation.set(0, fp.rot, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    plotIM.setMatrixAt(pi, dummy.matrix);
-    // Rich patchwork color variation (golden paddy vs fertile brown loam vs lush green bed!)
-    plotIM.setColorAt(pi, tmpColor.setHex(fp.cropIdx === 0 ? 0xd9b343 : fp.cropIdx === 5 ? 0x4b8038 : ct.soilCol));
-
-    const cosR = Math.cos(fp.rot);
-    const sinR = Math.sin(fp.rot);
-    for (let k = 0; k < propsPerPlot; k++) {
-      const lx = ((k % 4) - 1.5) * 16.5;
-      const lz = (Math.floor(k / 4) - 1.5) * 11.5;
-      const wx = fp.x + lx * cosR - lz * sinR;
-      const wz = fp.z + lx * sinR + lz * cosR;
-
-      const idx = pi * propsPerPlot + k;
-      dummy.position.set(wx, ct.scale[1] * 0.45, wz);
-      dummy.rotation.set(0, k * 0.8, 0);
-      dummy.scale.set(ct.scale[0] * 1.45, ct.scale[1] * 1.25, ct.scale[2] * 1.45);
-      dummy.updateMatrix();
-      cropFruitIM.setMatrixAt(idx, dummy.matrix);
-      cropFruitIM.setColorAt(idx, tmpColor.setHex(ct.cropCol));
-
-      // Leafy green crown sprouting cleanly above carrots/radishes/tomatoes/potatoes!
-      dummy.position.set(wx, ct.scale[1] * 1.15, wz);
-      dummy.scale.set(ct.shape === 'rice' ? 0.01 : 1.15, ct.shape === 'rice' ? 0.01 : 1.15, ct.shape === 'rice' ? 0.01 : 1.15);
-      dummy.updateMatrix();
-      cropFoliageIM.setMatrixAt(idx, dummy.matrix);
-    }
+  // =========================================================================
+  // 9. 10× MASSIVE REALISTIC FURROWED FARMLANDS, FRUIT ORCHARDS & FLOWER FIELDS (R = 945..2,220m!)
+  // =========================================================================
+  const farms = lowDetail ? null : buildMassiveRealisticFarmlands({
+    waterShaderMat,
+    wallStoneMat,
+    roofMat: roofMats[0],
+    woodMat
   });
-  cityGroup.add(plotIM, cropFruitIM, cropFoliageIM);
-
-  // 7 CLOSE-UP FRONT-ROW INTERACTIVE HARVESTABLE INTERCROPPED FARM BEDS RIGHT ALONGSIDE SOUTH HIGHWAY!
-  // Showcases all 7 vivid crops up close (Lúa, Cà rốt, Củ cải, Khoai tây, Cà chua, Dưa leo, Bí đỏ) — Press E to Harvest!
-  const frontCropBeds = [
-    { id: 'rice', name: 'Lúa Chín Vàng', icon: '🌾', price: 25, soilCol: 0x8f7438, cropCol: 0xf4c430, x: -28, z: 974, shape: 'rice' },
-    { id: 'carrot', name: 'Cà Rốt Ngọt', icon: '🥕', price: 30, soilCol: 0x5c3c24, cropCol: 0xf97316, x: -28, z: 992, shape: 'carrot' },
-    { id: 'radish', name: 'Củ Cải Trắng', icon: '🌱', price: 28, soilCol: 0x523722, cropCol: 0xf8fafc, x: -28, z: 1010, shape: 'radish' },
-    { id: 'potato', name: 'Khoai Tây Bùi', icon: '🥔', price: 32, soilCol: 0x63452a, cropCol: 0xc28b46, x: -28, z: 1028, shape: 'potato' },
-    { id: 'tomato', name: 'Cà Chua Đỏ Mọng', icon: '🍅', price: 38, soilCol: 0x4d3420, cropCol: 0xef4444, x: 28, z: 984, shape: 'tomato' },
-    { id: 'cucumber', name: 'Dưa Leo Xanh Mát', icon: '🥒', price: 34, soilCol: 0x3b5226, cropCol: 0x22c55e, x: 28, z: 1004, shape: 'cucumber' },
-    { id: 'pumpkin', name: 'Bí Đỏ Phép Thuật', icon: '🎃', price: 50, soilCol: 0x573b22, cropCol: 0xea580c, x: 28, z: 1024, shape: 'pumpkin' }
-  ];
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2fa83e, roughness: 0.72 });
-  frontCropBeds.forEach((bed) => {
-    const bedGroup = new THREE.Group();
-    bedGroup.position.set(bed.x, 0, bed.z);
-
-    const soil = new THREE.Mesh(
-      new THREE.BoxGeometry(18, 0.24, 13.5),
-      new THREE.MeshStandardMaterial({ color: bed.soilCol, roughness: 0.92 })
-    );
-    soil.position.y = 0.12;
-    soil.receiveShadow = true;
-    bedGroup.add(soil);
-
-    // Wooden farm border rails + crop label sign
-    const borderMat = woodMat;
-    [-6.9, 6.9].forEach((bz) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(18.4, 0.42, 0.24), borderMat);
-      rail.position.set(0, 0.22, bz);
-      bedGroup.add(rail);
-    });
-
-    const cropCluster = new THREE.Group();
-    const fruitMat = new THREE.MeshStandardMaterial({ color: bed.cropCol, roughness: 0.5 });
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 5; c++) {
-        const px = -6.8 + c * 3.4;
-        const pz = -4.2 + r * 4.2;
-        if (bed.shape === 'rice') {
-          const sheaf = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.2, 6), fruitMat);
-          sheaf.position.set(px, 1.15, pz);
-          cropCluster.add(sheaf);
-        } else if (bed.shape === 'pumpkin') {
-          const pump = new THREE.Mesh(new THREE.SphereGeometry(0.88, 10, 8), fruitMat);
-          pump.scale.set(1.15, 0.78, 1.15);
-          pump.position.set(px, 0.72, pz);
-          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.45, 5), leafMat);
-          stem.position.set(px, 1.38, pz);
-          cropCluster.add(pump, stem);
-        } else if (bed.shape === 'tomato' || bed.shape === 'cucumber') {
-          const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), leafMat);
-          bush.position.set(px, 1.05, pz);
-          const fr = new THREE.Mesh(
-            bed.shape === 'cucumber' ? new THREE.CapsuleGeometry(0.18, 0.55, 4, 6) : new THREE.SphereGeometry(0.28, 8, 6),
-            fruitMat
-          );
-          fr.position.set(px + 0.45, 1.15, pz + 0.35);
-          const fr2 = fr.clone();
-          fr2.position.set(px - 0.38, 0.95, pz - 0.35);
-          cropCluster.add(bush, fr, fr2);
-        } else {
-          // Carrots, White Radishes, Potatoes peeking vibrantly out of rich soil with leafy crowns!
-          const root = new THREE.Mesh(
-            bed.shape === 'potato' ? new THREE.SphereGeometry(0.45, 8, 6) : new THREE.ConeGeometry(0.32, 0.95, 7),
-            fruitMat
-          );
-          if (bed.shape !== 'potato') root.rotation.x = Math.PI;
-          root.position.set(px, 0.52, pz);
-          const leaves = new THREE.Mesh(new THREE.ConeGeometry(0.58, 1.05, 5), leafMat);
-          leaves.position.set(px, 1.18, pz);
-          cropCluster.add(root, leaves);
-        }
-      }
-    }
-    bedGroup.add(cropCluster);
-
-    const signTex = createRoomSignTexture(`${bed.icon} RUỘNG ${bed.name.toUpperCase()}`, 'Nhấn E để Thu Hoạch!', '#fde047');
-    const sgF = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.1), new THREE.MeshBasicMaterial({ map: signTex }));
-    sgF.position.set(bed.x > 0 ? -9.0 : 9.0, 1.9, 0);
-    sgF.rotation.y = bed.x > 0 ? -Math.PI / 2 : Math.PI / 2;
-    const sgPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.0, 6), woodMat);
-    sgPost.position.set(bed.x > 0 ? -9.0 : 9.0, 1.0, 0);
-    bedGroup.add(sgF, sgPost);
-
-    cityGroup.add(bedGroup);
-    const cropRef = { ...bed, mesh: cropCluster, regrowTimer: 0 };
-    harvestableCrops.push(cropRef);
-    districtInteractables.push({
-      id: `harvest_${bed.id}`,
-      label: `${bed.icon} Thu hoạch ${bed.name} (+${bed.price} Vàng khi bán tại Chợ)`,
-      pos: new THREE.Vector3(bed.x, 0, bed.z),
-      radius: 10.5,
-      type: 'harvest_crop',
-      cropRef
-    });
-  });
-
-  // 16 Giant Spinning Anime Windmills overlooking the Outer Intercropped Farmland Belt!
-  const sailMat = new THREE.MeshStandardMaterial({ color: 0xfaf0d7, roughness: 0.82, side: THREE.DoubleSide });
-  for (let w = 0; w < 16; w++) {
-    const a = (w / 16) * Math.PI * 2 + 0.19;
-    const rad = 1060 + (w % 2) * 240;
-    const wx = Math.cos(a) * rad;
-    const wz = Math.sin(a) * rad;
-    const mill = new THREE.Group();
-    mill.position.set(wx, 0, wz);
-    mill.rotation.y = -a + Math.PI / 2;
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5.2, 22, 10), wallStoneMat);
-    tower.position.y = 11;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(4.0, 5.8, 10), roofMats[0]);
-    cap.position.y = 24.5;
-    const rotor = new THREE.Group();
-    rotor.position.set(0, 19.5, 3.6);
-    for (let b = 0; b < 4; b++) {
-      const blade = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 12.5), sailMat);
-      blade.position.set(Math.cos((b * Math.PI) / 2) * 6.2, Math.sin((b * Math.PI) / 2) * 6.2, 0);
-      blade.rotation.z = (b * Math.PI) / 2 + Math.PI / 2;
-      rotor.add(blade);
-    }
-    mill.add(tower, cap, rotor);
-    cityGroup.add(mill);
-    windmills.push(rotor);
-    colliders.push({ x: wx, z: wz, r: 5.5 });
+  if (farms) {
+    cityGroup.add(farms.farmGroup);
+    colliders.push(...farms.colliders);
+    windmills.push(...farms.windmills);
+    harvestableCrops.push(...farms.harvestableCrops);
+    districtInteractables.push(...farms.interactables);
+    doors.push(...farms.doors);
+    walkablePhysicsList.push(...farms.walkablePhysicsList);
   }
+
+  // 2 Spacious Walkable 3D Capital Neighborhood Homes (near Market & Academy so players can enter & explore!)
+  [
+    { x: 112, z: -26, title: 'Nhà Thương Nhân Thánh Đô' },
+    { x: -112, z: 26, title: 'Nhà Học Giả & Kho Sách Thánh Đô' }
+  ].forEach((nh) => {
+    const vh = buildWalkableVillageHouse3D({ theme: 'capital', title: nh.title });
+    vh.house.position.set(nh.x, 0, nh.z);
+    cityGroup.add(vh.house);
+    const vOff = new THREE.Vector3(nh.x, 0, nh.z);
+    walkablePhysicsList.push({ physics: vh.physics, offset: vOff });
+    doors.push(...vh.doors);
+    vh.interactablesLocal.forEach((it) => {
+      const wi = { ...it, pos: it.pos.clone().add(vOff) };
+      if (it.seatPos) wi.seatPos = it.seatPos.clone().add(vOff);
+      districtInteractables.push(wi);
+    });
+  });
 
   // =========================================================================
   // 10. LUSH ANIME 3D TREES & 1,200 SWAYING PAINTERLY GRASS TUFTS / WILDFLOWERS!
@@ -883,8 +743,9 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
 
   // 1,200 Crossed 3D Anime Grass & Wildflower Tufts in Parks, Pastures & Outer Farmland Borders!
   const tuftGeo = new THREE.PlaneGeometry(1.65, 1.25);
-  const tuftIM = new THREE.InstancedMesh(tuftGeo, grassTuftMat, 1200);
-  for (let g = 0; g < 1200; g++) {
+  const tuftCount = lowDetail ? 240 : 1200;
+  const tuftIM = new THREE.InstancedMesh(tuftGeo, grassTuftMat, tuftCount);
+  for (let g = 0; g < tuftCount; g++) {
     let gx, gz;
     if (g < 350) {
       // Entertainment Sakura Park
@@ -1052,7 +913,7 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
   };
 
   // 50 Citizens wearing ALL 50 unique Elemental Outfits (10 Kim + 10 Mộc + 10 Thủy + 10 Hỏa + 10 Thổ!)
-  for (let idx = 0; idx < 50; idx++) {
+  for (let idx = 0; idx < (lowDetail ? 10 : 50); idx++) {
     const elKey = elemKeys[idx % 5];
     const outfitIdx = Math.floor(idx / 5); // 0..9!
     const of = ELEMENT_OUTFITS[elKey][outfitIdx];
@@ -1118,7 +979,7 @@ export function buildSprawlingCapitalCity({ waterShaderMat }) {
     });
   });
 
-  return { cityGroup, colliders, barges, citizens, windmills, districtInteractables, streamingZones, harvestableCrops };
+  return { cityGroup, colliders, barges, citizens, windmills, districtInteractables, streamingZones, harvestableCrops, doors, walkablePhysicsList };
 }
 
 export function getCapitalDistrictName(x, z) {

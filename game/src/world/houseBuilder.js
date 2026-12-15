@@ -12,6 +12,14 @@ import {
   createRoomSignTexture
 } from '../graphics/animeShaders.js';
 import { createLocalPhysicsCollector } from './physics3D.js';
+import {
+  buildRealisticDoor3D,
+  buildRealisticBed3D,
+  buildRealisticStorageVault3D,
+  buildRealisticSofa3D,
+  buildRealisticTableAndChairs3D,
+  buildRealisticKitchenHearth3D
+} from './interiorProps3D.js';
 
 const HOUSE_THEMES = {
   capital: {
@@ -379,40 +387,33 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   housePlaque.position.set(-1.6, F1 + 3.95, 8.15);
   house.add(housePlaque);
 
+  // REAL HINGED 3D DOUBLE FRONT DOOR WITH LIVE SOLID PHYSICS COLLIDER (Blocks walking when CLOSED!)
   const doors = [];
-  const doorPivotL = new THREE.Group();
-  doorPivotL.position.set(-3.16, F1, 7.8);
-  const leafL = new THREE.Mesh(new THREE.BoxGeometry(1.52, 3.3, 0.16), darkWoodMat);
-  leafL.position.set(0.76, 1.65, 0);
-  const knobL = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), trimMat);
-  knobL.position.set(1.32, 1.55, 0.12);
-  doorPivotL.add(leafL, knobL);
-
-  const doorPivotR = new THREE.Group();
-  doorPivotR.position.set(-0.04, F1, 7.8);
-  const leafR = new THREE.Mesh(new THREE.BoxGeometry(1.52, 3.3, 0.16), darkWoodMat);
-  leafR.position.set(-0.76, 1.65, 0);
-  const knobR = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), trimMat);
-  knobR.position.set(-1.32, 1.55, 0.12);
-  doorPivotR.add(leafR, knobR);
-  // Start slightly ajar (open = true so first walk-in is effortless, press E anytime to open/close!)
-  doorPivotL.rotation.y = -1.55;
-  doorPivotR.rotation.y = 1.55;
-  house.add(doorPivotL, doorPivotR);
-  const frontDoorObj = { id: `front_door_${theme}`, pivotL: doorPivotL, pivotR: doorPivotR, isOpen: true, targetAngle: 1.55, curAngle: 1.55 };
-  doors.push(frontDoorObj);
-  interactablesLocal.push({
-    id: `door_interact_${theme}`,
-    label: '🚪 Đóng / Mở Cửa Chính Nhà',
-    pos: new THREE.Vector3(-1.6, F1, 8.2),
-    radius: 4.2,
-    type: 'toggle_door',
-    doorRef: frontDoorObj
+  const frontDoor = buildRealisticDoor3D({
+    x: -1.6, y: F1, z: 7.8,
+    width: 3.12, height: 3.35,
+    axis: 'x', isDouble: true, startOpen: false,
+    woodMat: darkWoodMat, frameMat: lightWoodMat, metalMat: trimMat,
+    phys, id: `front_door_${theme}`,
+    label: `🚪 Mở / Đóng Cửa Chính (${cfg.buildingName})`
   });
+  house.add(frontDoor.group);
+  doors.push(frontDoor.doorRef);
+  interactablesLocal.push(frontDoor.interactable);
 
-  // Interior Partition Walls on Floor 1:
-  // Separate Phòng Tắm (North-Center: x ∈ [-6.0, +2.0], z ∈ [-7.6, -0.8]) from Phòng Khách (South-Center: z ∈ [-0.8, +7.6])!
+  // Interior Partition Walls on Floor 1 + Real Hinged Bathroom Door with Solid Physics!
   addDoorWallX(-6.0, 2.0, -0.8, F1, F2, -2.0, 2.4, 3.1, wallIntMat, 0.3);
+  const bathDoor = buildRealisticDoor3D({
+    x: -2.0, y: F1, z: -0.8,
+    width: 2.32, height: 3.05,
+    axis: 'x', isDouble: false, startOpen: false,
+    woodMat: lightWoodMat, frameMat: darkWoodMat, metalMat: trimMat,
+    phys, id: `bath_door_${theme}`,
+    label: '🚪 Mở / Đóng Cửa Phòng Tắm'
+  });
+  house.add(bathDoor.group);
+  doors.push(bathDoor.doorRef);
+  interactablesLocal.push(bathDoor.interactable);
   // Separate Phòng Bếp (East: x ∈ [+2.0, +6.4]) with wide open kitchen archway!
   addDoorWallZ(-7.6, 7.6, 2.0, F1, F2, 2.4, 3.6, 3.2, wallIntMat, 0.3);
 
@@ -426,10 +427,10 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   rug1.rotation.x = -Math.PI / 2;
   rug1.position.set(-2.0, F1 + 0.03, 3.6);
   house.add(rug1);
-  // Cozy Sofa + Armchair + Carved Oak Coffee Table with Tea Set!
-  addProp(-2.0, F1, 1.4, 3.8, 0.95, 1.15, sofaMat);
-  addProp(-2.0, F1 + 0.55, 0.95, 3.8, 0.72, 0.32, sofaMat, false);
-  addProp(-4.6, F1, 3.4, 1.2, 0.95, 1.8, sofaMat);
+  // Sculpted 3D Rolled-Arm Sofa + Coffee Table with Tea Set!
+  const livingSofa = buildRealisticSofa3D({ x: -2.0, y: F1, z: 1.4, rotY: 0, fabricMat: sofaMat, woodMat: darkWoodMat });
+  house.add(livingSofa);
+  phys.addBoxCenter(-2.0, F1 + 0.5, 1.4, 3.7, 1.0, 1.2, { blockCam: false });
   addProp(-2.0, F1, 3.6, 2.2, 0.58, 1.25, lightWoodMat);
   // Teapot & Cups
   const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), trimMat);
@@ -455,31 +456,45 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
     type: 'sit_seat'
   });
 
-  // --- ROOM 1B: PHÒNG BẾP & PHÒNG ĂN (Kitchen & Dining, x ∈ [+2.0, +6.5], z ∈ [-7.6, +7.6]) ---
+  // --- ROOM 1B: PHÒNG BẾP, PHÒNG ĂN & KHO CHỨA ĐỒ (Kitchen, Dining & Storage Vault!) ---
   phys.addRoomZone({
     minX: 2.0, maxX: 6.5, minY: F1, maxY: F2 - 0.1, minZ: -7.6, maxZ: 7.6,
-    building: cfg.buildingName, floor: 'Tầng 1', room: 'Phòng Bếp & Phòng Ăn'
+    building: cfg.buildingName, floor: 'Tầng 1', room: 'Phòng Bếp • Phòng Ăn • Kho Chứa Đồ'
   });
-  // Kitchen Counter & Stone Cooking Hearth along North Wall (z = -6.8)
-  addProp(4.2, F1, -6.8, 4.0, 1.05, 1.25, marbleMat);
-  addProp(2.9, F1, -4.2, 1.2, 1.05, 3.2, lightWoodMat);
-  const stewPot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.35, 12), darkWoodMat);
-  stewPot.position.set(4.0, F1 + 1.22, -6.8);
-  house.add(stewPot);
+  // Sculpted 3D Brick Kitchen Hearth, Hanging Iron Cauldron, Butcher Block & Copper Pans!
+  const hearth3D = buildRealisticKitchenHearth3D({
+    x: 4.3, y: F1, z: -6.8, rotY: 0, stoneMat: marbleMat, woodMat: lightWoodMat, metalMat: trimMat
+  });
+  house.add(hearth3D);
+  phys.addBoxCenter(4.3, F1 + 0.55, -6.8, 3.9, 1.1, 1.3, { blockCam: false });
   interactablesLocal.push({
     id: `house_stove_${theme}`,
     label: '🍳 Nấu Ăn tại Bếp Nguyên Tố (Chế biến Nông sản, Cá & Thịt)',
-    pos: new THREE.Vector3(4.0, F1, -5.8),
+    pos: new THREE.Vector3(4.3, F1, -5.6),
     radius: 3.8,
     type: 'cook_stove'
   });
-  // Dining Table + 4 Chairs in South Dining Nook!
-  addProp(4.2, F1, 4.2, 2.2, 0.92, 3.2, darkWoodMat);
-  [-1.3, 1.3].forEach((ox) => {
-    [-0.9, 0.9].forEach((oz) => {
-      addProp(4.2 + ox, F1, 4.2 + oz, 0.62, 1.05, 0.62, lightWoodMat);
-    });
+
+  // Real 3D Kho Chứa Đồ (Arched Chests, Lathe Barrels, Braced Crates & Grain Racks along Center-East Pantry!)
+  const storageVault = buildRealisticStorageVault3D({
+    x: 4.5, y: F1, z: -1.6, rotY: -Math.PI / 2, woodMat: lightWoodMat, darkWoodMat, metalMat: trimMat
   });
+  house.add(storageVault);
+  phys.addBoxCenter(5.6, F1 + 1.2, -1.6, 1.4, 2.4, 3.2, { blockCam: false });
+  interactablesLocal.push({
+    id: `house_storage_${theme}`,
+    label: '📦 Mở Kho Chứa Đồ & Rương Bảo Quản Vật Phẩm',
+    pos: new THREE.Vector3(4.3, F1, -1.6),
+    radius: 3.6,
+    type: 'open_storage'
+  });
+
+  // Real 3D Dining Table + 4 Sculpted Slatted Chairs + Ceramic Tableware!
+  const dining3D = buildRealisticTableAndChairs3D({
+    x: 4.2, y: F1, z: 4.2, woodMat: darkWoodMat, cushionMat: sofaMat
+  });
+  house.add(dining3D);
+  phys.addBoxCenter(4.2, F1 + 0.5, 4.2, 2.3, 1.0, 3.1, { blockCam: false });
   addCeilingLamp(4.2, F2, -3.5);
   addCeilingLamp(4.2, F2, 4.2);
 
@@ -532,27 +547,34 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   addWall(-10.0, -9.55, F2, ROOF_Y, -7.8, 7.8, wallExtMat);
   addWall(9.55, 10.0, F2, ROOF_Y, -7.8, 7.8, wallExtMat);
 
-  // Hallway Partition Walls separating Bedroom 1 (South, z ∈ [1.8, 7.6]) & Bedroom 2 (North, z ∈ [-7.6, -1.6])!
+  // Hallway Partition Walls + Real Hinged Bedroom 1 & Bedroom 2 Doors with Solid Physics!
   addDoorWallX(-6.0, 6.4, 1.8, F2, ROOF_Y, 0.4, 2.5, 3.1, wallIntMat, 0.3);
   addDoorWallX(-6.0, 6.4, -1.6, F2, ROOF_Y, 0.4, 2.5, 3.1, wallIntMat, 0.3);
+  const bed1Door = buildRealisticDoor3D({
+    x: 0.4, y: F2, z: 1.8, width: 2.42, height: 3.05, axis: 'x', isDouble: false, startOpen: false,
+    woodMat: darkWoodMat, frameMat: lightWoodMat, metalMat: trimMat, phys,
+    id: `bed1_door_${theme}`, label: '🚪 Mở / Đóng Cửa Phòng Ngủ 1'
+  });
+  const bed2Door = buildRealisticDoor3D({
+    x: 0.4, y: F2, z: -1.6, width: 2.42, height: 3.05, axis: 'x', isDouble: false, startOpen: false,
+    woodMat: lightWoodMat, frameMat: darkWoodMat, metalMat: trimMat, phys,
+    id: `bed2_door_${theme}`, label: '🚪 Mở / Đóng Cửa Phòng Ngủ 2'
+  });
+  house.add(bed1Door.group, bed2Door.group);
+  doors.push(bed1Door.doorRef, bed2Door.doorRef);
+  interactablesLocal.push(bed1Door.interactable, bed2Door.interactable);
 
   // --- ROOM 2A: PHÒNG NGỦ 1 — PHÒNG CHỦ NHÂN (Master Bedroom, x ∈ [-6.0, +6.4], z ∈ [1.8, 7.6]) ---
   phys.addRoomZone({
     minX: -6.0, maxX: 6.4, minY: F2, maxY: ROOF_Y - 0.1, minZ: 1.8, maxZ: 7.6,
     building: cfg.buildingName, floor: 'Tầng 2', room: 'Phòng Ngủ 1 (Phòng Chủ Nhân)'
   });
-  // Four-Poster Canopy Master Bed + Pillows + Wardrobe + Writing Desk!
-  addProp(-2.8, F2, 5.4, 3.2, 0.65, 3.8, darkWoodMat);
-  addProp(-2.8, F2 + 0.65, 5.4, 3.0, 0.34, 3.6, bed1Mat, false);
-  [-0.75, 0.75].forEach((px) => addProp(-2.8 + px, F2 + 0.99, 6.6, 0.95, 0.25, 0.55, marbleMat, false));
-  [-1.45, 1.45].forEach((px) => {
-    [-1.75, 1.75].forEach((pz) => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 3.1, 8), trimMat);
-      post.position.set(-2.8 + px, F2 + 1.55, 5.4 + pz);
-      house.add(post);
-    });
+  // Sculpted 3D 4-Poster Bed with Carved Headboard, Plump Pillows, Quilt & Nightstand Lamp!
+  const masterBed3D = buildRealisticBed3D({
+    x: -2.8, y: F2, z: 5.4, rotY: Math.PI, quiltHex: cfg.bedFabric, woodMat: darkWoodMat, trimMat
   });
-  addProp(-2.8, F2 + 3.05, 5.4, 3.3, 0.16, 3.9, bed1Mat, false);
+  house.add(masterBed3D);
+  phys.addBoxCenter(-2.8, F2 + 0.7, 5.4, 2.8, 1.4, 3.6, { blockCam: false });
   // Wardrobe Closet & Writing Desk
   addProp(4.6, F2, 6.4, 2.4, 3.1, 1.1, darkWoodMat);
   addProp(4.4, F2, 3.2, 2.2, 0.95, 1.2, lightWoodMat);
@@ -561,7 +583,7 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   interactablesLocal.push({
     id: `house_bed_${theme}`,
     label: '🛏 Ngủ nghỉ trên Giường Chủ Nhân (Hồi sức & Tua sang Sáng hôm sau)',
-    pos: new THREE.Vector3(-2.8, F2, 5.0),
+    pos: new THREE.Vector3(-2.8, F2, 4.8),
     radius: 3.8,
     type: 'sleep_bed'
   });
@@ -571,12 +593,21 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
     minX: -6.0, maxX: 6.4, minY: F2, maxY: ROOF_Y - 0.1, minZ: -7.6, maxZ: -1.6,
     building: cfg.buildingName, floor: 'Tầng 2', room: 'Phòng Ngủ 2 (Phòng Khách / Đồng Đội)'
   });
-  addProp(-2.6, F2, -5.4, 2.8, 0.62, 3.6, lightWoodMat);
-  addProp(-2.6, F2 + 0.62, -5.4, 2.6, 0.32, 3.4, bed2Mat, false);
-  addProp(-2.6, F2 + 0.94, -6.5, 1.4, 0.24, 0.55, marbleMat, false);
+  const guestBed3D = buildRealisticBed3D({
+    x: -2.6, y: F2, z: -5.4, rotY: 0, quiltHex: cfg.bed2Fabric, woodMat: lightWoodMat, trimMat
+  });
+  house.add(guestBed3D);
+  phys.addBoxCenter(-2.6, F2 + 0.7, -5.4, 2.8, 1.4, 3.6, { blockCam: false });
   addProp(4.5, F2, -6.2, 2.8, 3.0, 0.9, darkWoodMat); // Bookshelf
   addProp(4.2, F2, -3.2, 2.2, 0.92, 1.2, lightWoodMat); // Study Desk
   addCeilingLamp(0.2, ROOF_Y, -4.6);
+  interactablesLocal.push({
+    id: `house_bed2_${theme}`,
+    label: '🛏 Ngủ nghỉ tại Phòng Ngủ 2',
+    pos: new THREE.Vector3(-2.6, F2, -4.6),
+    radius: 3.8,
+    type: 'sleep_bed'
+  });
 
   // Floor 2 -> Rooftop Staircase in West Stair Atrium: x ∈ [-9.5, -6.5], z = +0.8 (Y=F2) ascending North to z = -7.2 (Y=ROOF_Y)!
   for (let s = 0; s < 14; s++) {

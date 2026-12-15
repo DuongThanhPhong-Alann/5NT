@@ -172,6 +172,7 @@ if (urlStage === 'select') {
     initialWeather: params.get('weather') || null,
     initialSeason: params.get('season') || null,
     initialCam: params.get('cam') || null,
-    initialFly: params.get('fly') === '1'
+    initialFly: params.get('fly') === '1',
+    initialQual: params.get('qual') || null
   });
 }

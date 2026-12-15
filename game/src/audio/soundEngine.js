@@ -190,6 +190,24 @@ class SoundEngine {
     });
   }
 
+  playTeleportChargeSFX(elementId = 'kim') {
+    this.init();
+    const base = { kim: 261.63, moc: 293.66, thuy: 329.63, hoa: 246.94, tho: 220 }[elementId] || 261.63;
+    // 3-second ascending magical teleport circle harmonic build!
+    [1, 1.25, 1.5, 2.0, 2.5, 3.0].forEach((m, i) => {
+      this.playTone({
+        freq: base * m,
+        endFreq: base * m * 1.22,
+        type: i % 2 === 0 ? 'sine' : 'triangle',
+        duration: 1.05,
+        gain: 0.10 + i * 0.012,
+        attack: 0.08,
+        delay: i * 0.42
+      });
+    });
+    this.playNoiseBurst({ duration: 0.9, gain: 0.18, filterFreq: 2100, filterType: 'bandpass', delay: 2.2 });
+  }
+
   playElementSelect(elementId) {
     this.init();
     const chords = {

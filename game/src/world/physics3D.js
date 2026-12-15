@@ -38,7 +38,8 @@ export class WorldPhysics3D {
       minZ: Math.min(minZ, maxZ),
       maxZ: Math.max(minZ, maxZ),
       blockCam: opts.blockCam !== false,
-      tag: opts.tag || ''
+      tag: opts.tag || '',
+      dynamicState: opts.dynamicState || null
     });
   }
 
@@ -233,6 +234,7 @@ export class WorldPhysics3D {
     }
     for (let i = 0; i < this.solidBoxes.length; i++) {
       const b = this.solidBoxes[i];
+      if (b.dynamicState && !b.dynamicState.enabled) continue;
       if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) {
         if (b.minY > footY + 0.8 && b.minY < ceilingY) {
           ceilingY = b.minY;
@@ -251,6 +253,7 @@ export class WorldPhysics3D {
 
     for (let i = 0; i < this.solidBoxes.length; i++) {
       const b = this.solidBoxes[i];
+      if (b.dynamicState && !b.dynamicState.enabled) continue;
       if (checkMaxY <= b.minY || checkMinY >= b.maxY) continue;
       // Closest point on AABB to cylinder center in XZ
       const cx = Math.max(b.minX, Math.min(x, b.maxX));
@@ -407,6 +410,7 @@ export class WorldPhysics3D {
       for (let i = 0; i < this.solidBoxes.length; i++) {
         const b = this.solidBoxes[i];
         if (!b.blockCam) continue;
+        if (b.dynamicState && !b.dynamicState.enabled) continue;
         if (
           probe.x >= b.minX - 0.28 && probe.x <= b.maxX + 0.28 &&
           probe.y >= b.minY - 0.22 && probe.y <= b.maxY + 0.22 &&
@@ -460,7 +464,8 @@ export function createLocalPhysicsCollector() {
         minX: Math.min(minX, maxX), maxX: Math.max(minX, maxX),
         minY: Math.min(minY, maxY), maxY: Math.max(minY, maxY),
         minZ: Math.min(minZ, maxZ), maxZ: Math.max(minZ, maxZ),
-        blockCam: opts.blockCam !== false, tag: opts.tag || ''
+        blockCam: opts.blockCam !== false, tag: opts.tag || '',
+        dynamicState: opts.dynamicState || null
       });
     },
     addBoxCenter(cx, cy, cz, w, h, d, opts = {}) {

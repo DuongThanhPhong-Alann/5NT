@@ -46,6 +46,10 @@ import {
   buildCapitalEcosystem,
   updateEcosystemCreatures
 } from '../world/ecosystemBuilder.js';
+import {
+  buildPlazaHolographicMap,
+  spawn3SecondTeleportCircle
+} from '../world/hologramMap.js';
 
 // Animated Realistic Daylight Sky & Volumetric Clouds GLSL Shader (Dynamically tintable per Kingdom!)
 function createDaylightSkyShader() {
@@ -246,6 +250,15 @@ export class HolyCapital3DScene {
     this.selectedOutfit = null;
     this.astralOrbMesh = null;
     this.astralOrbRings = [];
+    this.orbBeamInProgress = false;
+    this.orbSpinBoost = 1.0;
+    this.holoMap = null;
+    this.holoBannerEl = document.getElementById('holomap-banner');
+    this.holoBannerTxt = document.getElementById('holomap-banner-txt');
+    this.raycaster = new THREE.Raycaster();
+    this.holoPointer = new THREE.Vector2();
+    this.teleportLock = false;
+    this.teleportLevitation = 0;
     this.btnSpeedStride = document.getElementById('btn-speed-stride');
     this.btnFlyToggle = document.getElementById('btn-fly-toggle');
     this.btnCamToggle = document.getElementById('btn-cam-toggle');
@@ -320,11 +333,16 @@ export class HolyCapital3DScene {
     this.seatInfo = null;
     this.wingGroup = null;
     this.cameraMode = 'third'; // 'third' | 'first'
-    this.qualityLevel = (window.innerWidth <= 860 || (navigator.maxTouchPoints || 0) > 0) ? 'medium' : 'high';
+    // iOS Safari has a much tighter WebGL memory budget than desktop browsers.
+    // Start phones in the lightweight renderer before allocating the capital.
+    this.isPhone = (navigator.maxTouchPoints || 0) > 0 || window.innerWidth <= 860;
+    this.qualityLevel = this.isPhone ? 'low' : 'high';
     this.streamRadius = this.qualityLevel === 'high' ? 1450 : 880;
     this.playerGold = 250;
     this.magicResearchLv = 1;
-    this.inventory = { rice: 2, carrot: 2, radish: 1, potato: 1, tomato: 2, cucumber: 1, pumpkin: 1, fish: 2, meat: 2 };
+    this.inventory = { rice: 2, carrot: 2, radish: 1, potato: 1, tomato: 2, cucumber: 1, pumpkin: 1, watermelon: 1, strawberry: 1, grape: 1, apple: 2, orange: 1, peach: 1, sunflower: 2, lavender: 1, rose: 1, tulip: 1, fish: 2, meat: 2 };
+    this.storageVault = { rice: 6, carrot: 4, apple: 5, fish: 3, meat: 3, sunflower: 4, pumpkin: 2 };
+    this.capitalWalkablePhysics = [];
     this.streamingZones = [];
     this.harvestableCrops = [];
     this.activeDoors = [];
@@ -392,11 +410,11 @@ export class HolyCapital3DScene {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0xd8ecfa, 0.00046);
 
-    this.camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 4500);
+    this.camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 5600);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isPhone ? 1 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -419,9 +437,9 @@ export class HolyCapital3DScene {
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
 
-    // Massive Sky Dome (Radius 3400m) with Full 24h Sun/Moon/Stars/Clouds Shader (Item 11!)
+    // Massive Sky Dome (Radius 4400m) to fit 10x Farmlands (R = 2,250m) & 100x Kingdoms cleanly!
     this.skyMat = createDynamicSkyShader();
-    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(3400, 36, 24), this.skyMat));
+    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(4400, 36, 24), this.skyMat));
 
     const hemiLight = new THREE.HemisphereLight(0xb8dcff, 0x6b5c47, 0.56);
     this.scene.add(hemiLight);
@@ -466,11 +484,11 @@ export class HolyCapital3DScene {
     const stoneTrimMat = new THREE.MeshStandardMaterial({ color: 0xc9bca4, roughness: 0.58, metalness: 0.05 });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9a838, roughness: 0.28, metalness: 0.88 });
 
-    // Vast Painterly Ghibli Meadow Lawn (R = 2500m) + Snow-Capped Mountain Horizon surrounding 100x Capital!
-    grassTex.repeat.set(360, 360);
+    // Vast Painterly Ghibli Meadow Lawn (R = 2900m) + Snow-Capped Mountain Horizon surrounding 10x Farmlands!
+    grassTex.repeat.set(420, 420);
     grassTex.anisotropy = 4;
     const lawn = new THREE.Mesh(
-      new THREE.CircleGeometry(2500, 96),
+      new THREE.CircleGeometry(2900, 96),
       new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.9 })
     );
     lawn.rotation.x = -Math.PI / 2;
@@ -479,7 +497,7 @@ export class HolyCapital3DScene {
     cap.add(lawn);
 
     const horizon = buildRealisticMountainHorizon();
-    horizon.scale.set(2.15, 1.55, 2.15);
+    horizon.scale.set(2.95, 1.85, 2.95);
     cap.add(horizon);
 
     // Compact Grand Inlaid Travertine-Marble Inner Plaza (KEPT AT EXACT R = 45m!)
@@ -525,7 +543,7 @@ export class HolyCapital3DScene {
     const canalWaterMat = createReflectiveWaterShader(0x0c598a, 0x67e8f9);
     this.sharedWaterMat = canalWaterMat;
     this.waterShaders.push(canalWaterMat);
-    const city = buildSprawlingCapitalCity({ waterShaderMat: canalWaterMat });
+    const city = buildSprawlingCapitalCity({ waterShaderMat: canalWaterMat, lowDetail: this.isPhone });
     cap.add(city.cityGroup);
     this.colliders.push(...city.colliders);
     this.barges = city.barges;
@@ -533,12 +551,14 @@ export class HolyCapital3DScene {
     this.capitalWindmills = city.windmills || [];
     this.streamingZones = city.streamingZones || [];
     this.harvestableCrops = city.harvestableCrops || [];
+    this.capitalWalkablePhysics = city.walkablePhysicsList || [];
+    if (city.doors) this.capitalDoors.push(...city.doors);
     if (city.districtInteractables) {
       this.interactables.push(...city.districtInteractables);
     }
 
     // Living Capital Ecosystem: Soaring White/Gold Doves, Magical Butterflies & Canal Koi Fish!
-    this.capitalEcosystem = buildCapitalEcosystem();
+    this.capitalEcosystem = buildCapitalEcosystem({ lowDetail: this.isPhone });
     cap.add(this.capitalEcosystem.group);
 
     // --- 1. CENTRAL FOUNTAIN, 5 REAL ELEMENTAL STONES & MONUMENTAL ASTRAL TELEPORT ORB (x=0, z=0) ---
@@ -586,17 +606,15 @@ export class HolyCapital3DScene {
     altarGroup.add(orbCore);
 
     const centralOrb = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(2.25, 3),
-      new THREE.MeshPhysicalMaterial({
+      new THREE.IcosahedronGeometry(2.25, 2),
+      new THREE.MeshStandardMaterial({
         color: 0xd8f3ff,
-        emissive: 0x60a5fa,
-        emissiveIntensity: 0.62,
-        roughness: 0.08,
-        metalness: 0.12,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.72,
+        roughness: 0.14,
+        metalness: 0.22,
         transparent: true,
-        opacity: 0.72,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.05
+        opacity: 0.78
       })
     );
     centralOrb.position.y = 7.4;
@@ -671,12 +689,17 @@ export class HolyCapital3DScene {
     altarGroup.add(castRing);
 
     cap.add(altarGroup);
+
+    // Floating 3D Interactive Holographic World Map projected right above the Central Plaza Pillar!
+    this.holoMap = buildPlazaHolographicMap();
+    cap.add(this.holoMap.root);
+
     this.colliders.push({ x: 0, z: 0, r: 6.9 });
     this.interactables.push({
       id: 'central_astral_orb',
-      label: '🔮 Bắn Tia Phép Thuật vào Quả Cầu Trung Tâm (Dịch Chuyển Đến 5 Vương Quốc)',
+      label: '🔮 Tung Chiêu Kích Hoạt Bản Đồ Ảo 3D Trên Trụ Quảng Trường (Đến 5 Vương Quốc)',
       pos: new THREE.Vector3(0, 0, 0),
-      radius: 15.0,
+      radius: 16.0,
       type: 'astral_orb'
     });
 
@@ -709,7 +732,7 @@ export class HolyCapital3DScene {
     this.capitalHouseGroup = capHouseRes.house;
     this.capitalHousePhysics = capHouseRes.physics;
     this.capitalHouseAnimRefs = capHouseRes.animatedRefs;
-    this.capitalDoors = capHouseRes.doors || [];
+    this.capitalDoors.push(...(capHouseRes.doors || []));
     this.activeDoors = this.capitalDoors.slice();
     this.capitalHouseEntrance = capHouseRes.entranceOffset.clone().add(this.capitalHouseOrigin);
     cap.add(capHouseRes.house);
@@ -999,6 +1022,9 @@ export class HolyCapital3DScene {
     this.playerRig.group.add(wingGroup);
 
     this.playerRig.group.position.copy(this.playerPos);
+    if (this.teleportLock && this.teleportLevitation > 0) {
+      this.playerRig.group.position.y += this.teleportLevitation;
+    }
     this.playerRig.group.rotation.y = this.playerFacing;
     this.playerRig.group.visible = this.cameraMode !== 'first';
     this.scene.add(this.playerRig.group);
@@ -1013,6 +1039,9 @@ export class HolyCapital3DScene {
       if (this.capitalHousePhysics) {
         this.physics.mergeLocal(this.capitalHousePhysics, this.capitalHouseOrigin.x, this.capitalHouseOrigin.y, this.capitalHouseOrigin.z);
       }
+      for (const wp of this.capitalWalkablePhysics || []) {
+        this.physics.mergeLocal(wp.physics, wp.offset.x, wp.offset.y, wp.offset.z);
+      }
       for (const c of this.capitalColliders) {
         this.physics.addCylinder(c.x, c.z, c.r, -2, 60);
       }
@@ -1020,6 +1049,9 @@ export class HolyCapital3DScene {
       if (this.activeKingdom.heroHousePhysics && this.activeKingdom.heroHouseOffset) {
         const off = this.activeKingdom.heroHouseOffset;
         this.physics.mergeLocal(this.activeKingdom.heroHousePhysics, off.x, off.y, off.z);
+      }
+      for (const vp of this.activeKingdom.villagePhysicsList || []) {
+        this.physics.mergeLocal(vp.physics, vp.offset.x, vp.offset.y, vp.offset.z);
       }
       for (const c of this.activeKingdom.colliders) {
         this.physics.addCylinder(c.x, c.z, c.r, -30, 120);
@@ -1067,6 +1099,7 @@ export class HolyCapital3DScene {
         this._closeWorldMap();
         this._closeWardrobe();
         this._closeDialogue();
+        this._closePlazaHoloMap();
         return;
       }
 
@@ -1181,7 +1214,17 @@ export class HolyCapital3DScene {
           return;
         }
       }
-      if (!this.isDragging || e.pointerId !== this.camPointerId) return;
+      if (!this.isDragging || e.pointerId !== this.camPointerId) {
+        // Real-time 3D Hover Highlight on the Floating Plaza Holographic Map!
+        if (this.holoMap?.active && !this.teleportLock && e.pointerType !== 'touch') {
+          const hit = this._pickHoloMapNode(e.clientX, e.clientY);
+          this.holoMap.setHovered(hit ? hit.kingdomId : null);
+          dom.style.cursor = hit ? 'pointer' : '';
+        } else if (dom.style.cursor === 'pointer') {
+          dom.style.cursor = '';
+        }
+        return;
+      }
       const dx = e.clientX - this.lastPointer.x;
       const dy = e.clientY - this.lastPointer.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) this.dragMoved = true;
@@ -1199,15 +1242,27 @@ export class HolyCapital3DScene {
         if (this.activeTouches.size < 2) this.lastPinchDist = 0;
       }
       if (e.pointerId !== this.camPointerId) return;
-      if (
-        e.pointerType !== 'touch' &&
-        this.isDragging && !this.dragMoved && this.running &&
+
+      const noModal =
         this.dialogueModal.classList.contains('hidden') &&
         this.codexModal.classList.contains('hidden') &&
         this.worldMapModal.classList.contains('hidden') &&
-        this.wardrobeModal?.classList.contains('hidden')
-      ) {
-        this._castSkill(0);
+        this.wardrobeModal?.classList.contains('hidden');
+
+      if (this.isDragging && !this.dragMoved && this.running && noModal) {
+        // Direct 3D Click / Mobile Tap on any of the 5 Floating Holographic Regions above the Plaza Pillar!
+        if (this.holoMap?.active && !this.teleportLock) {
+          const hit = this._pickHoloMapNode(e.clientX, e.clientY);
+          if (hit) {
+            this._begin3SecondTeleport(hit.kingdomId, hit.worldPos);
+            this.isDragging = false;
+            this.camPointerId = null;
+            return;
+          }
+        }
+        if (e.pointerType !== 'touch' && !this.holoMap?.active && !this.teleportLock) {
+          this._castSkill(0);
+        }
       }
       this.isDragging = false;
       this.camPointerId = null;
@@ -1336,6 +1391,10 @@ export class HolyCapital3DScene {
     document.getElementById('btn-close-wardrobe')?.addEventListener('click', () => {
       soundEngine.playUIClick();
       this._closeWardrobe();
+    });
+    document.getElementById('btn-close-holomap')?.addEventListener('click', () => {
+      soundEngine.playUIClick();
+      this._closePlazaHoloMap();
     });
     this.btnSpeedStride.addEventListener('click', () => {
       soundEngine.playUIClick();
@@ -1473,6 +1532,9 @@ export class HolyCapital3DScene {
     this._closeWorldMap();
     this._closeWardrobe();
     this._closeDialogue();
+    this._closePlazaHoloMap();
+    this.teleportLock = false;
+    this.teleportLevitation = 0;
     soundEngine.playElementSelect(regionId === 'capital' ? 'kim' : regionId);
     this.portalCooldown = 3.5;
 
@@ -1584,6 +1646,10 @@ export class HolyCapital3DScene {
       return;
     }
     const target = new THREE.Vector3(this.playerPos.x, this.playerPos.y + 1.65, this.playerPos.z);
+    const lookTarget = target.clone();
+    if (this.holoMap?.active && this.currentRegion === 'capital') {
+      lookTarget.lerp(new THREE.Vector3(0, 9.2, 0), 0.56);
+    }
     const camX = target.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
     const camY = Math.max(this.playerPos.y + 0.6, target.y + Math.sin(this.camPitch) * this.camDist + 0.45);
     const camZ = target.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
@@ -1591,7 +1657,7 @@ export class HolyCapital3DScene {
     const groundY = this._getGroundHeight(safePos.x, safePos.z);
     if (safePos.y < groundY + 0.55 && this.playerPos.y >= -0.2) safePos.y = groundY + 0.55;
     this.camera.position.copy(safePos);
-    this.camera.lookAt(target);
+    this.camera.lookAt(lookTarget);
   }
 
   _placePlayerAtSpot(spot) {
@@ -1609,14 +1675,29 @@ export class HolyCapital3DScene {
     } else if (spot === 'orb_beam') {
       this.playerPos.set(0, 0, 17.5);
       this.playerFacing = Math.PI;
-      this.camYaw = 0.34;
-      this.camPitch = 0.20;
-      this.camDist = 11.2;
-      setTimeout(() => {
-        if (this.running && this.hero) {
-          this._fireBeamToAstralOrb(this.hero.elementId, false, 6.0);
-        }
-      }, 280);
+      this.camYaw = 0.42;
+      this.camPitch = 0.18;
+      this.camDist = 11.8;
+      if (this.hero) {
+        this._fireBeamToAstralOrb(this.hero.elementId, false, 8.0, null);
+      }
+    } else if (spot === 'holo_map') {
+      this.playerPos.set(0, 0, 17.5);
+      this.playerFacing = Math.PI;
+      this.camYaw = 0;
+      this.camPitch = 0.06;
+      this.camDist = 15.5;
+      this._openPlazaHoloMap();
+      if (this.holoMap) this.holoMap.openAnim = 1.0;
+    } else if (spot === 'holo_teleport') {
+      this.playerPos.set(0, 0, 16.5);
+      this.playerFacing = Math.PI;
+      this.camYaw = 0.22;
+      this.camPitch = 0.12;
+      this.camDist = 14.5;
+      this._openPlazaHoloMap();
+      if (this.holoMap) this.holoMap.openAnim = 1.0;
+      this._begin3SecondTeleport(this.hero?.elementId || 'kim', new THREE.Vector3(0, 12.2, 0), false);
     } else if (spot === 'palace_gate' || spot === 'royal') {
       this.playerPos.set(0, 0, this.palaceOrigin.z + 67);
       this.playerFacing = Math.PI;
@@ -1681,12 +1762,26 @@ export class HolyCapital3DScene {
       this.camDist = 13.0;
       this._showToast('🐄 Khu Chăn Nuôi & Thảo Nguyên Gia Súc (Chuồng Trại, Cừu, Bò, Ngựa & Gà Thả Vườn)!');
     } else if (spot === 'farms_south') {
-      this.playerPos.set(0, 0, 962);
+      this.playerPos.set(0, 0, 954);
       this.playerFacing = 0;
       this.camYaw = Math.PI;
-      this.camPitch = 0.24;
-      this.camDist = 13.0;
-      this._showToast('🌾 Khu Nông Nghiệp Xen Canh (7 Loại Cây Trồng): Nhấn E gần ruộng Lúa, Cà rốt, Củ cải, Khoai tây, Cà chua, Dưa leo, Bí đỏ để Thu Hoạch!');
+      this.camPitch = 0.22;
+      this.camDist = 14.5;
+      this._showToast('🌾 Đại Đồng Ruộng 10× Ngoại Thành (Lúa, Rau Củ, Vườn Cây Ăn Trái & Cánh Đồng Hoa)! Nhấn E để Thu Hoạch!');
+    } else if (spot === 'city_gate_south') {
+      this.playerPos.set(0, 0, 968);
+      this.playerFacing = Math.PI;
+      this.camYaw = 0;
+      this.camPitch = 0.14;
+      this.camDist = 15.0;
+      this._showToast('🏛 Cổng Thành Nam — Lối Vào Thánh Đô Luminaria kết nối trực tiếp Đại Đồng Ruộng Ngoại Thành!');
+    } else if (spot === 'house_inside') {
+      this.playerPos.set(this.capitalHouseOrigin.x + 2.8, 0, this.capitalHouseOrigin.z + 1.8);
+      this.playerFacing = Math.PI;
+      this.camYaw = -0.35;
+      this.camPitch = 0.14;
+      this.camDist = 5.4;
+      this._showToast('🏡 Nội thất 3D Tư Dinh: Bếp Lò, Bàn Ăn, Kho Chứa Đồ (Rương & Thùng Gỗ) và Cửa Đóng Mở Vật Lý!');
     } else if (spot === 'canal_swim') {
       this.playerPos.set(35, -0.78, 36);
       this.playerFacing = -Math.PI * 0.25;
@@ -1777,7 +1872,8 @@ export class HolyCapital3DScene {
         <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="academy">🎓 Học Viện Nguyên Tố</button>
         <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="entertainment">🎡 Khu Giải Trí Anh Đào</button>
         <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="livestock">🐄 Khu Chăn Nuôi</button>
-        <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="farms_south">🌾 Nông Nghiệp Xen Canh</button>
+        <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="city_gate_south">🏛 Cổng Thành Nam ↔ Đồng Ruộng</button>
+        <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="farms_south">🌾 Đồng Ruộng 10× • Vườn Trái & Hoa</button>
         <button class="wm-quick-btn" data-quick-region="${homeEl.id}" data-quick-spot="kingdom_house">🏠 Nhà Nguyên Tố (${homeEl.kingdom.shortName})</button>
       </div>
       <div class="worldmap-grid">
@@ -1851,10 +1947,12 @@ export class HolyCapital3DScene {
     if (typeof heroData.initialHour === 'number') this.envSystem?.setHour(heroData.initialHour);
     if (heroData.initialWeather) this.envSystem?.setWeatherById(heroData.initialWeather);
     if (heroData.initialSeason) this.envSystem?.setSeasonById(heroData.initialSeason);
+    if (heroData.initialQual) this._applyQualityPreset(heroData.initialQual, false);
     if (heroData.initialFly) {
       this.isFlying = true;
       if (this.wingGroup) this.wingGroup.visible = true;
     }
+    this._refreshEnvHUD();
     this._loop();
 
     if (heroData.initialDest) {
@@ -1889,6 +1987,8 @@ export class HolyCapital3DScene {
     this._closeCodex();
     this._closeWardrobe();
     this._closeWorldMap();
+    this._closePlazaHoloMap();
+    this.teleportLock = false;
   }
 
   _setupHUD(heroData) {
@@ -1949,8 +2049,8 @@ export class HolyCapital3DScene {
       if (this.currentRegion === 'capital') {
         const inInnerCanal = r > 44.6 && r < 55.4 && Math.abs(nextX) > 5.0 && Math.abs(nextZ) > 5.0;
         const inOuterCanal = r > 445 && r < 465 && Math.abs(nextX) > 9.5 && Math.abs(nextZ) > 9.5;
-        const inCityWall = r > 913 && r < 927 && Math.abs(nextX) > 84 && Math.abs(nextZ) > 84;
-        blocked = r > 1630 || inInnerCanal || inOuterCanal || inCityWall;
+        const inCityWall = r > 913 && r < 927 && Math.abs(nextX) > 15 && Math.abs(nextZ) > 15;
+        blocked = r > 2240 || inInnerCanal || inOuterCanal || inCityWall;
       } else if (this.activeKingdom) {
         blocked = r > this.activeKingdom.boundaryRadius - 2;
         if (!blocked && this.currentRegion === 'thuy' && !this.ateMiracleFruit) {
@@ -2023,14 +2123,14 @@ export class HolyCapital3DScene {
       playerFacing: this.playerFacing
     });
 
-    // Casting a spell near the Central Crystal Astral Orb in the Plaza channels a real Anime Magic Beam directly into the Orb!
-    if (this.currentRegion === 'capital' && Math.hypot(this.playerPos.x, this.playerPos.z) < 22) {
-      this._fireBeamToAstralOrb(el.id, false, 1.4);
-      setTimeout(() => {
-        if (this.running && this.wardrobeModal?.classList.contains('hidden')) {
-          this._openAstralOrbModal();
+    // Casting a spell near the Central Crystal Astral Orb in the Plaza channels a FULL dramatic Anime Magic Beam FIRST,
+    // and upon striking the Orb projects the Floating 3D Holographic World Map directly above the Plaza Pillar!
+    if (this.currentRegion === 'capital' && Math.hypot(this.playerPos.x, this.playerPos.z) < 28 && !this.orbBeamInProgress && !this.teleportLock) {
+      this._fireBeamToAstralOrb(el.id, false, 1.65, () => {
+        if (this.running && this.currentRegion === 'capital') {
+          this._openPlazaHoloMap();
         }
-      }, 650);
+      });
     }
 
     const icons = ['⚔', '⚡', '✦', '💥', '👑'];
@@ -2049,20 +2149,32 @@ export class HolyCapital3DScene {
         }
       });
     } else if (item.type === 'astral_orb') {
-      soundEngine.playElementSelect(this.hero.elementId);
+      if (this.orbBeamInProgress || this.teleportLock) return;
       if (!this.questState.inspectedAltar) {
         this.questState.inspectedAltar = true;
         this._renderQuestUI();
       }
-      this._openAstralOrbModal();
+      // Step 1: Hero automatically casts their signature magic beam into the Central Crystal Orb!
+      // Step 2: Once the beam slams into the Orb, the 3D Holographic World Map unfolds directly on top of the Plaza Pillar!
+      this._fireBeamToAstralOrb(this.hero.elementId, false, 1.65, () => {
+        if (this.running && this.currentRegion === 'capital') {
+          this._openPlazaHoloMap();
+        }
+      });
     } else if (item.type === 'district_gate') {
       soundEngine.playElementSelect(this.hero.elementId);
       this._openDistrictGateModal(item.districtId);
     } else if (item.type === 'toggle_door' && item.doorRef) {
       item.doorRef.isOpen = !item.doorRef.isOpen;
-      item.doorRef.targetAngle = item.doorRef.isOpen ? 1.55 : 0;
+      item.doorRef.targetAngle = item.doorRef.isOpen ? 1.62 : 0;
+      if (item.doorRef.dynamicState) {
+        item.doorRef.dynamicState.enabled = !item.doorRef.isOpen;
+      }
       soundEngine.playDoorSFX(item.doorRef.isOpen);
-      this._showToast(item.doorRef.isOpen ? '🚪 Đã mở cửa!' : '🚪 Đã đóng cửa nhà!');
+      this._showToast(item.doorRef.isOpen ? '🚪 Đã mở cửa — có thể bước vào bên trong!' : '🚪 Đã đóng chặt cửa (chặn vật lý)!');
+    } else if (item.type === 'open_storage') {
+      soundEngine.playDoorSFX(true);
+      this._openStorageVaultModal();
     } else if (item.type === 'sit_seat') {
       this.isFlying = false;
       if (this.wingGroup) this.wingGroup.visible = false;
@@ -2334,47 +2446,63 @@ export class HolyCapital3DScene {
       btn.addEventListener('click', () => {
         const kid = btn.dataset.orbKingdom;
         this._closeWardrobe();
-        this._fireBeamToAstralOrb(kid, true, 1.45);
+        this._fireBeamToAstralOrb(kid, true, 1.85);
       });
     });
   }
 
   /**
-   * Fires a multi-layered Anime Magic Beam from the Hero's Weapon straight into the Central Astral Orb (0, 7.4, 0)!
+   * Fires a bold, unmistakable Anime Magic Beam from the Hero's Weapon straight into the Central Astral Orb (0, 7.4, 0)!
+   * Frames the camera so the user sees the full beam travel, strike the Crystal Orb, spin the astrolabe rings & erupt into the sky
+   * BEFORE opening any modal or teleporting!
    */
-  _fireBeamToAstralOrb(kingdomId, doTravel = true, duration = 1.45) {
+  _fireBeamToAstralOrb(kingdomId, doTravel = true, duration = 2.0, customOnComplete = null) {
     const el = ELEMENTS[kingdomId] || this.hero?.element || ELEMENTS.kim;
-    // Rotate hero smoothly to aim directly at the Central Orb (0, 0, 0)
+    this.orbBeamInProgress = true;
+    this.orbSpinBoost = 7.0;
+
+    // Rotate hero smoothly to aim directly at the Central Orb (0, 7.4, 0) & frame camera cleanly!
     const angToOrb = Math.atan2(-this.playerPos.x, -this.playerPos.z);
     this.playerFacing = angToOrb;
     if (this.playerRig) this.playerRig.group.rotation.y = angToOrb;
-    this.attackAnim = 0.85;
-    this.attackAnimMax = 0.85;
+    if (this.cameraMode === 'third' && this.introPanTimer <= 0) {
+      // Gently angle camera to a cinematic 3/4 side view framing both Hero AND the Central Crystal Orb!
+      this.camYaw = angToOrb + Math.PI + 0.36;
+      this.camPitch = 0.18;
+      this.camDist = Math.max(this.camDist, 10.8);
+    }
+
+    this.attackAnim = Math.min(1.6, duration * 0.72);
+    this.attackAnimMax = this.attackAnim;
     this.skillAnimType = 'channel';
-    this.cameraShake = 0.28;
+    this.cameraShake = 0.34;
 
     soundEngine.playMagicBeamSFX(el.id);
 
     const fromPos = new THREE.Vector3(
-      this.playerPos.x + Math.sin(angToOrb) * 0.9,
-      this.playerPos.y + 1.55,
-      this.playerPos.z + Math.cos(angToOrb) * 0.9
+      this.playerPos.x + Math.sin(angToOrb) * 0.95,
+      this.playerPos.y + 1.65,
+      this.playerPos.z + Math.cos(angToOrb) * 0.95
     );
     const toPos = new THREE.Vector3(0, 7.4, 0);
 
-    // Flash the Central Crystal Astral Orb in the target Kingdom's elemental hue!
+    // Flash the Central Crystal Astral Orb intensely in the target Kingdom's elemental hue!
     if (this.astralOrbMesh?.material) {
       this.astralOrbMesh.material.emissive.setHex(el.colorHex);
-      this.astralOrbMesh.material.emissiveIntensity = 1.9;
+      this.astralOrbMesh.material.emissiveIntensity = 2.4;
       setTimeout(() => {
         if (this.astralOrbMesh?.material) {
-          this.astralOrbMesh.material.emissive.setHex(0x60a5fa);
-          this.astralOrbMesh.material.emissiveIntensity = 0.55;
+          this.astralOrbMesh.material.emissive.setHex(0x38bdf8);
+          this.astralOrbMesh.material.emissiveIntensity = 0.72;
         }
-      }, Math.min(duration * 1000, 1600));
+      }, Math.min(duration * 1000, 2200));
     }
 
-    this._showToast(`✨ Đang truyền tia phép ${el.name} vào Quả Cầu Trung Tâm${doTravel ? ` → ${el.kingdom.shortName}...` : '!'}`);
+    this._showToast(
+      doTravel
+        ? `⚡ Đang bắn tia phép ${el.name} kích hoạt Quả Cầu → ${el.kingdom.shortName}...`
+        : `⚡ Đang bắn tia phép thuật ${el.name} cộng hưởng Quả Cầu Pha Lê Trung Tâm!`
+    );
 
     spawnAnimeMagicBeam({
       scene: this.scene,
@@ -2384,7 +2512,129 @@ export class HolyCapital3DScene {
       colorHex: el.colorHex,
       elemId: el.id,
       duration,
-      onImpact: doTravel ? () => this.travelToRegion(kingdomId) : null
+      onImpact: () => {
+        this.orbBeamInProgress = false;
+        this.orbSpinBoost = 1.0;
+        if (doTravel) {
+          this.travelToRegion(kingdomId);
+        } else {
+          customOnComplete?.();
+        }
+      }
+    });
+  }
+
+  /**
+   * 3D Raycast helper against the 5 Floating Kingdom Space Nodes on the Plaza Holographic Map!
+   */
+  _pickHoloMapNode(clientX, clientY) {
+    if (!this.holoMap?.active || !this.renderer) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.holoPointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.holoPointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.holoPointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.holoMap.hitTargets, false);
+    if (!hits.length) return null;
+    const mesh = hits[0].object;
+    const worldPos = new THREE.Vector3();
+    mesh.getWorldPosition(worldPos);
+    return { kingdomId: mesh.userData.holoKingdomId, worldPos };
+  }
+
+  /**
+   * Projects the Interactive 3D Holographic World Map directly above the Central Plaza Pillar!
+   */
+  _openPlazaHoloMap() {
+    if (!this.holoMap || this.currentRegion !== 'capital') return;
+    this.holoMap.active = true;
+    this.holoMap.setHovered(null);
+    soundEngine.playElementSelect(this.hero?.elementId || 'kim');
+
+    // Smoothly frame BOTH the Hero and the Glowing 3D Holographic Map above the Plaza Pillar!
+    const angToOrb = Math.atan2(-this.playerPos.x, -this.playerPos.z);
+    if (this.cameraMode === 'third') {
+      this.camYaw = angToOrb + Math.PI;
+      this.camPitch = 0.06;
+      this.camDist = Math.max(this.camDist, 14.8);
+    }
+
+    if (this.holoBannerTxt) {
+      this.holoBannerTxt.innerHTML = '✨ Bản Đồ Ảo trên Trụ Quảng Trường — <b>Click trực tiếp vào 1 trong 5 Vùng Không Gian 3D</b> để mở vòng tròn phép thuật (3 giây)!';
+    }
+    this.holoBannerEl?.classList.remove('hidden');
+    this._showToast('🗺 Bản Đồ Ảo 3D đã hiện trên Trụ Quảng Trường! Hãy click vào 1 trong 5 Vùng Không Gian!');
+  }
+
+  _closePlazaHoloMap() {
+    if (this.holoMap) {
+      this.holoMap.active = false;
+      this.holoMap.setHovered(null);
+    }
+    this.holoBannerEl?.classList.add('hidden');
+    if (this.renderer?.domElement) this.renderer.domElement.style.cursor = '';
+  }
+
+  /**
+   * Clicking ANY 3D Holographic Kingdom Region spawns a dramatic 3-SECOND ANIME MAGIC TELEPORT CIRCLE
+   * right around & beneath the Player's feet, levitating them & counting down 3 → 2 → 1 → Teleport!
+   */
+  _begin3SecondTeleport(kingdomId, holoWorldPos = null, doTravel = true) {
+    if (this.teleportLock) return;
+    const el = ELEMENTS[kingdomId];
+    if (!el) return;
+
+    this.teleportLock = true;
+    this.teleportLevitation = 0;
+    this.isSitting = false;
+    this.isFlying = false;
+    if (this.wingGroup) this.wingGroup.visible = false;
+
+    // Aim hero in dramatic channeling stance
+    const angToOrb = Math.atan2(-this.playerPos.x, -this.playerPos.z);
+    this.playerFacing = angToOrb;
+    this.attackAnim = 3.0;
+    this.attackAnimMax = 3.0;
+    this.skillAnimType = 'channel';
+    this.orbSpinBoost = 9.0;
+    this.cameraShake = 0.25;
+
+    if (this.astralOrbMesh?.material) {
+      this.astralOrbMesh.material.emissive.setHex(el.colorHex);
+      this.astralOrbMesh.material.emissiveIntensity = 2.6;
+    }
+
+    soundEngine.playTeleportChargeSFX(el.id);
+
+    let lastSec = -1;
+    spawn3SecondTeleportCircle({
+      scene: this.scene,
+      vfxEffects: this.vfxEffects,
+      playerPosRef: this.playerPos,
+      holoNodeWorldPos: holoWorldPos,
+      element: el,
+      duration: 3.0,
+      onTick: (sec, p) => {
+        this.teleportLevitation = Math.sin(p * Math.PI) * 0.65;
+        if (sec !== lastSec && sec > 0) {
+          lastSec = sec;
+          const msg = `✦ Vòng Tròn Phép Thuật ${el.kingdom.shortName} đang tụ lực — Dịch chuyển sau ${sec} giây...`;
+          if (this.holoBannerTxt) this.holoBannerTxt.innerHTML = `<b>${msg}</b>`;
+          this._showToast(msg);
+        }
+      },
+      onComplete: () => {
+        this.teleportLock = false;
+        this.teleportLevitation = 0;
+        this.orbSpinBoost = 1.0;
+        if (this.astralOrbMesh?.material) {
+          this.astralOrbMesh.material.emissive.setHex(0x38bdf8);
+          this.astralOrbMesh.material.emissiveIntensity = 0.72;
+        }
+        if (doTravel) {
+          this._closePlazaHoloMap();
+          this.travelToRegion(kingdomId);
+        }
+      }
     });
   }
 
@@ -2487,6 +2737,15 @@ export class HolyCapital3DScene {
     if (this.hudGoldTxt) this.hudGoldTxt.textContent = `🪙 ${this.playerGold}`;
   }
 
+  _refreshEnvHUD() {
+    if (!this.envSystem) return;
+    const icon = this.envSystem.timeOfDayLabel.split(' ')[0];
+    if (this.hudClockTxt) this.hudClockTxt.textContent = `${icon} ${this.envSystem.formattedClock}`;
+    if (this.hudSeasonTxt) this.hudSeasonTxt.textContent = this.envSystem.season.icon;
+    if (this.hudWeatherTxt) this.hudWeatherTxt.textContent = this.envSystem.weather.icon;
+    this._syncGoldHUD();
+  }
+
   _openMarketTradeModal(category = 'produce') {
     if (!this.wardrobeModal || !this.wardrobeBody) return;
     const catMeta = {
@@ -2503,6 +2762,16 @@ export class HolyCapital3DScene {
       { id: 'tomato', name: 'Cà Chua Đỏ', icon: '🍅', buy: 42, sell: 38, cat: 'produce' },
       { id: 'cucumber', name: 'Dưa Leo Mát', icon: '🥒', buy: 38, sell: 34, cat: 'produce' },
       { id: 'pumpkin', name: 'Bí Đỏ Phép', icon: '🎃', buy: 55, sell: 50, cat: 'produce' },
+      { id: 'watermelon', name: 'Dưa Hấu Ngọt', icon: '🍉', buy: 52, sell: 48, cat: 'produce' },
+      { id: 'strawberry', name: 'Dâu Tây Mọng', icon: '🍓', buy: 50, sell: 45, cat: 'produce' },
+      { id: 'grape', name: 'Nho Tím Giàn', icon: '🍇', buy: 58, sell: 52, cat: 'produce' },
+      { id: 'apple', name: 'Táo Đỏ Vườn', icon: '🍎', buy: 46, sell: 42, cat: 'produce' },
+      { id: 'orange', name: 'Cam Vàng Ngọt', icon: '🍊', buy: 48, sell: 44, cat: 'produce' },
+      { id: 'peach', name: 'Đào Hồng Tiên', icon: '🍑', buy: 55, sell: 50, cat: 'produce' },
+      { id: 'sunflower', name: 'Hoa Hướng Dương', icon: '🌻', buy: 44, sell: 40, cat: 'produce' },
+      { id: 'lavender', name: 'Hoa Oải Hương', icon: '🪻', buy: 48, sell: 44, cat: 'produce' },
+      { id: 'rose', name: 'Hoa Hồng Đỏ', icon: '🌹', buy: 50, sell: 46, cat: 'produce' },
+      { id: 'tulip', name: 'Hoa Tulip Đa Sắc', icon: '🌷', buy: 46, sell: 42, cat: 'produce' },
       { id: 'fish', name: 'Cá Hải Đô Tươi', icon: '🐟', buy: 60, sell: 48, cat: 'fish' },
       { id: 'meat', name: 'Thịt Nướng Thảo Nguyên', icon: '🥩', buy: 70, sell: 55, cat: 'meat' }
     ];
@@ -2556,6 +2825,78 @@ export class HolyCapital3DScene {
         soundEngine.playCoinSFX();
         this._showToast(`🪙 Đã bán thành công +${price} Vàng!`);
         this._openMarketTradeModal(category);
+      });
+    });
+  }
+
+  /**
+   * Real Interactive 3D Storage Vault / Kho Chứa Đồ Modal:
+   * Deposit & withdraw crops, fruits, flowers, fish & meat between Hero Backpack and Storage Chests!
+   */
+  _openStorageVaultModal() {
+    if (!this.wardrobeModal || !this.wardrobeBody) return;
+    const goods = [
+      { id: 'rice', name: 'Lúa Chín Vàng', icon: '🌾' },
+      { id: 'carrot', name: 'Cà Rốt', icon: '🥕' },
+      { id: 'radish', name: 'Củ Cải', icon: '🌱' },
+      { id: 'potato', name: 'Khoai Tây', icon: '🥔' },
+      { id: 'tomato', name: 'Cà Chua', icon: '🍅' },
+      { id: 'cucumber', name: 'Dưa Leo', icon: '🥒' },
+      { id: 'pumpkin', name: 'Bí Đỏ', icon: '🎃' },
+      { id: 'watermelon', name: 'Dưa Hấu', icon: '🍉' },
+      { id: 'strawberry', name: 'Dâu Tây', icon: '🍓' },
+      { id: 'grape', name: 'Nho Tím', icon: '🍇' },
+      { id: 'apple', name: 'Táo Đỏ', icon: '🍎' },
+      { id: 'orange', name: 'Cam Vàng', icon: '🍊' },
+      { id: 'peach', name: 'Đào Hồng', icon: '🍑' },
+      { id: 'sunflower', name: 'Hoa Hướng Dương', icon: '🌻' },
+      { id: 'lavender', name: 'Hoa Oải Hương', icon: '🪻' },
+      { id: 'rose', name: 'Hoa Hồng', icon: '🌹' },
+      { id: 'tulip', name: 'Hoa Tulip', icon: '🌷' },
+      { id: 'fish', name: 'Cá Hải Đô', icon: '🐟' },
+      { id: 'meat', name: 'Thịt Nướng', icon: '🥩' }
+    ];
+    this.wardrobeTitle.textContent = '📦 KHO CHỨA ĐỒ & RƯƠNG BẢO QUẢN VẬT PHẨM 3D';
+    this.wardrobeBody.innerHTML = `
+      <div class="life-stat-banner">
+        <span>🎒 Chuyển đổi linh hoạt Nông sản, Trái cây, Hoa, Cá & Thịt giữa <b>Túi Đồ</b> và <b>Kho Chứa Đồ</b>!</span>
+      </div>
+      <div class="wardrobe-grid">
+        ${goods.map((g) => {
+          const bag = this.inventory[g.id] || 0;
+          const box = this.storageVault[g.id] || 0;
+          return `
+            <div class="outfit-card" style="--c:#f5c542;cursor:default;">
+              <strong>${g.icon} ${g.name}</strong>
+              <small>Túi đồ: <b>${bag}</b> • Trong Kho: <b style="color:#fde047">${box}</b></small>
+              <div style="display:flex;gap:6px;margin-top:6px;">
+                <button class="env-chip-btn" data-store-in="${g.id}" style="flex:1;padding:5px 8px;font-size:11.5px;" ${bag <= 0 ? 'disabled style="opacity:0.4;flex:1;padding:5px 8px;"' : ''}>Cất (+1)</button>
+                <button class="env-chip-btn" data-store-out="${g.id}" style="flex:1;padding:5px 8px;font-size:11.5px;" ${box <= 0 ? 'disabled style="opacity:0.4;flex:1;padding:5px 8px;"' : ''}>Lấy (+1)</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    this.wardrobeModal.classList.remove('hidden');
+    this.wardrobeBody.querySelectorAll('[data-store-in]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const id = b.dataset.storeIn;
+        if ((this.inventory[id] || 0) <= 0) return;
+        this.inventory[id] -= 1;
+        this.storageVault[id] = (this.storageVault[id] || 0) + 1;
+        soundEngine.playUIClick();
+        this._openStorageVaultModal();
+      });
+    });
+    this.wardrobeBody.querySelectorAll('[data-store-out]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const id = b.dataset.storeOut;
+        if ((this.storageVault[id] || 0) <= 0) return;
+        this.storageVault[id] -= 1;
+        this.inventory[id] = (this.inventory[id] || 0) + 1;
+        soundEngine.playUIClick();
+        this._openStorageVaultModal();
       });
     });
   }
@@ -2859,18 +3200,27 @@ export class HolyCapital3DScene {
       if (!c.isSprite) c.mesh.rotation.y += dt * 1.1;
     }
 
-    // Monumental Central Crystal Astral Orb & 3 Interlocking Astrolabe Rings
+    // Monumental Central Crystal Astral Orb & 3 Interlocking Astrolabe Rings (Hyper-spin on Magic Beam strike!)
     if (this.astralOrbRings && this.astralOrbRings.length >= 3) {
-      this.astralOrbRings[0].rotation.x = t * 0.55;
-      this.astralOrbRings[0].rotation.y = t * 0.35;
-      this.astralOrbRings[1].rotation.y = -t * 0.65;
-      this.astralOrbRings[1].rotation.z = t * 0.42;
-      this.astralOrbRings[2].rotation.x = -t * 0.38;
-      this.astralOrbRings[2].rotation.z = -t * 0.52;
+      const sp = this.orbSpinBoost || 1.0;
+      this.astralOrbRings[0].rotation.x += dt * 0.55 * sp;
+      this.astralOrbRings[0].rotation.y += dt * 0.35 * sp;
+      this.astralOrbRings[1].rotation.y -= dt * 0.65 * sp;
+      this.astralOrbRings[1].rotation.z += dt * 0.42 * sp;
+      this.astralOrbRings[2].rotation.x -= dt * 0.38 * sp;
+      this.astralOrbRings[2].rotation.z -= dt * 0.52 * sp;
     }
     if (this.astralOrbMesh) {
       const pulse = 1 + Math.sin(t * 2.4) * 0.045;
       this.astralOrbMesh.scale.setScalar(pulse);
+    }
+
+    // Floating 3D Holographic World Map projected directly above the Plaza Pillar!
+    if (this.holoMap) {
+      if (this.holoMap.active && !this.teleportLock && Math.hypot(this.playerPos.x, this.playerPos.z) > 36) {
+        this._closePlazaHoloMap();
+      }
+      this.holoMap.update(dt, t, this.camYaw);
     }
 
     // Swaying realistic lush trees & palms (amplified dynamically by Weather Wind Strength!)
@@ -3048,7 +3398,7 @@ export class HolyCapital3DScene {
     let moveX = 0;
     let moveZ = 0;
 
-    if (!modalOpen && this.introPanTimer <= 0.6) {
+    if (!modalOpen && !this.teleportLock && this.introPanTimer <= 0.6) {
       if (this.keys['w'] || this.keys['arrowup']) moveZ -= 1;
       if (this.keys['s'] || this.keys['arrowdown']) moveZ += 1;
       if (this.keys['a'] || this.keys['arrowleft']) moveX -= 1;
@@ -3100,9 +3450,9 @@ export class HolyCapital3DScene {
     const extraBlockCheck = (nx, nz, footY) => {
       const distFromCenter = Math.hypot(nx, nz);
       if (this.currentRegion === 'capital') {
-        // City Wall solid up to y=26m (can fly cleanly OVER the walls when isFlying!)
-        const inCityWall = footY < 26 && footY > -0.5 && distFromCenter > 913 && distFromCenter < 927 && Math.abs(nx) > 84 && Math.abs(nz) > 84;
-        return distFromCenter > 1635 || inCityWall;
+        // City Wall solid up to y=26m (can walk cleanly through all 4 Monumental City Gates at |x|<15 or |z|<15, or fly over!)
+        const inCityWall = footY < 26 && footY > -0.5 && distFromCenter > 913 && distFromCenter < 927 && Math.abs(nx) > 15 && Math.abs(nz) > 15;
+        return distFromCenter > 2245 || inCityWall;
       }
       if (this.activeKingdom) {
         if (distFromCenter > this.activeKingdom.boundaryRadius) return true;
@@ -3207,6 +3557,9 @@ export class HolyCapital3DScene {
     }
 
     this.playerRig.group.position.copy(this.playerPos);
+    if (this.teleportLock && this.teleportLevitation > 0) {
+      this.playerRig.group.position.y += this.teleportLevitation;
+    }
     this.playerRig.group.rotation.y = this.playerFacing;
     this.playerRig.group.rotation.x = 0;
 
@@ -3413,6 +3766,13 @@ export class HolyCapital3DScene {
     }
 
     const target = new THREE.Vector3(this.playerPos.x, this.playerPos.y + 1.65, this.playerPos.z);
+    // When the Floating 3D Holographic Map is active above the Plaza Pillar, gracefully lift gaze to frame
+    // BOTH the Hero (+ 3-Second Magic Circle at feet) AND all 5 Clickable 3D Kingdom Nodes above the Pillar!
+    const lookTarget = target.clone();
+    if (this.holoMap?.active && this.currentRegion === 'capital') {
+      lookTarget.lerp(new THREE.Vector3(0, 9.2, 0), 0.56);
+    }
+
     const camX = target.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
     const camY = Math.max(this.playerPos.y + 0.6, target.y + Math.sin(this.camPitch) * this.camDist + 0.45);
     const camZ = target.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
@@ -3430,7 +3790,7 @@ export class HolyCapital3DScene {
       this.camera.position.x += (Math.random() - 0.5) * amp;
       this.camera.position.y += (Math.random() - 0.5) * amp;
     }
-    this.camera.lookAt(target);
+    this.camera.lookAt(lookTarget);
   }
 
   _updateVFX(dt) {
@@ -3456,7 +3816,10 @@ export class HolyCapital3DScene {
       !this.dialogueModal.classList.contains('hidden') ||
       !this.codexModal.classList.contains('hidden') ||
       !this.worldMapModal.classList.contains('hidden') ||
-      !this.wardrobeModal?.classList.contains('hidden')
+      !this.wardrobeModal?.classList.contains('hidden') ||
+      this.holoMap?.active ||
+      this.orbBeamInProgress ||
+      this.teleportLock
     ) {
       this.interactPromptEl.classList.add('hidden');
       return;
