@@ -889,7 +889,7 @@ export function buildDetailedAnimeCharacter({
  * Builds ARTISAN GENSHIN-STYLE SCULPTED 3D WEAPONS (Damascus Etched Metal, Curved Bezier Silhouettes,
  * Layered Filigree, Glowing Fresnel Energy Sheaths & Subtle Dark Anime Ink Outlines — ZERO blocky look!)
  */
-export function buildDetailedWeapon3D(element) {
+export function buildDetailedWeapon3D(element, { fireStone = true } = {}) {
   const g = new THREE.Group();
   const damascusTex = createWeaponDamascusTexture(
     element.weaponClass === 'staff' ? 0x5c3e26 : element.weaponClass === 'hammer' ? 0x6b4728 : 0x26242c,
@@ -1149,6 +1149,32 @@ export function buildDetailedWeapon3D(element) {
     crestCore.position.y = 1.68;
     g.add(crestCore);
   } else if (element.weaponClass === 'bow') {
+    g.name = fireStone ? 'thai-duong-than-cung' : 'xich-phuong-cung';
+    // The unbound bow has lacquered limbs and an empty brass setting.
+    if (!fireStone) {
+      const lacquer = new THREE.MeshStandardMaterial({ color: 0xa12b29, metalness: 0.26, roughness: 0.42 });
+      for (const side of [-1, 1]) {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.17, side*0.42, 0),
+          new THREE.Vector3(0.11, side*0.72, 0), new THREE.Vector3(-0.12, side*1.02, 0)
+        ]);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(curve,18,0.048,8),lacquer));
+        for (let i=0;i<3;i++) {
+          const feather = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), i === 0 ? goldMat : lacquer);
+          feather.position.set(0.21-i*0.04,side*(0.53+i*0.15),0);
+          feather.scale.set(0.42,1.6,0.32);
+          feather.rotation.z = -side*0.52;
+          g.add(feather);
+        }
+      }
+      const string = new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.009,2.04,5),goldMat);
+      string.position.x = -0.12;
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.065,0.36,10),darkMetal);
+      const setting = new THREE.Mesh(new THREE.TorusGeometry(0.11,0.022,6,20),goldMat);
+      setting.position.x = 0.12;
+      g.add(grip, string, setting);
+      return batchRigid(g);
+    }
     // 4. NGŨ HỎA SƠN THÁI DƯƠNG THẦN CUNG — Sculpted Recurve Phoenix-Wing Warbow + Flaming Solar Arrow!
     const lavaGlow = new THREE.MeshStandardMaterial({ color: 0xff8c00, emissive: 0xff3b00, emissiveIntensity: 1.6, roughness: 0.16 });
 
@@ -1180,11 +1206,11 @@ export function buildDetailedWeapon3D(element) {
       }
     });
 
-    const coreRuby = new THREE.Mesh(new THREE.OctahedronGeometry(0.125, 1), gemMat);
-    coreRuby.scale.set(0.9, 1.38, 0.72);
-    coreRuby.position.set(0.08, 0, 0);
+    const coreRuby = makeJewel(0xff280c,0.24);
+    coreRuby.name = 'thai-duong-viem-tinh';
+    coreRuby.position.set(0.22, 0.08, 0);
     const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.015, 8, 28), goldMat);
-    coreRing.position.set(0.08, 0, 0);
+    coreRing.position.set(0.22, 0.08, 0);
 
     const flameString = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 2.22, 8), lavaGlow);
     flameString.position.set(-0.08, 0, 0);
@@ -1199,7 +1225,7 @@ export function buildDetailedWeapon3D(element) {
     arrowAura.scale.set(2.2, 0.8, 0.8);
     arrowAura.position.set(0.86, 0, 0);
     g.add(coreRuby, coreRing, flameString, solarArrow, arrowTip, arrowAura);
-    g.position.y = 0.56;
+    return batchRigid(g, [coreRuby]);
   } else if (element.weaponClass === 'hammer') {
     // 5. ĐẤT MẸ THÁI CỔ THẦN CHÙY — Sculpted Carved Sandstone & Bronze Relic Warhammer + Glowing Earth Cracks & Oasis Sashes!
     const shaftPts = [

@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Cinzel+Decorative:wght@700;900&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="./assets/main-JDeEVUUX.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/skillVFX-BIjvbVJd.js">
-  <link rel="stylesheet" crossorigin href="./assets/main-Ch9zzfY5.css">
+  <script type="module" crossorigin src="./assets/main-CXOnUgf3.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/skillVFX-BTv7uPG7.js">
+  <link rel="stylesheet" crossorigin href="./assets/main-BFuLgvHq.css">
 </head>
 <body>
   <div id="app">
@@ -32,6 +32,7 @@
         <h1 class="game-logo">NGŨ HÀNH KHỞI NGUYÊN</h1>
         <p class="title-sub">Hành Trình Năm Viên Đá Thần Đẩy Lùi Thế Lực Hắc Ám</p>
         <div class="title-actions">
+          <button id="btn-continue" class="btn-primary-gold hidden" type="button">Tiếp tục</button>
           <button id="btn-start-game" class="btn-primary-gold">
             <span class="btn-glow"></span>
             <span>BẮT ĐẦU HÀNH TRÌNH</span>
@@ -40,7 +41,7 @@
             Vào thẳng Chọn Nhân Vật
           </button>
         </div>
-        <p class="title-hint">Khuyên bật âm thanh để thưởng thức nhạc nền & đoạn phim mở đầu thời nguyên thủy</p>
+        <p class="title-hint" data-save-status>Tiến trình được lưu tự động trên trình duyệt này</p>
       </div>
     </section>
 
@@ -174,10 +175,16 @@
         <div class="quest-box" id="quest-box">
           <div class="quest-header">
             <span class="quest-diamond">◆</span>
-            <span>NHIỆM VỤ CHÍNH TUYẾN</span>
+            <span>VIÊN ĐÁ LỬA</span><span id="quest-counter"></span>
           </div>
           <div class="quest-title" id="quest-title"></div>
           <ul class="quest-steps" id="quest-steps"></ul>
+          <div class="quest-route">
+            <button id="quest-guide" type="button">Đến gần mục tiêu</button>
+            <span id="quest-distance"></span>
+          </div>
+          <div id="quest-item"></div>
+          <div class="save-state" data-save-status></div>
         </div>
       </div>
 
@@ -318,6 +325,6 @@
     <!-- Fullscreen Transition Curtain -->
     <div id="transition-curtain" class="transition-curtain"></div>
   </div>
-
+
 </body>
 </html>

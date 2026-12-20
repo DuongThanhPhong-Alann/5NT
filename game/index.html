@@ -29,6 +29,7 @@
         <h1 class="game-logo">NGŨ HÀNH KHỞI NGUYÊN</h1>
         <p class="title-sub">Hành Trình Năm Viên Đá Thần Đẩy Lùi Thế Lực Hắc Ám</p>
         <div class="title-actions">
+          <button id="btn-continue" class="btn-primary-gold hidden" type="button">Tiếp tục</button>
           <button id="btn-start-game" class="btn-primary-gold">
             <span class="btn-glow"></span>
             <span>BẮT ĐẦU HÀNH TRÌNH</span>
@@ -37,7 +38,7 @@
             Vào thẳng Chọn Nhân Vật
           </button>
         </div>
-        <p class="title-hint">Khuyên bật âm thanh để thưởng thức nhạc nền & đoạn phim mở đầu thời nguyên thủy</p>
+        <p class="title-hint" data-save-status>Tiến trình được lưu tự động trên trình duyệt này</p>
       </div>
     </section>
 
@@ -171,10 +172,16 @@
         <div class="quest-box" id="quest-box">
           <div class="quest-header">
             <span class="quest-diamond">◆</span>
-            <span>NHIỆM VỤ CHÍNH TUYẾN</span>
+            <span>VIÊN ĐÁ LỬA</span><span id="quest-counter"></span>
           </div>
           <div class="quest-title" id="quest-title"></div>
           <ul class="quest-steps" id="quest-steps"></ul>
+          <div class="quest-route">
+            <button id="quest-guide" type="button">Đến gần mục tiêu</button>
+            <span id="quest-distance"></span>
+          </div>
+          <div id="quest-item"></div>
+          <div class="save-state" data-save-status></div>
         </div>
       </div>
 

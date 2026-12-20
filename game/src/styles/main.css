@@ -2719,3 +2719,39 @@ html, body, #app {
 .holomap-banner b {
   color: #fde047;
 }
+
+/* The story tracker is also the navigation control on touch screens. */
+.quest-box { pointer-events: auto; }
+#quest-counter { margin-left: auto; color: #ffe5a5; }
+.quest-route { display: flex; align-items: center; gap: 9px; margin-top: 9px; }
+#quest-guide {
+  background: linear-gradient(135deg, #ffdf8b, #efb948);
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #25180d;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+#quest-distance { color: #ffdfa4; font-size: 11px; white-space: nowrap; }
+#quest-item, .save-state { font-size: 10.5px; line-height: 1.4; margin-top: 6px; }
+#quest-item { color: #ffc6a3; }
+.save-state { color: #aac7d8; }
+.dialogue-actions { gap: 7px; flex-wrap: wrap; }
+.dialogue-box { max-height: 90dvh; overflow-y: auto; }
+#btn-continue { white-space: normal; }
+@media (max-width: 860px), (max-height: 540px) {
+  .hud-top-left:has(.quest-box.mobile-open) { z-index: 19; }
+  .quest-box.mobile-open { max-height: calc(100dvh - 132px); overflow: auto; }
+  .dialogue-next-btn { font-size: 12px; padding: 8px 12px; }
+  .dialogue-portrait-wrap { display: none; }
+  .dialogue-speaker-row { flex-wrap: wrap; gap: 4px 10px; margin-bottom: 5px; }
+  .dialogue-role { font-size: 10px; }
+  .title-actions { flex-wrap: wrap; justify-content: center; }
+}
+@media (max-height: 540px) {
+  .dialogue-box { padding: 10px 14px; }
+  .dialogue-text { margin-bottom: 7px; }
+  .title-actions button { font-size: 12px; padding: 9px 14px; }
+}

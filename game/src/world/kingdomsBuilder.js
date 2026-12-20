@@ -1,3 +1,4 @@
+import { FIRE_QUESTS } from '../data/fireQuests.js';
 import { cutVillaStairwell, terrainSampler, terrainGrain, cragGeometry, buildApproach } from './landscape.js';
 import { buildDesertPalmTree, buildRealisticTree } from './natureBuilder.js';
 import { createLocalPhysicsCollector } from './physics3D.js';
@@ -193,6 +194,10 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   const unitCone = hipRoof(1,1,1);
   const unitDome = new THREE.SphereGeometry(0.62, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
 
+  const storySites = kingdomId === 'hoa' ? [
+    ...FIRE_QUESTS.filter(q => q.region === 'hoa' && q.at).map(q => q.at),
+    ...KINGDOM_NPCS.hoa.map(npc => [npc.pos.x,npc.pos.z])
+  ] : [];
   const buildTribalSettlements = ({ wallHex, accentHex, winHex, roofHex, roofDark, useDomeRoof = false, clusters = [] }) => {
     const fMat = new THREE.MeshStandardMaterial({ map: createBuildingFacadeTexture(wallHex, accentHex, winHex), roughness: 0.72 });
     const rMat = new THREE.MeshStandardMaterial({ map: createRoofTileTexture(roofHex, roofDark), roughness: 0.65 });
@@ -209,6 +214,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
           (Math.abs(hx)<11 && hz>-145 && hz<40)) continue;
         if (kingdomId==='tho' && (Math.hypot(hx,hz+30)<54 || Math.hypot(hx+170,hz-100)<44 ||
             Math.hypot(hx-160,hz+150)<46)) continue;
+        if (storySites.some(([x,z]) => Math.hypot(x-hx,z-hz) < 13)) continue;
         if (houses.some(o=>Math.hypot(o.x-hx,o.z-hz)<14.5)) continue;
         const hy = getHeight(hx, hz);
         const w = 8 + rand() * 5.5;
@@ -256,8 +262,9 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     for (let i = 0; i < count; i++) {
       const row = Math.floor(i / 6);
       const col = i % 6;
-      const sx = cx + (col - 2.5) * 10.5;
+      let sx = cx + (col - 2.5) * 10.5;
       const sz = cz + (row - 1) * 14;
+      if (storySites.some(([x,z]) => Math.hypot(x-sx,z-sz) < 4)) sx -= 5;
       const sy = getHeight(sx, sz);
       dummy.position.set(sx, sy + 0.55, sz);
       dummy.rotation.set(0, row % 2 === 0 ? 0 : Math.PI, 0);

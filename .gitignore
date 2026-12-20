@@ -3,3 +3,8 @@
 
 # Vercel local metadata
 .vercel/
+
+# Server credentials
+**/.env
+**/.env.*
+!**/.env.example

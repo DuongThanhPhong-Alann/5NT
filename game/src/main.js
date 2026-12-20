@@ -1,4 +1,6 @@
 import './styles/main.css';
+import { createProgressStore } from './progress/store.js';
+import { FINAL_STEP } from './progress/schema.js';
 import { compactDevice } from './graphics/sceneTools.js';
 import { ELEMENTS } from './data/loreData.js';
 import { IntroCinematic } from './scenes/introCinematic.js';
@@ -129,6 +131,25 @@ function switchScreen(targetKey, onReady) {
 
 // Instantiate the 3 Core Stages of the Game Flow!
 let worldScene = null;
+const progress = createProgressStore();
+const continueButton = document.getElementById('btn-continue');
+progress.ready.then(() => {
+  const save = progress.current;
+  if (!save) return;
+  continueButton.textContent = 'Tiếp tục · ' + save.name + ' · ' + save.completed + '/' + FINAL_STEP;
+  continueButton.classList.remove('hidden');
+});
+continueButton.addEventListener('click', () => {
+  const save = progress.current;
+  const el = ELEMENTS[save.elementId];
+  soundEngine.init();
+  soundEngine.playUIClick();
+  startWorldFlow({
+    name: save.name, elementId: el.id, element: el, useAltGender: save.alt,
+    gender: save.alt ? el.altGender : el.primaryGender,
+    weaponTier: save.weaponTier, weapon: el.weapons[save.weaponTier - 1]
+  });
+});
 
 const selectScene = new CharacterSelectScene({
   onReplayIntro: () => startIntroFlow(),
@@ -148,16 +169,20 @@ function startIntroFlow() {
   });
 }
 
-function startCharacterSelectFlow() {
+async function startCharacterSelectFlow() {
+  await progress.ready;
+  selectScene.fireUnlocked = progress.current?.completed === FINAL_STEP;
   switchScreen('select', () => {
     selectScene.start();
   });
 }
 
-function startWorldFlow(heroData) {
+async function startWorldFlow(heroData) {
+  await progress.ready;
   switchScreen('world', () => {
     if (!worldScene) {
       worldScene = new HolyCapital3DScene({
+        progress,
         onChangeHero: () => startCharacterSelectFlow(),
         onReplayIntro: () => startIntroFlow()
       });

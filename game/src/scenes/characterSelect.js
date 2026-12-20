@@ -118,7 +118,8 @@ export class CharacterSelectScene {
       const el = ELEMENTS[this.selectedElement];
       const defaultN = this.useAltGender ? el.altDefaultName : el.defaultName;
       const heroName = this.nameInput.value.trim() || defaultN;
-      const weaponObj = el.weapons[this.selectedWeaponTier - 1] || el.weapons[4];
+      const tier = el.id === 'hoa' ? (this.fireUnlocked ? 5 : Math.min(4, this.selectedWeaponTier)) : this.selectedWeaponTier;
+      const weaponObj = el.weapons[tier - 1];
       this.stop();
       this.onStartWorld({
         name: heroName,
@@ -126,7 +127,7 @@ export class CharacterSelectScene {
         element: el,
         gender: this.useAltGender ? el.altGender : el.primaryGender,
         useAltGender: this.useAltGender,
-        weaponTier: this.selectedWeaponTier,
+        weaponTier: tier,
         weapon: weaponObj
       });
     });
@@ -258,7 +259,9 @@ export class CharacterSelectScene {
         </div>
       `;
     } else if (this.activeTab === 'weapons') {
-      const currentW = el.weapons[this.selectedWeaponTier - 1];
+      const locked = el.id === 'hoa' && !this.fireUnlocked;
+      const activeTier = el.id === 'hoa' && this.fireUnlocked ? 5 : locked ? Math.min(this.selectedWeaponTier, 4) : this.selectedWeaponTier;
+      const currentW = el.weapons[activeTier - 1];
       this.inspectorBody.innerHTML = `
         <div class="insp-section">
           <div class="insp-kicker" style="color:${el.color}">${el.weaponType} • 5 Cấp Độ Tiến Hóa</div>
@@ -268,8 +271,8 @@ export class CharacterSelectScene {
           </div>
           <div class="weapon-tier-selector">
             ${el.weapons.map((w) => `
-              <button class="tier-btn ${w.tier === this.selectedWeaponTier ? 'active' : ''}" data-tier="${w.tier}" style="--c:${el.color}">
-                Bậc ${w.tier}
+              <button class="tier-btn ${w.tier === activeTier ? 'active' : ''}" data-tier="${w.tier}" ${locked && w.tier === 5 ? 'disabled' : ''} style="--c:${el.color}">
+                ${locked && w.tier === 5 ? '🔒 ' : ''}Bậc ${w.tier}
               </button>
             `).join('')}
           </div>
@@ -279,6 +282,7 @@ export class CharacterSelectScene {
               <span class="rarity-tag">${currentW.rarity}</span>
             </div>
             <p>${currentW.desc}</p>
+            ${locked ? '<p>Hoàn thành 20 nhiệm vụ Viên Đá Lửa để khảm Thái Dương Viêm Tinh và mở cung bậc 5.</p>' : ''}
           </div>
         </div>
 

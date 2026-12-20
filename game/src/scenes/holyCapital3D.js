@@ -1,3 +1,4 @@
+import { FireCampaign } from './fireCampaign.js';
 import { astralGlass, buildFountainDetails, contactShadow, decorateStall, plazaMosaic } from '../world/sanctumDetails.js';
 import { makeJewel } from '../world/characterDetails.js';
 import { compactDevice, pixelRatio, batchRigid, releaseObject, registerDetails } from '../graphics/sceneTools.js';
@@ -207,8 +208,14 @@ function createPortalVortexShader(colorHex) {
   });
 }
 
+const outfitById = new Map([
+  ...Object.values(HERO_EXCLUSIVE_OUTFITS), ...Object.values(ROYAL_OUTFITS),
+  ...ACADEMY_OUTFITS, ...ELEMENT_ORDER.flatMap(id => ELEMENT_OUTFITS[id])
+].map(outfit => [outfit.id, outfit]));
+
 export class HolyCapital3DScene {
-  constructor({ onChangeHero, onReplayIntro }) {
+  constructor({ onChangeHero, onReplayIntro, progress }) {
+    this.progress = progress;
     this.onChangeHero = onChangeHero;
     this.onReplayIntro = onReplayIntro;
 
@@ -388,6 +395,7 @@ export class HolyCapital3DScene {
 
     this._initThree();
     this._buildHolyCapitalWorld();
+    this.campaign = new FireCampaign(this);
     this._updateZoneStreaming(true);
     this._bindEvents();
 
@@ -925,15 +933,16 @@ export class HolyCapital3DScene {
       isLightTribe: !!of.isLightTribe,
       isFemale,
       isHero: true,
-      showStone: true,
+      showStone: el.id !== 'hoa',
       elementHexStr: el.color
     });
 
     // Attach Sculpted 3D PBR Signature Weapon to right hand
-    const weaponMesh = buildDetailedWeapon3D(el);
+    const weaponMesh = buildDetailedWeapon3D(el, { fireStone: this.campaign.forged });
     weaponMesh.position.set(0, -0.60, 0.14);
     weaponMesh.rotation.set(el.id === 'kim' ? 1.88 : 0.46, 0.18, -0.32);
     this.playerRig.weapon = weaponMesh;
+    this.playerRig.fireStone = weaponMesh.getObjectByName('thai-duong-viem-tinh');
     this.playerRig.rightArm.add(weaponMesh);
 
     // Contact shadow and thin elemental inlay
@@ -1038,6 +1047,7 @@ export class HolyCapital3DScene {
     const canvas = this.renderer.domElement;
     canvas.addEventListener('webglcontextlost', e => {
       e.preventDefault();
+      this._saveProgress();
       this.contextLost = true;
       this._resetInput();
       cancelAnimationFrame(this.rafId);
@@ -1052,7 +1062,9 @@ export class HolyCapital3DScene {
       if (this.running && !document.hidden) this._loop();
     });
     window.addEventListener('blur', () => this._resetInput());
+    window.addEventListener('pagehide', () => this._saveProgress());
     document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this._saveProgress();
       if (!this.running) return;
       cancelAnimationFrame(this.rafId);
       this._resetInput();
@@ -1542,7 +1554,8 @@ export class HolyCapital3DScene {
    * Seamless 3D Teleportation between Thánh Đô Nguyên Tố (50x), Hoàng Cung (20 Phòng),
    * Tư Dinh Nhân Vật Chính & ANY of the 5 Kingdoms (100x)!
    */
-  travelToRegion(regionId, spot = null) {
+  travelToRegion(regionId, spot = null, restore = null) {
+    if (this.travelling) return;
     if (this.currentRegion === regionId && this.running && !spot) {
       this._closeWorldMap();
       this._closeWardrobe();
@@ -1563,11 +1576,13 @@ export class HolyCapital3DScene {
     // Instant in-region fast travel (e.g. Plaza <-> Palace Gate <-> Market <-> Academy <-> Farms in Thánh Đô!)
     if (this.currentRegion === regionId && this.running && spot) {
       this._placePlayerAtSpot(spot);
+      this._saveProgress();
       return;
     }
 
     this.curtainEl.classList.add('active');
-    setTimeout(() => {
+    this.travelling = true;
+    this.travelTimer = setTimeout(() => {
       // Dispose previous dynamically built Kingdom if leaving one
       if (this.activeKingdom) {
         releaseObject(this.activeKingdom.root, new Set([this.sharedWaterMat]));
@@ -1645,8 +1660,12 @@ export class HolyCapital3DScene {
         }
       }
 
+      if (restore) this._restorePosition(restore);
+      this.travelling = false;
+      this.campaign.refresh();
       this._updateZoneStreaming();
-      this.introPanTimer = spot || this.isPhone ? 0 : 1.6;
+      this._saveProgress();
+      this.introPanTimer = restore || spot || this.isPhone || this.dialogueQueue ? 0 : 1.6;
       if (!this.introPanTimer) this._snapCameraImmediate();
       setTimeout(() => this.curtainEl.classList.remove('active'), 160);
     }, 320);
@@ -1930,13 +1949,68 @@ export class HolyCapital3DScene {
     this.worldMapModal.classList.add('hidden');
   }
 
+  _saveProgress(send = true) {
+    if (!this.running || this.travelling || !this.progress || !this.hero) return;
+    const h = this.hero;
+    const flags = Number(this.questState.talkedHerald) + 2 * Number(this.questState.inspectedAltar) +
+      4 * Number(this.questState.resonatedPortal);
+    this.progress.write({
+      version: 1, completed: this.campaign.completed, flags,
+      elementId: h.elementId, name: h.name, alt: !!h.useAltGender, weaponTier: h.weaponTier,
+      outfit: this.selectedOutfit?.id || '', region: this.currentRegion,
+      position: this.playerPos.toArray().map(v => Math.round(v * 1000) / 1000),
+      facing: this.playerFacing, flying: this.isFlying, fruit: this.ateMiracleFruit,
+      inventory: { ...this.inventory }, storageVault: { ...this.storageVault },
+      playerGold: this.playerGold, magicResearchLv: this.magicResearchLv
+    }, send);
+  }
+
+  _restorePosition(save) {
+    const [x,y,z] = save.position;
+    // Load the farm collision data before checking a saved farm position.
+    const previous = this.playerPos.clone();
+    this.playerPos.set(x,y,z);
+    this._updateZoneStreaming();
+    const floor = this.physics.getSupportHeight(x,z,y,this._getGroundHeight(x,z));
+    this.playerPos.y = Math.max(floor,y);
+    if (this.physics.collidesHorizontal(x,z,this.playerPos.y)) {
+      this.playerPos.copy(previous);
+      this._showToast('Điểm lưu bị chắn. Đã trở về điểm đến an toàn.');
+    } else {
+      this.playerFacing = save.facing;
+      this.camYaw = save.facing - Math.PI;
+      this.isFlying = save.flying;
+      this.wingGroup.visible = this.isFlying;
+      this.isGrounded = !this.isFlying && this.playerPos.y <= floor + 0.05;
+      this.btnFlyToggle?.classList.toggle('active-mode', this.isFlying);
+      this.btnMobileFly?.classList.toggle('active-mode', this.isFlying);
+    }
+    this.introPanTimer = 0;
+    this._snapCameraImmediate();
+  }
+
   start(heroData) {
+    const save = this.progress?.current;
+    const resume = save && !heroData.initialDest;
+    this.campaign.completed = save?.completed || 0;
     this.hero = heroData;
-    this.selectedOutfit = null;
-    this.questState = { talkedHerald: false, inspectedAltar: false, resonatedPortal: false };
+    heroData.name = heroData.name.replace(/[<>\x00-\x1f]/g, '').trim().slice(0,24) || heroData.element.defaultName;
+    if (heroData.elementId === 'hoa') {
+      heroData.weaponTier = this.campaign.forged ? 5 : Math.min(4,heroData.weaponTier);
+      heroData.weapon = heroData.element.weapons[heroData.weaponTier-1];
+    }
+    this.selectedOutfit = save?.elementId === heroData.elementId ? outfitById.get(save.outfit) || null : null;
+    if (save) {
+      this.inventory = { ...save.inventory };
+      this.storageVault = { ...save.storageVault };
+      this.magicResearchLv = save.magicResearchLv;
+      this.playerGold = save.playerGold;
+    }
+    const flags = save?.flags || 0;
+    this.questState = { talkedHerald: !!(flags & 1), inspectedAltar: !!(flags & 2), resonatedPortal: !!(flags & 4) };
     this.cooldowns = [0, 0, 0, 0, 0];
     this.currentRegion = 'capital';
-    this.ateMiracleFruit = false;
+    this.ateMiracleFruit = !!save?.fruit;
     this.portalCooldown = 1.5;
     if (this.activeKingdom) {
       releaseObject(this.activeKingdom.root, new Set([this.sharedWaterMat]));
@@ -1990,6 +2064,14 @@ export class HolyCapital3DScene {
     if (heroData.initialCam === 'first') {
       this._toggleCameraMode('first');
     }
+    if (resume && save.region !== 'capital') {
+      this.travelToRegion(save.region, null, save);
+    } else {
+      if (resume) this._restorePosition(save);
+      this.campaign.refresh();
+      this._saveProgress();
+    }
+    this.autosaveTimer = window.setInterval(() => this._saveProgress(), 8000);
     this._updateZoneStreaming(true);
     this._loop();
   }
@@ -2008,6 +2090,10 @@ export class HolyCapital3DScene {
   }
 
   stop() {
+    this._saveProgress();
+    clearInterval(this.autosaveTimer);
+    clearTimeout(this.travelTimer);
+    this.travelling = false;
     this.running = false;
     this.skillMove = null;
     this.orbBeamInProgress = false;
@@ -2049,19 +2135,7 @@ export class HolyCapital3DScene {
   }
 
   _renderQuestUI() {
-    const el = this.hero.element;
-    this.questTitleEl.textContent = 'Ánh Sáng Thức Tỉnh Tại Luminaria Sanctum';
-    const steps = [
-      { done: this.questState.talkedHerald, text: 'Gặp Đại Sứ Tộc Ánh Sáng trước cổng Hoàng Cung 20 Phòng' },
-      { done: this.questState.inspectedAltar, text: 'Cộng hưởng Quả Cầu Pha Lê Trung Tâm (nhấn E hoặc bắn chiêu)' },
-      { done: this.questState.resonatedPortal, text: `Bắn tia phép vào Quả Cầu để đến ${el.kingdom.name}` }
-    ];
-    this.questStepsEl.innerHTML = steps.map((s) => `
-      <li class="${s.done ? 'done' : ''}">
-        <span>${s.done ? '✓' : '○'}</span>
-        <span>${s.text}</span>
-      </li>
-    `).join('');
+    this.campaign.render();
   }
 
   _showToast(msg) {
@@ -2088,7 +2162,7 @@ export class HolyCapital3DScene {
   }
 
   _castSkill(idx) {
-    if (!this.hero || idx < 0 || idx >= 5 || this.cooldowns[idx] > 0) return;
+    if (this.dialogueQueue || this.travelling || !this.hero || idx < 0 || idx >= 5 || this.cooldowns[idx] > 0) return;
     const el = this.hero.element;
     const sk = el.skills[idx];
     if (this.isSitting) this._standUpFromSeat();
@@ -2160,9 +2234,12 @@ export class HolyCapital3DScene {
 
     const icons = ['⚔', '⚡', '✦', '💥', '👑'];
     this._showToast(`${icons[idx]} ${sk.name}`);
+    this.campaign.onSkill(idx, castOrigin);
   }
 
   _triggerInteract(item) {
+    if (this.travelling || this.dialogueQueue) return;
+    if (item.type === 'fire_story') return this.campaign.interact(item);
     soundEngine.playUIClick();
     if (item.type === 'npc') {
       const lines = item.npc.getDialogue(this.hero);
@@ -2228,6 +2305,7 @@ export class HolyCapital3DScene {
       cr.regrowTimer = 24;
       cr.mesh.scale.y = 0.18;
       this.inventory[cr.id] = (this.inventory[cr.id] || 0) + 2;
+      this._saveProgress();
       soundEngine.playHarvestSFX();
       this._showToast(`${cr.icon} Thu hoạch thành công +2 ${cr.name}! Mang về Bếp nấu ăn hoặc bán tại Khu Chợ lấy Vàng!`);
     } else if (item.type === 'market_trade') {
@@ -2295,6 +2373,7 @@ export class HolyCapital3DScene {
     } else if (item.type === 'miracle_fruit') {
       soundEngine.playElementSelect('thuy');
       this.ateMiracleFruit = true;
+      this._saveProgress();
       this._openDialogue(
         'Cây Trái Thần Kì (Miracle Aqua-Fruit)',
         'Bảo Vật Của Đảo Cánh Cổng — Oceana Kingdom',
@@ -2324,9 +2403,27 @@ export class HolyCapital3DScene {
   _renderDialogueStep() {
     if (!this.dialogueQueue) return;
     const { speaker, role, lines, idx, extraAction } = this.dialogueQueue;
-    this.dialogueSpeaker.textContent = speaker;
-    this.dialogueRole.textContent = role;
-    this.dialogueText.textContent = lines[idx];
+    const line = lines[idx];
+    if (typeof line === 'string') {
+      this.dialogueSpeaker.textContent = speaker;
+      this.dialogueRole.textContent = role;
+      this.dialogueText.textContent = line;
+    } else {
+      this.dialogueSpeaker.textContent = line.speaker;
+      this.dialogueRole.textContent = line.role;
+      this.dialogueText.textContent = line.text;
+      this.dialoguePortraitWrap.classList.toggle('hidden', !line.portrait);
+      if (line.portrait) {
+        this.dialoguePortraitImg.src = line.portrait.img;
+        this.dialoguePortraitTag.textContent = line.portrait.tag;
+        this.dialoguePortraitWrap.style.setProperty('--c',line.portrait.color);
+      }
+      if (this.campaign.quest?.prop === 'council') {
+        for (const member of this.campaign.model?.children || []) {
+          member.userData.speakerGem.scale.setScalar(line.id === member.name ? 0.32 : 0.14);
+        }
+      }
+    }
     const isLast = idx >= lines.length - 1;
     this.dialogueActions.innerHTML = `
       ${extraAction ? `<button class="dialogue-teleport-btn" id="btn-dlg-extra">${extraAction.label}</button>` : ''}
@@ -2344,7 +2441,7 @@ export class HolyCapital3DScene {
   }
 
   _advanceDialogue() {
-    if (!this.dialogueQueue) return;
+    if (!this.dialogueQueue || this.dialogueQueue.choosing) return;
     soundEngine.playUIClick();
     this.dialogueQueue.idx++;
     if (this.dialogueQueue.idx >= this.dialogueQueue.lines.length) {
@@ -2437,6 +2534,7 @@ export class HolyCapital3DScene {
   }
 
   _closeWardrobe() {
+    if (!this.wardrobeModal?.classList.contains('hidden')) this._saveProgress();
     this.wardrobeModal?.classList.add('hidden');
   }
 
@@ -2721,12 +2819,6 @@ export class HolyCapital3DScene {
       </div>
     `;
 
-    const allById = new Map();
-    Object.values(HERO_EXCLUSIVE_OUTFITS).forEach((o) => allById.set(o.id, o));
-    Object.values(ROYAL_OUTFITS).forEach((o) => allById.set(o.id, o));
-    ACADEMY_OUTFITS.forEach((o) => allById.set(o.id, o));
-    ELEMENT_ORDER.forEach((eid) => ELEMENT_OUTFITS[eid].forEach((o) => allById.set(o.id, o)));
-
     this.wardrobeBody.innerHTML = `
       <div class="wardrobe-section-title">★ 5 Bộ Độc Quyền Nhân Vật Chính (Protagonist Regalia)</div>
       ${renderCards(Object.values(HERO_EXCLUSIVE_OUTFITS), '#f5c542')}
@@ -2744,10 +2836,11 @@ export class HolyCapital3DScene {
     this.wardrobeModal.classList.remove('hidden');
     this.wardrobeBody.querySelectorAll('.outfit-card').forEach((card) => {
       card.addEventListener('click', () => {
-        const chosen = allById.get(card.dataset.outfitId);
+        const chosen = outfitById.get(card.dataset.outfitId);
         if (!chosen) return;
         this.selectedOutfit = chosen;
         this._spawnHero(this.hero);
+        this._saveProgress();
         soundEngine.playElementSelect(this.hero.elementId);
         this._showToast(`👘 Đã thay trang phục: ${chosen.name}!`);
         this._openWardrobe(); // Refresh active card border
@@ -3038,6 +3131,7 @@ export class HolyCapital3DScene {
         <span>📊 <b>${this.currentFps} FPS</b> (${this.qualityLevel.toUpperCase()})</span>
         <span>🪙 <b>${this.playerGold} Vàng</b> • 🔮 Pháp Thuật Lv.${this.magicResearchLv}</span>
       </div>
+      <p class="quest-title">${this.campaign.relic}</p>
       <div style="font-size:12.5px;color:#fde68a;margin-bottom:12px;">${this._getCurrentNpcActivityText()}</div>
 
       <div class="wardrobe-section-title">🕒 Chu Kỳ Ngày & Đêm (Chạm để chuyển khung giờ)</div>
@@ -3141,10 +3235,16 @@ export class HolyCapital3DScene {
       this._updateZoneStreaming(false);
     }
 
+    const stone = this.playerRig?.fireStone;
+    if (stone) {
+      stone.rotation.y = t*1.4;
+      stone.scale.setScalar(0.238 + 0.016*Math.sin(t*4.6) + Math.max(0,this.attackAnim || 0)*0.08);
+    }
     this._updateWorldAnimations(dt, t);
     this._updatePlayer(dt, t);
     this._updateCamera(dt);
     this._updateVFX(dt);
+    this.campaign.tick(t);
     this._updateInteractables();
     this._updateCooldownUI(dt);
     this._drawMinimap();
@@ -3897,6 +3997,10 @@ export class HolyCapital3DScene {
         bestDist = d;
       }
     }
+    const questTarget = this.campaign.target;
+    if (questTarget && !this.travelling && this.playerPos.distanceTo(questTarget.pos) <= questTarget.radius) {
+      best = questTarget;
+    }
     this.nearestInteractable = best;
     if (best) {
       this.interactLabelEl.textContent = best.label;
@@ -4013,6 +4117,7 @@ export class HolyCapital3DScene {
       ctx.closePath();
       ctx.fill();
       ctx.restore();
+      this.campaign.drawMap(ctx, scale, 0, 0);
     } else if (this.activeKingdom) {
       // 100x Kingdom Radar Minimap centered around Player (shows Wonders, Villages, Farms, Markets, NPCs & Return Portal!)
       const kScale = 0.22;
@@ -4034,6 +4139,7 @@ export class HolyCapital3DScene {
         ctx.fill();
       }
 
+      this.campaign.drawMap(ctx, kScale, this.playerPos.x, this.playerPos.z);
       // Player Arrow locked at radar center
       ctx.save();
       ctx.translate(mid, mid);
