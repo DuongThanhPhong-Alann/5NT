@@ -1,3 +1,6 @@
+import { cutVillaStairwell } from './landscape.js';
+import { registerDetails, splitInstances } from '../graphics/sceneTools.js';
+import { hipRoof } from './sanctumDetails.js';
 import * as THREE from 'three';
 import {
   createCobbleStreetPBR,
@@ -94,11 +97,18 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
   // =========================================================================
   // 1. PAVED URBAN CORE (R = 54.5..915m) + 4 GRAND IMPERIAL HIGHWAYS OUT TO R = 1,620m!
   // =========================================================================
-  const urbanGround = new THREE.Mesh(new THREE.RingGeometry(54.5, 918, 120), cobbleMat);
-  urbanGround.rotation.x = -Math.PI / 2;
-  urbanGround.position.y = -0.02;
-  urbanGround.receiveShadow = true;
-  cityGroup.add(urbanGround);
+  cutVillaStairwell(cobbleMat, 78, -34);
+  // Pave up to the canal banks. The exposed channel between them stays swimmable.
+  for (const [inner,outer] of [[55,445],[465,918]]) {
+    const road = new THREE.RingGeometry(inner,outer,192);
+    const uv = road.attributes.uv;
+    for (let i=0; i<uv.count; i++) uv.setXY(i, uv.getX(i)*outer/440, uv.getY(i)*outer/440);
+    const ground = new THREE.Mesh(road, cobbleMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.02;
+    ground.receiveShadow = true;
+    cityGroup.add(ground);
+  }
 
   // Lush Green Park / Pasture Ground Overlays inside Livestock (SW) & Entertainment (SE) Districts!
   const pastureGround = new THREE.Mesh(
@@ -120,19 +130,25 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
   cityGroup.add(festParkGround);
 
   // 4 Grand Cardinal Highways extending all the way through the 4 City Gates & 10x Outer Farmlands (4.4km long!)
-  [0, Math.PI / 2].forEach((rot) => {
-    const highway = new THREE.Mesh(new THREE.PlaneGeometry(24, 4460), cobbleMat);
-    highway.rotation.x = -Math.PI / 2;
-    highway.rotation.z = rot;
-    highway.position.y = 0.02;
-    highway.receiveShadow = true;
-    cityGroup.add(highway);
-  });
+  // Use metres for the UVs to keep block size consistent along both axes.
+  for (const rot of [0, Math.PI/2, Math.PI, -Math.PI/2]) {
+    for (const [lo,hi] of [[55,445],[465,2230]]) {
+      const geo = new THREE.PlaneGeometry(24, hi-lo);
+      const uv = geo.attributes.uv;
+      for (let i=0; i<uv.count; i++) uv.setXY(i,uv.getX(i)*24/880,uv.getY(i)*(hi-lo)/880);
+      const highway = new THREE.Mesh(geo,cobbleMat);
+      highway.rotation.x = -Math.PI/2;
+      highway.rotation.z = rot;
+      highway.position.set(Math.sin(rot)*(lo+hi)/2,0.02,Math.cos(rot)*(lo+hi)/2);
+      highway.receiveShadow = true;
+      cityGroup.add(highway);
+    }
+  }
 
   // Grand Marble Driveway leading straight to Hero's Capital Villa at (78, -34)
-  const villaDrive = new THREE.Mesh(new THREE.PlaneGeometry(14, 24), marbleMat);
+  const villaDrive = new THREE.Mesh(new THREE.PlaneGeometry(14, 18), marbleMat);
   villaDrive.rotation.x = -Math.PI / 2;
-  villaDrive.position.set(78, 0.03, -20);
+  villaDrive.position.set(78, 0.03, -17);
   villaDrive.receiveShadow = true;
   cityGroup.add(villaDrive);
 
@@ -434,7 +450,7 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
   deskOrb.position.set(0, 1.85, 6);
   acadGroup.add(acadSignFront, acadSignBack, desk, deskOrb);
   cityGroup.add(acadGroup);
-  streamingZones.push({ name: 'academy', group: acadGroup, x: -245, z: 0, radius: 560 });
+  streamingZones.push({ name: 'academy', group: acadGroup, x: -245, z: 0, radius: 125 });
 
   districtInteractables.push({
     id: 'academy_research',
@@ -500,7 +516,7 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
   entSign.rotation.y = -Math.PI * 0.75;
   entGroup.add(entSign);
   cityGroup.add(entGroup);
-  streamingZones.push({ name: 'entertainment', group: entGroup, x: 285, z: 285, radius: 560 });
+  streamingZones.push({ name: 'entertainment', group: entGroup, x: 285, z: 285, radius: 125 });
 
   // =========================================================================
   // 6. KHU CHĂN NUÔI & THẢO NGUYÊN GIA SÚC (SOUTH-WEST, x = -285, z = +285)
@@ -576,7 +592,7 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
   liveSign.rotation.y = Math.PI * 0.75;
   liveGroup.add(liveSign);
   cityGroup.add(liveGroup);
-  streamingZones.push({ name: 'livestock', group: liveGroup, x: -285, z: 285, radius: 560 });
+  streamingZones.push({ name: 'livestock', group: liveGroup, x: -285, z: 285, radius: 125 });
 
   // =========================================================================
   // 7. 540+ INSTANCED ANIME METROPOLIS TOWNHOUSES & RESIDENTIAL WARDS (60 FPS!)
@@ -616,18 +632,19 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
       const d = (9 + rand() * 4.8) * s;
       const rotY = Math.atan2(-x, -z) + (rand() - 0.5) * 0.25;
       housePositions.push({ x, z, w, h, d, rotY, style: i % 4, roof: (i + ri) % 4 });
-      colliders.push({ x, z, r: Math.max(w, d) * 0.52 });
+      colliders.push({ x, z, r: Math.max(w, d) * 0.52, top: h + 5 });
     }
   });
 
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
-  const unitRoof = new THREE.ConeGeometry(0.78, 1, 4);
-  unitRoof.rotateY(Math.PI / 4);
+  const unitRoof = hipRoof(1,1,1);
   for (let st = 0; st < 4; st++) {
     const batch = housePositions.filter((hp) => hp.style === st);
     const bodyIM = new THREE.InstancedMesh(unitBox, facadeMats[st], batch.length);
     const roofIM = new THREE.InstancedMesh(unitRoof, roofMats[st], batch.length);
-    bodyIM.receiveShadow = true;
+    bodyIM.castShadow = bodyIM.receiveShadow = roofIM.castShadow = true;
+    const trimIM = new THREE.InstancedMesh(unitBox, woodMat, batch.length * 3);
+    const chimneyIM = new THREE.InstancedMesh(unitBox, wallStoneMat, batch.length);
     batch.forEach((hp, idx) => {
       dummy.position.set(hp.x, hp.h / 2, hp.z);
       dummy.rotation.set(0, hp.rotY, 0);
@@ -636,11 +653,24 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
       bodyIM.setMatrixAt(idx, dummy.matrix);
       const rh = 4.5 + (idx % 3) * 1.2;
       dummy.position.set(hp.x, hp.h + rh / 2, hp.z);
-      dummy.scale.set(Math.max(hp.w, hp.d), rh, Math.max(hp.w, hp.d));
+      dummy.scale.set(hp.w, rh, hp.d);
       dummy.updateMatrix();
       roofIM.setMatrixAt(idx, dummy.matrix);
+      for (let j=0;j<3;j++) {
+        dummy.position.y=hp.h*(j+1)/3-0.16;
+        dummy.scale.set(hp.w*(j===2?1.12:1.04),0.38,hp.d*(j===2?1.12:1.04));
+        dummy.updateMatrix();
+        trimIM.setMatrixAt(idx*3+j, dummy.matrix);
+      }
+      dummy.position.set(hp.x+Math.cos(hp.rotY)*hp.w*0.27,hp.h+rh*0.55,hp.z-Math.sin(hp.rotY)*hp.w*0.27);
+      dummy.scale.set(1.15,rh*1.1,1.4);
+      dummy.updateMatrix();
+      chimneyIM.setMatrixAt(idx,dummy.matrix);
     });
-    cityGroup.add(bodyIM, roofIM);
+    cityGroup.add(bodyIM, roofIM, trimIM, chimneyIM);
+    for (const im of [bodyIM, roofIM, trimIM, chimneyIM]) {
+      splitInstances(im, 280, im === trimIM || im === chimneyIM ? 180 : 520, streamingZones);
+    }
   }
 
   // =========================================================================
@@ -692,26 +722,15 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
     woodMat
   });
   cityGroup.add(cityGates.group);
+  registerDetails(cityGates.group, streamingZones);
   colliders.push(...cityGates.colliders);
 
   // =========================================================================
   // 9. 10× MASSIVE REALISTIC FURROWED FARMLANDS, FRUIT ORCHARDS & FLOWER FIELDS (R = 945..2,220m!)
   // =========================================================================
-  const farms = lowDetail ? null : buildMassiveRealisticFarmlands({
-    waterShaderMat,
-    wallStoneMat,
-    roofMat: roofMats[0],
-    woodMat
+  const createFarms = () => buildMassiveRealisticFarmlands({
+    waterShaderMat, wallStoneMat, roofMat: roofMats[0], woodMat, lowDetail
   });
-  if (farms) {
-    cityGroup.add(farms.farmGroup);
-    colliders.push(...farms.colliders);
-    windmills.push(...farms.windmills);
-    harvestableCrops.push(...farms.harvestableCrops);
-    districtInteractables.push(...farms.interactables);
-    doors.push(...farms.doors);
-    walkablePhysicsList.push(...farms.walkablePhysicsList);
-  }
 
   // 2 Spacious Walkable 3D Capital Neighborhood Homes (near Market & Academy so players can enter & explore!)
   [
@@ -721,6 +740,8 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
     const vh = buildWalkableVillageHouse3D({ theme: 'capital', title: nh.title });
     vh.house.position.set(nh.x, 0, nh.z);
     cityGroup.add(vh.house);
+    registerDetails(vh.house, streamingZones);
+    streamingZones.push({ group: vh.house, x: nh.x, z: nh.z, radius: 15 });
     const vOff = new THREE.Vector3(nh.x, 0, nh.z);
     walkablePhysicsList.push({ physics: vh.physics, offset: vOff });
     doors.push(...vh.doors);
@@ -806,6 +827,7 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
     else if (gi < 200) greenCrownIM.setMatrixAt(gi++, dummy.matrix);
   }
   cityGroup.add(trunkIM, greenCrownIM, pinkCrownIM);
+  for (const im of [trunkIM,greenCrownIM,pinkCrownIM]) splitInstances(im, 280, 330, streamingZones);
 
   // =========================================================================
   // 11. GLOWING INTRA-CITY DISTRICT TELEPORT GATES (1 GATE IN EVERY DISTRICT!)
@@ -835,6 +857,7 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
     signBack.rotation.y = Math.PI;
     g.add(base, arch, disc, signFront, signBack);
     cityGroup.add(g);
+    streamingZones.push({ group: g, x: dg.pos.x, z: dg.pos.z, radius: 6, maxDistance: 90 });
 
     districtInteractables.push({
       id: `dist_gate_${dg.id}`,
@@ -979,7 +1002,7 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
     });
   });
 
-  return { cityGroup, colliders, barges, citizens, windmills, districtInteractables, streamingZones, harvestableCrops, doors, walkablePhysicsList };
+  return { cityGroup, createFarms, colliders, barges, citizens, windmills, districtInteractables, streamingZones, harvestableCrops, doors, walkablePhysicsList };
 }
 
 export function getCapitalDistrictName(x, z) {

@@ -1,9 +1,9 @@
+import { palaceArcades } from './sanctumDetails.js';
 import * as THREE from 'three';
 import {
   createStonePillarPBR,
   createRoyalCarpetTexture,
   createStainedGlassTexture,
-  createBuildingFacadeTexture,
   createGlowSpriteTexture
 } from '../graphics/textures.js';
 import {
@@ -38,9 +38,6 @@ export function buildLightThroneSanctuary() {
   marbleTileTex.repeat.set(16, 8);
   const parquetTex = createWoodFloorTexture('#8a5a32', '#523218');
   parquetTex.repeat.set(12, 8);
-  const wingFacadeTex = createBuildingFacadeTexture('#f2eadb', '#bfa065', '#ffdf88');
-  wingFacadeTex.wrapS = wingFacadeTex.wrapT = THREE.RepeatWrapping;
-  wingFacadeTex.repeat.set(4, 2);
   const glowTex = createGlowSpriteTexture('#ffffff', '#ffe082', 'rgba(245,197,66,0)');
 
   const marbleMat = new THREE.MeshStandardMaterial({ color: 0xeae3d5, roughness: 0.42, metalness: 0.06 });
@@ -52,7 +49,7 @@ export function buildLightThroneSanctuary() {
     map: pillarPBR.map, bumpMap: pillarPBR.bumpMap, bumpScale: 0.16,
     color: 0xeee6d6, roughness: 0.42, metalness: 0.08
   });
-  const wingWallMat = new THREE.MeshStandardMaterial({ map: wingFacadeTex, roughness: 0.52, metalness: 0.08 });
+  const wingWallMat = new THREE.MeshStandardMaterial({ color: 0xd7c6af, roughness: 0.52, metalness: 0.08 });
   const royalRoofMat = new THREE.MeshStandardMaterial({ color: 0x1d4b7a, roughness: 0.34, metalness: 0.42 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xe5b53d, roughness: 0.22, metalness: 0.92 });
   const goldGlowMat = new THREE.MeshStandardMaterial({
@@ -233,6 +230,7 @@ export function buildLightThroneSanctuary() {
   const F1 = 3.6;
   const F2 = 11.4;
   const ROOF_Y = 18.8;
+  palaceArcades(palace, [F1, F2, ROOF_Y], glassTex, marbleMat, royalRoofMat, goldMat);
 
   const terraceBase = new THREE.Mesh(new THREE.BoxGeometry(128, F1, 50), marbleMat);
   terraceBase.position.set(0, F1 / 2, 0);
@@ -542,6 +540,7 @@ export function buildLightThroneSanctuary() {
       const tTip = new THREE.Mesh(new THREE.ConeGeometry(0.55, 5.2, 8), goldMat);
       tTip.position.set(tx, 49.0, tz);
       palace.add(tBody, tGold, tCone, tTip);
+      phys.addCylinder(tx, tz, 4.35, 0, 32);
     });
   });
 

@@ -111,7 +111,7 @@ export function createDynamicSkyShader() {
           vec2 uv = d.xz / (d.y + 0.24) * 1.65 + vec2(uTime * 0.012 * uWindSpeed, uTime * 0.005 * uWindSpeed);
           float cl = fbm(uv);
           float thresh = mix(0.50, 0.32, uCloudDarkness);
-          float mask = smoothstep(thresh, thresh + 0.28, cl) * smoothstep(0.025, 0.22, d.y);
+          float mask = smoothstep(thresh, thresh + 0.14, cl) * smoothstep(0.025, 0.22, d.y);
           vec3 dayCloud = mix(vec3(0.92, 0.94, 0.98), uHorizon * 1.08, pow(sunAmt, 2.2) * sunVis);
           vec3 stormCloud = mix(vec3(0.32, 0.38, 0.48), vec3(0.14, 0.18, 0.26), uStarStrength);
           vec3 cloudCol = mix(dayCloud, stormCloud, uCloudDarkness);
@@ -120,6 +120,8 @@ export function createDynamicSkyShader() {
         }
 
         gl_FragColor = vec4(sky, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     side: THREE.BackSide,
@@ -190,6 +192,8 @@ export function createReflectiveWaterShader(deepHex = 0x0b5d8f, brightHex = 0x67
         col += vec3(0.92, 0.98, 1.0) * foam * 0.35;
 
         gl_FragColor = vec4(col, 0.90);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     transparent: true
@@ -372,7 +376,13 @@ export class EnvironmentSystem {
     }
     const sGeo = new THREE.BufferGeometry();
     sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+    const petal = document.createElement('canvas');
+    petal.width = petal.height = 32;
+    const brush = petal.getContext('2d');
+    brush.fillStyle = '#ffffff';
+    brush.fill(new Path2D('M 4 26 Q -2 7 23 2 L 22 8 L 29 5 Q 29 25 4 26'));
     this.seasonMat = new THREE.PointsMaterial({
+      map: new THREE.CanvasTexture(petal),
       color: SEASONS[0].particleColor,
       size: 0.36,
       transparent: true,
@@ -439,7 +449,7 @@ export class EnvironmentSystem {
   _refreshSeasonParticles() {
     const s = this.season;
     this.seasonMat.color.setHex(s.particleColor);
-    this.seasonMat.size = s.id === 'winter' ? 0.34 : s.id === 'autumn' ? 0.46 : 0.38;
+    this.seasonMat.size = s.id === 'winter' ? 0.18 : s.id === 'autumn' ? 0.34 : 0.26;
   }
 
   update({ dt, t, playerPos, currentRegion, activeKingdom, ateMiracleFruit }) {
@@ -495,21 +505,21 @@ export class EnvironmentSystem {
       this.skyMat.uniforms.uMid.value.copy(mCol);
       this.skyMat.uniforms.uHorizon.value.copy(hCol);
       this.scene.fog.color.copy(hCol);
-      this.scene.fog.density = isFog ? 0.0024 : isRain ? 0.00105 : 0.00046;
+      this.scene.fog.density = isFog ? 0.011 : isRain ? 0.006 : 0.00365;
     } else if (activeKingdom && !(currentRegion === 'thuy' && playerPos.y < -0.8)) {
       const sc = activeKingdom.skyConfig;
       this.skyMat.uniforms.uZenith.value.setHex(sc.zenith).multiplyScalar(0.28 + 0.72 * dayFactor);
       this.skyMat.uniforms.uMid.value.setHex(sc.mid).multiplyScalar(0.28 + 0.72 * dayFactor);
       this.skyMat.uniforms.uHorizon.value.setHex(sc.horizon).multiplyScalar(0.32 + 0.68 * dayFactor);
       this.scene.fog.color.copy(this.skyMat.uniforms.uHorizon.value);
-      this.scene.fog.density = isFog ? Math.max(0.002, sc.fogDensity * 2.4) : sc.fogDensity;
+      this.scene.fog.density = isFog ? Math.max(0.002, sc.fogDensity * 2.4) : Math.max(0.0021, sc.fogDensity);
     }
 
     this.skyMat.uniforms.uSunDir.value.copy(this.sunDir);
     this.skyMat.uniforms.uMoonDir.value.copy(moonDir);
     this.skyMat.uniforms.uStarStrength.value = starStrength;
     this.skyMat.uniforms.uCloudDarkness.value = isRain ? 0.85 : isFog ? 0.45 : 0.0;
-    this.skyMat.uniforms.uCloudCover.value = isRain ? 0.88 : isFog ? 0.75 : 0.56;
+    this.skyMat.uniforms.uCloudCover.value = isRain ? 0.88 : isFog ? 0.75 : 0.84;
     this.skyMat.uniforms.uWindSpeed.value = this.windStrength;
 
     // Position Directional Light on Sun by day or Moon by night so shadows move realistically!
@@ -527,12 +537,12 @@ export class EnvironmentSystem {
     const moonColor = new THREE.Color(0x8cb8ff);
     this.sunLight.color.copy(sunY >= -0.05 ? sunColorDay : moonColor);
     const weatherDim = isRain ? 0.62 : isFog ? 0.78 : 1.0;
-    this.sunLight.intensity = (sunY >= -0.05 ? (0.45 + 1.05 * dayFactor) : 0.55) * weatherDim;
+    this.sunLight.intensity = (sunY >= -0.05 ? (0.45 + 1.58 * dayFactor) : 0.55) * weatherDim;
 
     if (this.hemiLight) {
       this.hemiLight.color.copy(dayFactor > 0.25 ? new THREE.Color(0xb8dcff) : new THREE.Color(0x2d4470));
       this.hemiLight.groundColor.copy(dayFactor > 0.25 ? new THREE.Color(0x6b5c47) : new THREE.Color(0x161c2e));
-      this.hemiLight.intensity = (0.34 + 0.28 * dayFactor) * (isRain ? 0.82 : 1.0);
+      this.hemiLight.intensity = (0.4 + 0.56 * dayFactor) * (isRain ? 0.82 : 1.0);
     }
 
     // 3. Sync Reflective Water Shaders with Live Sun/Sky/Rain!

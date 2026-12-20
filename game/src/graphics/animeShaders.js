@@ -1,3 +1,4 @@
+import { paintedCanvas } from './sceneTools.js';
 import * as THREE from 'three';
 
 /**
@@ -9,10 +10,7 @@ let cachedToonRamp = null;
 let cachedSkinRamp = null;
 
 function createGradientRampTexture(stops) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 1;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(256, 1);
   const g = ctx.createLinearGradient(0, 0, 256, 0);
   stops.forEach(([pos, col]) => g.addColorStop(pos, col));
   ctx.fillStyle = g;
@@ -121,10 +119,10 @@ export function createAnimeMaterial({
       .replace(
         '#include <dithering_fragment>',
         `
-        vec3 nView = normalize(vNormal);
+        vec3 nView = normalize(normal);
         vec3 vDir = normalize(vViewPosition);
         float ndotv = clamp(dot(nView, vDir), 0.0, 1.0);
-        float rim = smoothstep(0.58, 0.94, 1.0 - ndotv) * uAnimeRimStrength;
+        float rim = smoothstep(0.58, 0.94, 1.0 - ndotv) * uAnimeRimStrength * 0.58;
         // Upward-biased directional Fresnel rim glow (Genshin anime highlight!)
         float upBias = smoothstep(-0.2, 0.7, nView.y);
         gl_FragColor.rgb += uAnimeRimColor * rim * (0.45 + 0.55 * upBias);
@@ -147,6 +145,7 @@ const outlineMatCache = new Map();
  * (thin warm-sepia/charcoal edge that makes characters & weapons pop like illustrated anime!).
  */
 export function addAnimeOutline(mesh, thickness = 0.0085, inkHex = 0x261d24) {
+  thickness = thickness < 0.006 ? 0.0035 : 0.0055;
   const key = `${inkHex}_${thickness.toFixed(4)}`;
   let mat = outlineMatCache.get(key);
   if (!mat) {
@@ -154,12 +153,12 @@ export function addAnimeOutline(mesh, thickness = 0.0085, inkHex = 0x261d24) {
       color: inkHex,
       side: THREE.BackSide
     });
-    mat.customProgramCacheKey = () => 'anime_outline_v1';
+    mat.customProgramCacheKey = () => 'anime_outline_v2';
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uOutlineThick = { value: thickness };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\nuniform float uOutlineThick;`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += normalize(objectNormal) * uOutlineThick;`);
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += normal * uOutlineThick;`);
     };
     outlineMatCache.set(key, mat);
   }
@@ -177,10 +176,7 @@ export function addAnimeOutline(mesh, thickness = 0.0085, inkHex = 0x261d24) {
 const hairTexCache = new Map();
 export function createAnimeHairTexture(hairHex = '#e4e8f0') {
   if (hairTexCache.has(hairHex)) return hairTexCache.get(hairHex);
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 512;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(256, 512);
 
   const base = new THREE.Color(hairHex);
   const darker = base.clone().multiplyScalar(0.76);
@@ -227,10 +223,7 @@ export function createElementalGarmentTexture(primaryHex, trimHex = 0xe8b948, da
   const key = `${primaryHex}_${trimHex}_${darkHex}_${motif}`;
   if (garmentTexCache.has(key)) return garmentTexCache.get(key);
 
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(512, 512);
 
   const pCol = new THREE.Color(primaryHex);
   const pDark = pCol.clone().multiplyScalar(0.68);
@@ -366,10 +359,7 @@ export function createWeaponDamascusTexture(baseHex = 0x2c2824, runeHex = 0xf5c5
   const key = `${baseHex}_${runeHex}`;
   if (weaponTexCache.has(key)) return weaponTexCache.get(key);
 
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 512;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(256, 512);
   const b = new THREE.Color(baseHex);
   const r = new THREE.Color(runeHex);
 
@@ -427,9 +417,7 @@ const interiorTexCache = new Map();
 export function createWoodFloorTexture(baseHex = '#8c5e35', darkHex = '#59381d') {
   const key = `wood_${baseHex}_${darkHex}`;
   if (interiorTexCache.has(key)) return interiorTexCache.get(key);
-  const c = document.createElement('canvas');
-  c.width = c.height = 512;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(512, 512);
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, 512, 512);
 
@@ -464,9 +452,7 @@ export function createWoodFloorTexture(baseHex = '#8c5e35', darkHex = '#59381d')
 export function createInteriorTileTexture(baseHex = '#ede5d5', groutHex = '#c5b89e', accentHex = '#d4a644') {
   const key = `tile_${baseHex}_${groutHex}_${accentHex}`;
   if (interiorTexCache.has(key)) return interiorTexCache.get(key);
-  const c = document.createElement('canvas');
-  c.width = c.height = 512;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(512, 512);
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, 512, 512);
 
@@ -497,10 +483,7 @@ export function createInteriorTileTexture(baseHex = '#ede5d5', groutHex = '#c5b8
  * (mounted above every one of the 20 Royal Palace rooms & Hero House entrances!).
  */
 export function createRoomSignTexture(title, subtitle = '', accentHex = '#f5c542') {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 144;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(512, 144);
 
   ctx.fillStyle = '#121728';
   ctx.fillRect(0, 0, 512, 144);

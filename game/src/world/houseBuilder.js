@@ -1,8 +1,9 @@
+import { decorateVilla } from './sanctumDetails.js';
+import { batchRigid } from '../graphics/sceneTools.js';
 import * as THREE from 'three';
 import {
   createLeafClusterTexture,
   createGlowSpriteTexture,
-  createBuildingFacadeTexture,
   createSculptedRockWallTexture,
   createAncientBarkWallTexture
 } from '../graphics/textures.js';
@@ -140,22 +141,20 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   const tileTex = createInteriorTileTexture(cfg.tileBase, '#b8ab94', cfg.accentHex);
   tileTex.repeat.set(6, 5);
 
-  const extTexMap = {
-    capital: createBuildingFacadeTexture('#f3ecdf', '#6b4728', '#ffdf88'),
-    kim: createSculptedRockWallTexture(),
-    moc: createAncientBarkWallTexture(),
-    thuy: createInteriorTileTexture('#d7f0fa', '#7dd3fc', '#38bdf8'),
-    hoa: createSculptedRockWallTexture(),
-    tho: createInteriorTileTexture('#e0be8d', '#a67540', '#14b8a6')
-  };
-  const extTex = extTexMap[theme] || null;
+  const extTex = ({
+    kim: createSculptedRockWallTexture,
+    moc: createAncientBarkWallTexture,
+    thuy: () => createInteriorTileTexture('#d7f0fa', '#7dd3fc', '#38bdf8'),
+    hoa: createSculptedRockWallTexture,
+    tho: () => createInteriorTileTexture('#e0be8d', '#a67540', '#14b8a6')
+  })[theme]?.() ?? null;
   if (extTex) {
     extTex.wrapS = extTex.wrapT = THREE.RepeatWrapping;
     extTex.repeat.set(2, 1);
   }
 
   const wallExtMat = new THREE.MeshStandardMaterial({
-    color: theme === 'hoa' ? 0x6b2f26 : 0xffffff,
+    color: theme === 'hoa' ? 0x6b2f26 : theme === 'capital' ? cfg.wallColor : 0xffffff,
     map: extTex,
     roughness: 0.62,
     metalness: theme === 'kim' ? 0.16 : 0.06
@@ -196,6 +195,7 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     m.receiveShadow = true;
+    m.castShadow = mat === wallExtMat;
     house.add(m);
     phys.addBox(x0, x1, y0, y1, z0, z1, { blockCam });
   };
@@ -359,11 +359,11 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   addFloorSlab(-6.2, 10.0, -8.0, 8.0, F1, woodFloorMat, 0.36);
   addFloorSlab(-10.0, -6.2, 0.6, 8.0, F1, woodFloorMat, 0.36);
 
-  // Basement Staircase: x ∈ [-9.6, -6.4], z = +0.6 (Y=0) descending North to z = -7.2 (Y=-4.6)!
+  // Basement staircase follows the same endpoints and rise as the physics ramp.
   for (let s = 0; s < 14; s++) {
-    const u = s / 14;
+    const u = (s + 0.5) / 14;
     const step = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.32, 0.66), stoneLabMat);
-    step.position.set(-8.0, F1 - 0.16 - u * (F1 - BASE_Y), 0.3 - u * 7.2);
+    step.position.set(-8.0, F1 - 0.16 - u * (F1 - BASE_Y), 0.6 - u * 7.8);
     house.add(step);
   }
   phys.addRamp(-9.6, -6.4, -7.4, 0.8, 'z', 0.6, -7.2, F1, BASE_Y);
@@ -524,9 +524,9 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
 
   // Floor 1 -> Floor 2 Staircase along East Wall: x ∈ [+6.7, +9.4], z = +6.6 (Y=0) ascending North to z = -1.4 (Y=4.6)!
   for (let s = 0; s < 14; s++) {
-    const u = s / 14;
+    const u = (s + 0.5) / 14;
     const step = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.32, 0.66), lightWoodMat);
-    step.position.set(8.05, F1 + 0.16 + u * (F2 - F1), 6.4 - u * 7.6);
+    step.position.set(8.05, F1 - 0.16 + u * (F2 - F1), 6.6 - u * 8.0);
     house.add(step);
   }
   phys.addRamp(6.6, 9.5, -1.6, 6.8, 'z', 6.6, -1.4, F1, F2);
@@ -611,9 +611,9 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
 
   // Floor 2 -> Rooftop Staircase in West Stair Atrium: x ∈ [-9.5, -6.5], z = +0.8 (Y=F2) ascending North to z = -7.2 (Y=ROOF_Y)!
   for (let s = 0; s < 14; s++) {
-    const u = s / 14;
+    const u = (s + 0.5) / 14;
     const step = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.32, 0.66), lightWoodMat);
-    step.position.set(-8.0, F2 + 0.16 + u * (ROOF_Y - F2), 0.5 - u * 7.4);
+    step.position.set(-8.0, F2 - 0.16 + u * (ROOF_Y - F2), 0.8 - u * 8.0);
     house.add(step);
   }
   phys.addRamp(-9.6, -6.4, -7.4, 1.0, 'z', 0.8, -7.2, F2, ROOF_Y);
@@ -683,12 +683,7 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   // =========================================================================
   if (theme === 'capital') {
     // 🏛️ LUMINARIA CAPITAL ARCHITECTURE: Classical Golden Pilasters, Cornice Bands, Timber Trim, Lanterns & Blue-Gold Turrets!
-    // Horizontal carved marble & gold cornice belts separating Floor 1, Floor 2 & Rooftop!
-    [F2, ROOF_Y].forEach((cy) => {
-      const belt = new THREE.Mesh(new THREE.BoxGeometry(20.8, 0.42, 16.6), trimMat);
-      belt.position.set(0, cy, 0);
-      house.add(belt);
-    });
+    decorateVilla(house, trimMat, darkWoodMat, roofMat, marbleMat);
     // Timber-and-gold architectural framing beams + shuttered window frames on Front Facade!
     [-10.1, -5.2, 3.8, 10.1].forEach((cx) => {
       [-7.9, 7.9].forEach((cz) => {
@@ -877,6 +872,7 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
   glowSprite.position.set(0, ROOF_Y + 7.5, 0);
   house.add(glowSprite);
 
+  batchRigid(house, [...doors.flatMap(d => [d.pivotL, d.pivotR]), ...animatedRefs.map(a => a.mesh)]);
   return {
     house,
     physics: phys.data,

@@ -1,3 +1,6 @@
+import { astralGlass, buildFountainDetails, contactShadow, decorateStall, plazaMosaic } from '../world/sanctumDetails.js';
+import { makeJewel } from '../world/characterDetails.js';
+import { compactDevice, pixelRatio, batchRigid, releaseObject, registerDetails } from '../graphics/sceneTools.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -11,15 +14,13 @@ import {
   createMarblePBR,
   createGrassGroundTexture,
   createGlowSpriteTexture,
-  loadExtractedElementalStoneTextures
 } from '../graphics/textures.js';
-import { buildDetailedAnimeCharacter, buildDetailedWeapon3D } from '../world/heroBuilder.js';
+import { buildDetailedAnimeCharacter, buildDetailedWeapon3D, buildStoryCharacter } from '../world/heroBuilder.js';
 import { buildLightThroneSanctuary } from '../world/palaceBuilder.js';
 import { buildHeroHouse } from '../world/houseBuilder.js';
 import { WorldPhysics3D } from '../world/physics3D.js';
 import {
   buildRealisticTree,
-  buildDesertPalmTree,
   buildRealisticMountainHorizon
 } from '../world/natureBuilder.js';
 import {
@@ -282,7 +283,6 @@ export class HolyCapital3DScene {
     this.running = false;
     this.rafId = null;
     this.clock = new THREE.Clock();
-    this.extractedStoneTextures = [];
 
     // Multi-Region Open-World State ('capital' | 'kim' | 'moc' | 'thuy' | 'hoa' | 'tho')
     this.currentRegion = 'capital';
@@ -315,8 +315,8 @@ export class HolyCapital3DScene {
     this.activeTouches = new Map();
     this.lastPinchDist = 0;
     this.camYaw = 0;
-    this.camPitch = 0.24;
-    this.camDist = 8.4;
+    this.camPitch = -0.012;
+    this.camDist = 6.0;
     this.isDragging = false;
     this.dragMoved = false;
     this.lastPointer = { x: 0, y: 0 };
@@ -335,9 +335,9 @@ export class HolyCapital3DScene {
     this.cameraMode = 'third'; // 'third' | 'first'
     // iOS Safari has a much tighter WebGL memory budget than desktop browsers.
     // Start phones in the lightweight renderer before allocating the capital.
-    this.isPhone = (navigator.maxTouchPoints || 0) > 0 || window.innerWidth <= 860;
+    this.isPhone = compactDevice;
     this.qualityLevel = this.isPhone ? 'low' : 'high';
-    this.streamRadius = this.qualityLevel === 'high' ? 1450 : 880;
+    this.resolutionScale = 1;
     this.playerGold = 250;
     this.magicResearchLv = 1;
     this.inventory = { rice: 2, carrot: 2, radish: 1, potato: 1, tomato: 2, cucumber: 1, pumpkin: 1, watermelon: 1, strawberry: 1, grape: 1, apple: 2, orange: 1, peach: 1, sunflower: 2, lavender: 1, rose: 1, tulip: 1, fish: 2, meat: 2 };
@@ -367,7 +367,6 @@ export class HolyCapital3DScene {
     this.animatedPortals = [];
     this.waterShaders = [];
     this.floatingCrystals = [];
-    this.altarStoneSprites = [];
     this.sunRings = [];
     this.braziers = [];
     this.vfxEffects = [];
@@ -389,21 +388,20 @@ export class HolyCapital3DScene {
 
     this._initThree();
     this._buildHolyCapitalWorld();
+    this._updateZoneStreaming(true);
     this._bindEvents();
 
-    // Load REAL 5 Elemental Stone sprites for the Central Altar AND Hero's Orbiting Stone!
-    loadExtractedElementalStoneTextures().then((textures) => {
-      this.extractedStoneTextures = textures;
-      this.altarStoneSprites.forEach((sp, i) => {
-        if (textures[i]) {
-          sp.material.map = textures[i];
-          sp.material.needsUpdate = true;
-        }
-      });
-      if (this.hero && this.playerRig) {
-        this._spawnHero(this.hero);
-      }
-    });
+  }
+
+  _buildReflections() {
+    this.envTarget?.dispose();
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    this.envTarget = pmrem.fromScene(room, 0.04, 0.1, 100, { size: this.isPhone ? 64 : 128 });
+    this.scene.environment = this.envTarget.texture;
+    this.scene.environmentIntensity = 0.13;
+    room.dispose();
+    pmrem.dispose();
   }
 
   _initThree() {
@@ -412,30 +410,18 @@ export class HolyCapital3DScene {
 
     this.camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 5600);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isPhone,
+      powerPreference: this.isPhone ? 'default' : 'high-performance'
+    });
+    this.renderer.setPixelRatio(pixelRatio(this.qualityLevel));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isPhone ? 1 : 2));
-    this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.84;
+    this.renderer.toneMappingExposure = 0.94;
     this.mountEl.appendChild(this.renderer.domElement);
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.34;
-    pmrem.dispose();
-
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.16,
-      0.32,
-      1.18
-    );
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+    this._buildReflections();
 
     // Massive Sky Dome (Radius 4400m) to fit 10x Farmlands (R = 2,250m) & 100x Kingdoms cleanly!
     this.skyMat = createDynamicSkyShader();
@@ -451,12 +437,14 @@ export class HolyCapital3DScene {
     sunLight.shadow.mapSize.set(2048, 2048);
     sunLight.shadow.camera.near = 10;
     sunLight.shadow.camera.far = 260;
-    const d = 75;
+    const d = 36;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
     sunLight.shadow.camera.bottom = -d;
-    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.camera.updateProjectionMatrix();
+    sunLight.shadow.bias = -0.00025;
+    sunLight.shadow.normalBias = 0.026;
     this.scene.add(sunLight);
     this.scene.add(sunLight.target);
     this.sunLight = sunLight;
@@ -488,11 +476,11 @@ export class HolyCapital3DScene {
     grassTex.repeat.set(420, 420);
     grassTex.anisotropy = 4;
     const lawn = new THREE.Mesh(
-      new THREE.CircleGeometry(2900, 96),
+      new THREE.RingGeometry(916, 2900, 144),
       new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.9 })
     );
     lawn.rotation.x = -Math.PI / 2;
-    lawn.position.y = -0.74;
+    lawn.position.y = -0.035;
     lawn.receiveShadow = true;
     cap.add(lawn);
 
@@ -507,14 +495,14 @@ export class HolyCapital3DScene {
         map: marblePBR.map,
         bumpMap: marblePBR.bumpMap,
         bumpScale: 0.12,
-        color: 0xdcd4c4,
+        color: 0x97939a,
         roughness: 0.48,
         metalness: 0.08
       })
     );
     plaza.position.y = -0.2;
     plaza.receiveShadow = true;
-    cap.add(plaza);
+    cap.add(plaza, plazaMosaic());
 
     for (let i = 0; i < 40; i++) {
       const ang = (i / 40) * Math.PI * 2;
@@ -549,7 +537,8 @@ export class HolyCapital3DScene {
     this.barges = city.barges;
     this.citizens = city.citizens;
     this.capitalWindmills = city.windmills || [];
-    this.streamingZones = city.streamingZones || [];
+    this.streamingZones = city.streamingZones;
+    this.createFarms = city.createFarms;
     this.harvestableCrops = city.harvestableCrops || [];
     this.capitalWalkablePhysics = city.walkablePhysicsList || [];
     if (city.doors) this.capitalDoors.push(...city.doors);
@@ -577,9 +566,9 @@ export class HolyCapital3DScene {
 
     const fountainWaterMat = createReflectiveWaterShader(0x0b6399, 0x7dd3fc);
     this.waterShaders.push(fountainWaterMat);
-    const waterDisc = new THREE.Mesh(new THREE.CircleGeometry(5.95, 40), fountainWaterMat);
+    const waterDisc = new THREE.Mesh(new THREE.CircleGeometry(6.38, 64), fountainWaterMat);
     waterDisc.rotation.x = -Math.PI / 2;
-    waterDisc.position.y = 0.98;
+    waterDisc.position.y = 1.085;
     altarGroup.add(waterDisc);
 
     // Sculpted Tiered Marble Fountain Spire cradling the Monumental Crystal Astral Orb
@@ -592,36 +581,15 @@ export class HolyCapital3DScene {
     fountainBowl.position.y = 4.45;
     altarGroup.add(fountainBowl);
 
-    // Monumental Central Crystal Astral Orb (Fast single-pass clearcoat crystal — ZERO transmission double-render!)
-    const orbCore = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(1.18, 2),
-      new THREE.MeshStandardMaterial({
-        color: 0xfff8dc,
-        emissive: 0x38bdf8,
-        emissiveIntensity: 1.85,
-        roughness: 0.1
-      })
-    );
-    orbCore.position.y = 7.4;
-    altarGroup.add(orbCore);
-
     const centralOrb = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(2.25, 2),
-      new THREE.MeshStandardMaterial({
-        color: 0xd8f3ff,
-        emissive: 0x38bdf8,
-        emissiveIntensity: 0.72,
-        roughness: 0.14,
-        metalness: 0.22,
-        transparent: true,
-        opacity: 0.78
-      })
+      new THREE.SphereGeometry(2.25, 36, 24),
+      astralGlass(fountainWaterMat.uniforms.uTime)
     );
     centralOrb.position.y = 7.4;
     altarGroup.add(centralOrb);
     this.astralOrbMesh = centralOrb;
     this.floatingCrystals.push({ mesh: centralOrb, baseY: 7.4, phase: 0, speed: 1.4 });
-    this.floatingCrystals.push({ mesh: orbCore, baseY: 7.4, phase: 0, speed: 1.4 });
+
 
     // 3 Interlocking Golden Celestial Astrolabe Rings orbiting the Astral Orb
     this.astralOrbRings = [];
@@ -643,7 +611,7 @@ export class HolyCapital3DScene {
     });
 
     const centralGlow = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowWhite, transparent: true, blending: THREE.AdditiveBlending, opacity: 0.38, depthWrite: false })
+      new THREE.SpriteMaterial({ map: glowWhite, transparent: true, blending: THREE.AdditiveBlending, opacity: 0.19, depthWrite: false })
     );
     centralGlow.scale.set(7.6, 7.6, 1);
     centralGlow.position.y = 7.4;
@@ -664,37 +632,21 @@ export class HolyCapital3DScene {
       pedRing.position.set(Math.cos(ang) * r, 2.2, Math.sin(ang) * r);
       altarGroup.add(pedRing);
 
-      // REAL Stone Sprite floating cleanly above each pedestal!
-      const stoneSprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: createGlowSpriteTexture('#ffffff', el.color, 'rgba(0,0,0,0)'),
-          transparent: true,
-          depthWrite: false
-        })
-      );
-      stoneSprite.scale.set(1.45, 1.45, 1);
-      stoneSprite.position.set(Math.cos(ang) * r, 3.15, Math.sin(ang) * r);
-      altarGroup.add(stoneSprite);
-      this.altarStoneSprites.push(stoneSprite);
-      this.floatingCrystals.push({ mesh: stoneSprite, baseY: 3.15, phase: idx * 1.15, speed: 2.2, isSprite: true });
+      const stone = makeJewel(el.colorHex, 0.7);
+      stone.position.set(ped.position.x, 3.15, ped.position.z);
+      altarGroup.add(stone);
+      this.floatingCrystals.push({ mesh: stone, baseY: 3.15, phase: idx * 1.15, speed: 2.2 });
     });
 
-    // Radiant Ground Rune Casting Circle around the Astral Orb (where players shoot magic beams!)
-    const castRing = new THREE.Mesh(
-      new THREE.RingGeometry(9.6, 10.3, 64),
-      new THREE.MeshBasicMaterial({ color: 0xf5c542, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
-    );
-    castRing.rotation.x = -Math.PI / 2;
-    castRing.position.y = 0.04;
-    altarGroup.add(castRing);
-
+    this.animateFountain = buildFountainDetails(altarGroup, marbleMat, goldMat);
+    batchRigid(altarGroup, [...this.astralOrbRings, ...this.floatingCrystals.map(c => c.mesh)]);
     cap.add(altarGroup);
 
     // Floating 3D Interactive Holographic World Map projected right above the Central Plaza Pillar!
     this.holoMap = buildPlazaHolographicMap();
     cap.add(this.holoMap.root);
 
-    this.colliders.push({ x: 0, z: 0, r: 6.9 });
+    this.colliders.push({ x: 0, z: 0, r: 7.25, top: 4.9 });
     this.interactables.push({
       id: 'central_astral_orb',
       label: '🔮 Tung Chiêu Kích Hoạt Bản Đồ Ảo 3D Trên Trụ Quảng Trường (Đến 5 Vương Quốc)',
@@ -709,7 +661,10 @@ export class HolyCapital3DScene {
     this.sunRings = palaceRes.sunRings;
     this.braziers = palaceRes.braziers;
     this.capitalPalacePhysics = palaceRes.physics;
+    batchRigid(palaceRes.palace, [...this.sunRings, ...this.braziers]);
     cap.add(palaceRes.palace);
+    registerDetails(palaceRes.palace, this.streamingZones);
+    this.streamingZones.push({ group: palaceRes.palace, x: 0, z: -122, radius: 95 });
 
     palaceRes.interactablesLocal.forEach((it) => {
       this.interactables.push({
@@ -736,6 +691,8 @@ export class HolyCapital3DScene {
     this.activeDoors = this.capitalDoors.slice();
     this.capitalHouseEntrance = capHouseRes.entranceOffset.clone().add(this.capitalHouseOrigin);
     cap.add(capHouseRes.house);
+    registerDetails(capHouseRes.house, this.streamingZones);
+    this.streamingZones.push({ group: capHouseRes.house, x: 78, z: -34, radius: 18 });
 
     capHouseRes.interactablesLocal.forEach((it) => {
       const worldIt = {
@@ -776,7 +733,7 @@ export class HolyCapital3DScene {
     ];
     royals.forEach((ry) => {
       const of = ry.outfit;
-      const rig = buildDetailedAnimeCharacter({
+      const rig = buildStoryCharacter({
         primaryColor: of.primary,
         accentColor: of.accent,
         capeColor: of.cape,
@@ -793,6 +750,7 @@ export class HolyCapital3DScene {
       });
       rig.group.position.copy(ry.pos);
       rig.group.rotation.y = 0; // Face South toward throne visitors
+      rig.group.add(contactShadow(1.65, 1.15));
       cap.add(rig.group);
       this.npcRigs.push(rig);
       this.interactables.push({
@@ -832,26 +790,19 @@ export class HolyCapital3DScene {
         g.add(post);
       });
 
-      // Curved silk pagoda roof + golden pinnacle
-      const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(3.6, 1.35, 4),
-        new THREE.MeshStandardMaterial({ color: st.color, roughness: 0.58 })
-      );
-      roof.rotation.y = Math.PI / 4;
-      roof.position.y = 3.85;
-      roof.castShadow = true;
-      g.add(roof);
-
+      decorateStall(g, woodMat, goldMat, st.color);
       const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), goldMat);
       finial.position.y = 4.65;
       g.add(finial);
 
       cap.add(g);
-      this.colliders.push({ x: st.x, z: st.z, r: 2.5 });
+      this.colliders.push({ x: st.x, z: st.z, r: 2.5, top: 4.9 });
     });
 
     // --- 5. REALISTIC LUSH GENSHIN-STYLE TREES ACROSS INNER PLAZA & PALACE ACROPOLIS ---
     const treePlacements = [
+      { x: -11.2, z: 6, scale: 1.36, tint: 'blossom' },
+      { x: 11.2, z: 6, scale: 1.36, tint: 'blossom' },
       { x: -14, z: -29, scale: 1.15, tint: 'golden' },
       { x: 14, z: -29, scale: 1.15, tint: 'golden' },
       { x: -19, z: 25, scale: 1.1, tint: 'blossom' },
@@ -869,6 +820,7 @@ export class HolyCapital3DScene {
         seed: idx + 1
       });
       tree.position.set(tp.x, 0, tp.z);
+      tree.add(contactShadow(6, 5, 0.66));
       cap.add(tree);
       this.animatedTrees.push({ mesh: tree, phase: idx * 0.9 });
       this.colliders.push({ x: tp.x, z: tp.z, r: 1.75 });
@@ -881,7 +833,7 @@ export class HolyCapital3DScene {
           : npc.id === 'ocean_envoy' ? ELEMENT_OUTFITS.thuy[1]
             : npc.id === 'stone_smith' ? ELEMENT_OUTFITS.kim[2]
               : ELEMENT_OUTFITS.tho[0];
-      const rig = buildDetailedAnimeCharacter({
+      const rig = buildStoryCharacter({
         primaryColor: npcOutfit.primary ?? npc.color,
         accentColor: npcOutfit.accent ?? npc.accent,
         capeColor: npcOutfit.cape ?? npc.color,
@@ -907,6 +859,7 @@ export class HolyCapital3DScene {
       rig.group.add(marker);
       this.floatingCrystals.push({ mesh: marker, baseY: 2.95, phase: npc.pos.x, speed: 3.0 });
 
+      rig.group.add(contactShadow(1.65, 1.15));
       cap.add(rig.group);
       this.npcRigs.push(rig);
       this.interactables.push({
@@ -925,7 +878,7 @@ export class HolyCapital3DScene {
     this._rebuildPhysicsForCurrentRegion();
 
     // --- 7. DRIFTING SUNLIT GOLDEN BLOSSOM PETALS & LIGHT MOTES ---
-    const pCount = 300;
+    const pCount = this.isPhone ? 90 : 300;
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
       pPos[i * 3] = (Math.random() - 0.5) * 95;
@@ -951,10 +904,9 @@ export class HolyCapital3DScene {
 
   _spawnHero(heroData) {
     if (this.playerRig) {
-      this.scene.remove(this.playerRig.group);
+      releaseObject(this.playerRig.group);
     }
     const el = heroData.element;
-    const stoneTex = this.extractedStoneTextures[el.stoneIndex] || null;
     const isFemale = heroData.gender === 'Nữ';
     const of = this.selectedOutfit || HERO_EXCLUSIVE_OUTFITS[el.id] || HERO_EXCLUSIVE_OUTFITS.kim;
 
@@ -973,24 +925,28 @@ export class HolyCapital3DScene {
       isLightTribe: !!of.isLightTribe,
       isFemale,
       isHero: true,
-      elementStoneTex: stoneTex,
+      showStone: true,
       elementHexStr: el.color
     });
 
     // Attach Sculpted 3D PBR Signature Weapon to right hand
     const weaponMesh = buildDetailedWeapon3D(el);
     weaponMesh.position.set(0, -0.60, 0.14);
-    weaponMesh.rotation.x = Math.PI / 2.25;
+    weaponMesh.rotation.set(el.id === 'kim' ? 1.88 : 0.46, 0.18, -0.32);
+    this.playerRig.weapon = weaponMesh;
     this.playerRig.rightArm.add(weaponMesh);
 
-    // Subtle glowing elemental magic ring beneath hero feet
+    // Contact shadow and thin elemental inlay
     const aura = new THREE.Mesh(
-      new THREE.RingGeometry(0.58, 0.72, 32),
-      new THREE.MeshBasicMaterial({ color: el.colorHex, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+      new THREE.RingGeometry(0.54, 0.558, 40),
+      new THREE.MeshBasicMaterial({ color: el.colorHex, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide })
     );
     aura.rotation.x = -Math.PI / 2;
     aura.position.y = 0.04;
     this.playerRig.group.add(aura);
+    this.playerRig.aura = aura;
+    this.footShadow ??= contactShadow(1.96, 1.42, 0.72);
+    this.scene.add(this.footShadow);
 
     // Sculpted Glowing Elemental Energy Wings (Item 13: Activated smoothly in Flight Mode 'V'!)
     const wingGroup = new THREE.Group();
@@ -1043,7 +999,7 @@ export class HolyCapital3DScene {
         this.physics.mergeLocal(wp.physics, wp.offset.x, wp.offset.y, wp.offset.z);
       }
       for (const c of this.capitalColliders) {
-        this.physics.addCylinder(c.x, c.z, c.r, -2, 60);
+        this.physics.addCylinder(c.x, c.z, c.r, -2, c.top ?? 60);
       }
     } else if (this.activeKingdom) {
       if (this.activeKingdom.heroHousePhysics && this.activeKingdom.heroHouseOffset) {
@@ -1054,7 +1010,7 @@ export class HolyCapital3DScene {
         this.physics.mergeLocal(vp.physics, vp.offset.x, vp.offset.y, vp.offset.z);
       }
       for (const c of this.activeKingdom.colliders) {
-        this.physics.addCylinder(c.x, c.z, c.r, -30, 120);
+        this.physics.addCylinder(c.x, c.z, c.r, -30, c.top ?? 120);
       }
     }
   }
@@ -1079,14 +1035,39 @@ export class HolyCapital3DScene {
   }
 
   _bindEvents() {
+    const canvas = this.renderer.domElement;
+    canvas.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      this.contextLost = true;
+      this._resetInput();
+      cancelAnimationFrame(this.rafId);
+      this._showToast('Đang khôi phục đồ họa…');
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this._buildReflections();
+      this._applyQualityPreset('low', false);
+      this._showToast('Đã khôi phục đồ họa ở cấu hình nhẹ.');
+      this.clock.getDelta();
+      if (this.running && !document.hidden) this._loop();
+    });
+    window.addEventListener('blur', () => this._resetInput());
+    document.addEventListener('visibilitychange', () => {
+      if (!this.running) return;
+      cancelAnimationFrame(this.rafId);
+      this._resetInput();
+      if (!document.hidden && !this.contextLost) {
+        this.clock.getDelta();
+        this._loop();
+      }
+    });
     window.addEventListener('resize', () => {
       if (!this.renderer) return;
       const w = window.innerWidth;
       const h = window.innerHeight;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      this.renderer.setSize(w, h);
-      this.composer.setSize(w, h);
+      this._resizeRenderTargets();
     });
 
     window.addEventListener('keydown', (e) => {
@@ -1231,7 +1212,7 @@ export class HolyCapital3DScene {
       this.lastPointer = { x: e.clientX, y: e.clientY };
       const sens = e.pointerType === 'touch' ? 0.0082 : 0.006;
       this.camYaw -= dx * sens;
-      const minPitch = this.cameraMode === 'first' ? -0.82 : 0.04;
+      const minPitch = this.cameraMode === 'first' ? -0.82 : -0.18;
       const maxPitch = this.cameraMode === 'first' ? 1.05 : 0.92;
       this.camPitch = Math.max(minPitch, Math.min(maxPitch, this.camPitch + dy * (sens * 0.78)));
     });
@@ -1439,12 +1420,13 @@ export class HolyCapital3DScene {
     if (this.isSitting) this._standUpFromSeat();
     this.isFlying = !this.isFlying;
     if (this.isFlying) {
-      this.playerPos.y = Math.max(this.playerPos.y + 1.8, 2.2);
+      const ceiling = this.physics.getCeilingHeight(this.playerPos.x, this.playerPos.z, this.playerPos.y);
+      this.playerPos.y = Math.min(ceiling - 2.24, this.playerPos.y + 1.8);
       this.playerVelY = 0;
       this.isGrounded = false;
       this.isSwimming = false;
       soundEngine.playWingFlapSFX();
-      this._showToast('🪽 Đã kích hoạt Bay Nguyên Tố! Nhấn Space bay lên, Shift/X hạ xuống, V để hạ cánh.');
+      this._showToast('🪽 Đã kích hoạt Bay Nguyên Tố! Nhấn Space bay lên, Ctrl/X hạ xuống, V để hạ cánh.');
     } else {
       this._showToast('Đã tắt chế độ Bay — hạ cánh theo trọng lực tự nhiên!');
     }
@@ -1480,26 +1462,38 @@ export class HolyCapital3DScene {
     }
   }
 
-  _applyQualityPreset(level = 'high', notify = true) {
-    this.qualityLevel = level;
-    if (level === 'low') {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
-      this.renderer.shadowMap.enabled = false;
-      this.bloomPass.enabled = false;
-      this.streamRadius = 520;
-    } else if (level === 'medium') {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.45));
-      this.renderer.shadowMap.enabled = true;
-      this.bloomPass.enabled = true;
-      this.bloomPass.strength = 0.14;
-      this.streamRadius = 900;
-    } else {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
-      this.renderer.shadowMap.enabled = true;
-      this.bloomPass.enabled = true;
-      this.bloomPass.strength = 0.16;
-      this.streamRadius = 1550;
+  _resizeRenderTargets() {
+    const ratio = pixelRatio(this.qualityLevel) * this.resolutionScale;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.renderer.setDrawingBufferSize(w, h, ratio);
+    Object.assign(this.renderer.domElement.style, { width: w + 'px', height: h + 'px' });
+    if (this.composer) {
+      this.composer.setPixelRatio(ratio);
+      this.composer.setSize(w, h);
     }
+  }
+
+  _applyQualityPreset(level = 'high', notify = true) {
+    const low = level === 'low';
+    this.qualityLevel = level;
+    this.resolutionScale = 1;
+    this.streamRadius = low ? 175 : level === 'medium' ? 310 : 500;
+    this.renderer.shadowMap.enabled = !low;
+    this.sunLight.shadow.mapSize.setScalar(this.isPhone ? 768 : level === 'high' ? 2048 : 1024);
+    this.sunLight.shadow.map?.dispose();
+    this.sunLight.shadow.map = null;
+    if (low || this.isPhone) {
+      for (const pass of this.composer?.passes || []) pass.dispose();
+      this.composer?.dispose();
+      this.composer = null;
+    } else if (!this.composer) {
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.17, 0.38, 1.03));
+      this.composer.addPass(new OutputPass());
+    }
+    this._resizeRenderTargets();
     this.envSystem?.setQuality(level);
     this._updateZoneStreaming(true);
     if (notify) {
@@ -1508,12 +1502,39 @@ export class HolyCapital3DScene {
     }
   }
 
-  _updateZoneStreaming(force = false) {
-    if (this.currentRegion !== 'capital' || !this.streamingZones?.length) return;
-    for (let i = 0; i < this.streamingZones.length; i++) {
-      const z = this.streamingZones[i];
-      const dist = Math.hypot(this.playerPos.x - z.x, this.playerPos.z - z.z);
-      z.group.visible = dist <= Math.max(z.radius, this.streamRadius);
+  _updateZoneStreaming() {
+    const { x, z } = this.playerPos;
+    if (this.currentRegion !== 'capital') {
+      for (const zone of this.activeKingdom?.zones || []) {
+        zone.group.visible = Math.hypot(x - zone.x, z - zone.z) < zone.radius + zone.maxDistance;
+      }
+      return;
+    }
+    const radius = Math.hypot(x, z);
+    if (this.createFarms && radius > 920 - this.streamRadius) {
+      const farms = this.createFarms();
+      this.createFarms = null;
+      this.farmGroup = farms.farmGroup;
+      this.streamingZones.push(...farms.zones);
+      this.cropWindTime = farms.windTime;
+      this.capitalRoot.add(this.farmGroup);
+      this.capitalWindmills.push(...farms.windmills);
+      this.harvestableCrops.push(...farms.harvestableCrops);
+      this.capitalInteractables.push(...farms.interactables);
+      this.interactables.push(...farms.interactables);
+      this.capitalColliders.push(...farms.colliders);
+      this.colliders.push(...farms.colliders);
+      this.capitalDoors.push(...farms.doors);
+      this.activeDoors.push(...farms.doors);
+      this.capitalWalkablePhysics.push(...farms.walkablePhysicsList);
+      this._rebuildPhysicsForCurrentRegion();
+    }
+    if (this.farmGroup) this.farmGroup.visible = radius > 900 - this.streamRadius;
+    for (const zone of this.streamingZones) {
+      zone.group.visible = Math.hypot(x - zone.x, z - zone.z) < zone.radius + Math.min(this.streamRadius, zone.maxDistance ?? Infinity);
+    }
+    for (const { group } of this.npcRigs) {
+      group.visible = Math.hypot(x - group.position.x, z - group.position.z) < (this.isPhone ? 44 : 88);
     }
   }
 
@@ -1537,6 +1558,7 @@ export class HolyCapital3DScene {
     this.teleportLevitation = 0;
     soundEngine.playElementSelect(regionId === 'capital' ? 'kim' : regionId);
     this.portalCooldown = 3.5;
+    this.skillMove = null;
 
     // Instant in-region fast travel (e.g. Plaza <-> Palace Gate <-> Market <-> Academy <-> Farms in Thánh Đô!)
     if (this.currentRegion === regionId && this.running && spot) {
@@ -1548,12 +1570,7 @@ export class HolyCapital3DScene {
     setTimeout(() => {
       // Dispose previous dynamically built Kingdom if leaving one
       if (this.activeKingdom) {
-        this.scene.remove(this.activeKingdom.root);
-        this.activeKingdom.root.traverse((obj) => {
-          obj.geometry?.dispose?.();
-          if (Array.isArray(obj.material)) obj.material.forEach((m) => m !== this.sharedWaterMat && m.dispose?.());
-          else if (obj.material && obj.material !== this.sharedWaterMat) obj.material.dispose?.();
-        });
+        releaseObject(this.activeKingdom.root, new Set([this.sharedWaterMat]));
         this.activeKingdom = null;
       }
 
@@ -1628,7 +1645,9 @@ export class HolyCapital3DScene {
         }
       }
 
-      this.introPanTimer = spot ? 0 : 1.6;
+      this._updateZoneStreaming();
+      this.introPanTimer = spot || this.isPhone ? 0 : 1.6;
+      if (!this.introPanTimer) this._snapCameraImmediate();
       setTimeout(() => this.curtainEl.classList.remove('active'), 160);
     }, 320);
   }
@@ -1662,15 +1681,17 @@ export class HolyCapital3DScene {
 
   _placePlayerAtSpot(spot) {
     this.playerVelY = 0;
+    this.skillMove = null;
+    this.isSitting = this.isSwimming = false;
     this.isGrounded = true;
     this.introPanTimer = 0;
     // camYaw = 0 places camera SOUTH (+Z) of hero looking NORTH (-Z) straight into buildings & gates!
     if (spot === 'plaza' || spot === 'plaza_orb') {
       this.playerPos.set(0, 0, 19);
       this.playerFacing = Math.PI;
-      this.camYaw = 0;
-      this.camPitch = 0.22;
-      this.camDist = 9.4;
+      this.camYaw = this.camera.aspect < 0.9 ? 0 : -0.205;
+      this.camPitch = this.camera?.aspect < 0.9 ? -0.052 : -0.012;
+      this.camDist = this.camera.aspect < 0.9 ? 7.2 : 6.0;
       this._showToast('🔮 Quảng Trường Quả Cầu Trung Tâm! Bắn Tia Phép Thuật vào Quả Cầu (E hoặc chiêu 1–5) để tới 5 Vương Quốc!');
     } else if (spot === 'orb_beam') {
       this.playerPos.set(0, 0, 17.5);
@@ -1716,8 +1737,8 @@ export class HolyCapital3DScene {
       this.playerPos.set(this.capitalHouseOrigin.x - 1.6, 0, this.capitalHouseOrigin.z + 13.5);
       this.playerFacing = Math.PI;
       this.camYaw = 0;
-      this.camPitch = 0.16;
-      this.camDist = 12.5;
+      this.camPitch = -0.086;
+      this.camDist = 10.5;
       this._showToast('🏡 Tư Dinh Thánh Đô của bạn! Đủ 4 tầng: Hầm Phép Thuật, Phòng Khách, Bếp, Tắm, 2 Phòng Ngủ & Sân Thượng!');
     } else if (spot === 'capital_lab') {
       this.playerPos.set(this.capitalHouseOrigin.x + 1.2, -5.4, this.capitalHouseOrigin.z + 3.4);
@@ -1762,11 +1783,11 @@ export class HolyCapital3DScene {
       this.camDist = 13.0;
       this._showToast('🐄 Khu Chăn Nuôi & Thảo Nguyên Gia Súc (Chuồng Trại, Cừu, Bò, Ngựa & Gà Thả Vườn)!');
     } else if (spot === 'farms_south') {
-      this.playerPos.set(0, 0, 954);
+      this.playerPos.set(-10, 0, 954);
       this.playerFacing = 0;
-      this.camYaw = Math.PI;
-      this.camPitch = 0.22;
-      this.camDist = 14.5;
+      this.camYaw = Math.PI * 0.76;
+      this.camPitch = 0.16;
+      this.camDist = 7.5;
       this._showToast('🌾 Đại Đồng Ruộng 10× Ngoại Thành (Lúa, Rau Củ, Vườn Cây Ăn Trái & Cánh Đồng Hoa)! Nhấn E để Thu Hoạch!');
     } else if (spot === 'city_gate_south') {
       this.playerPos.set(0, 0, 968);
@@ -1817,6 +1838,7 @@ export class HolyCapital3DScene {
       this.playerRig.group.position.copy(this.playerPos);
       this.playerRig.group.rotation.y = this.playerFacing;
     }
+    this._updateZoneStreaming();
     this._snapCameraImmediate();
   }
 
@@ -1827,7 +1849,8 @@ export class HolyCapital3DScene {
     this.bannerEl.classList.remove('banner-show');
     void this.bannerEl.offsetWidth;
     this.bannerEl.classList.add('banner-show');
-    setTimeout(() => this.bannerEl.classList.add('hidden'), 5200);
+    clearTimeout(this.bannerTimer);
+    this.bannerTimer = setTimeout(() => this.bannerEl.classList.add('hidden'), 5200);
   }
 
   _openWorldMap() {
@@ -1916,9 +1939,11 @@ export class HolyCapital3DScene {
     this.ateMiracleFruit = false;
     this.portalCooldown = 1.5;
     if (this.activeKingdom) {
-      this.scene.remove(this.activeKingdom.root);
+      releaseObject(this.activeKingdom.root, new Set([this.sharedWaterMat]));
       this.activeKingdom = null;
     }
+    this.isFlying = this.isSwimming = this.isSitting = false;
+    this.activeDoors = this.capitalDoors.slice();
     this.capitalRoot.visible = true;
     this.interactables = this.capitalInteractables.slice();
     this.colliders = this.capitalColliders.slice();
@@ -1927,10 +1952,11 @@ export class HolyCapital3DScene {
     this.playerVelY = 0;
     this.isGrounded = true;
     this.playerFacing = Math.PI;
-    this.camYaw = 0;
-    this.camPitch = 0.24;
-    this.camDist = 8.4;
-    this.introPanTimer = 3.2;
+    this.camYaw = this.camera.aspect < 0.9 ? 0 : -0.205;
+    this.camPitch = this.camera?.aspect < 0.9 ? -0.052 : -0.012;
+    this.camDist = this.camera.aspect < 0.9 ? 7.2 : 6.0;
+    this.introPanTimer = this.isPhone ? 0 : 2.2;
+    this._snapCameraImmediate();
 
     this._spawnHero(heroData);
     this._setupHUD(heroData);
@@ -1940,7 +1966,7 @@ export class HolyCapital3DScene {
     soundEngine.startAmbience('capital');
     this._showLocationBanner('THÁNH ĐÔ NGUYÊN TỐ', 'LUMINARIA SANCTUM • 100× Đại Đô Thị • 7 Phân Khu');
 
-    this._showToast(`Chào mừng ${heroData.name}! Bắn tia phép vào Quả Cầu Trung Tâm đi 5 Vương Quốc, nhấn 👘 Thời Trang thử 50+ bộ đồ!`);
+    if (!this.isPhone) this._showToast(`Chào mừng ${heroData.name}! Bắn tia phép vào Quả Cầu Trung Tâm đi 5 Vương Quốc, nhấn 👘 Thời Trang thử 50+ bộ đồ!`);
 
     this.running = true;
     this.clock.start();
@@ -1953,8 +1979,6 @@ export class HolyCapital3DScene {
       if (this.wingGroup) this.wingGroup.visible = true;
     }
     this._refreshEnvHUD();
-    this._loop();
-
     if (heroData.initialDest) {
       const dest = heroData.initialDest;
       if (dest === 'kingdom_house') {
@@ -1967,11 +1991,10 @@ export class HolyCapital3DScene {
       this._toggleCameraMode('first');
     }
     this._updateZoneStreaming(true);
+    this._loop();
   }
 
-  stop() {
-    this.running = false;
-    if (this.rafId) cancelAnimationFrame(this.rafId);
+  _resetInput() {
     this.keys = {};
     this.joyVec = { x: 0, z: 0 };
     this.joySprint = false;
@@ -1982,6 +2005,16 @@ export class HolyCapital3DScene {
     this.lastPinchDist = 0;
     if (this.joystickKnob) this.joystickKnob.style.transform = 'translate3d(0, 0, 0)';
     this.joystickBase?.classList.remove('active');
+  }
+
+  stop() {
+    this.running = false;
+    this.skillMove = null;
+    this.orbBeamInProgress = false;
+    for (const fx of this.vfxEffects) releaseObject(fx.mesh);
+    this.vfxEffects.length = 0;
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    this._resetInput();
     this.questBoxEl?.classList.remove('mobile-open');
     this._closeDialogue();
     this._closeCodex();
@@ -2038,38 +2071,27 @@ export class HolyCapital3DScene {
     this.toastTimer = setTimeout(() => this.toastEl.classList.add('hidden'), 3800);
   }
 
-  _tryDisplacePlayer(dx, dz) {
-    // Step smoothly with true 3D wall collision so dash skills NEVER clip through walls!
-    const steps = 8;
-    for (let s = 1; s <= steps; s++) {
-      const nextX = this.playerPos.x + dx / steps;
-      const nextZ = this.playerPos.z + dz / steps;
-      const r = Math.hypot(nextX, nextZ);
-      let blocked = false;
-      if (this.currentRegion === 'capital') {
-        const inInnerCanal = r > 44.6 && r < 55.4 && Math.abs(nextX) > 5.0 && Math.abs(nextZ) > 5.0;
-        const inOuterCanal = r > 445 && r < 465 && Math.abs(nextX) > 9.5 && Math.abs(nextZ) > 9.5;
-        const inCityWall = r > 913 && r < 927 && Math.abs(nextX) > 15 && Math.abs(nextZ) > 15;
-        blocked = r > 2240 || inInnerCanal || inOuterCanal || inCityWall;
-      } else if (this.activeKingdom) {
-        blocked = r > this.activeKingdom.boundaryRadius - 2;
-        if (!blocked && this.currentRegion === 'thuy' && !this.ateMiracleFruit) {
-          if (this.activeKingdom.getHeight(nextX, nextZ) < -2.4) blocked = true;
-        }
+  _skillMove(fwd, distance, duration) {
+    const dx = fwd.x * distance, dz = fwd.z * distance;
+    const fraction = this.physics.sweepFraction(this.playerPos, dx, dz, (x, z, y) => {
+      const r = Math.hypot(x, z);
+      if (this.currentRegion !== 'capital') {
+        return r > this.activeKingdom.boundaryRadius ||
+          (this.currentRegion === 'thuy' && !this.ateMiracleFruit && this.activeKingdom.getHeight(x,z)<-2.4);
       }
-      if (!blocked && this.physics.collidesHorizontal(nextX, nextZ, this.playerPos.y)) {
-        blocked = true;
-      }
-      if (blocked) break;
-      this.playerPos.x = nextX;
-      this.playerPos.z = nextZ;
-    }
+      const axis = Math.min(Math.abs(x),Math.abs(z));
+      return r > 2245 || (r>913 && r<927 && axis>15 && y<26) ||
+        (!this.isFlying && ((r>44.8 && r<55.2 && axis>5.5) || (r>445.5 && r<464.5 && axis>10.2)));
+    });
+    this.skillMove = { dx: dx*fraction, dz: dz*fraction, duration, elapsed: 0 };
+    return Math.abs(distance * fraction);
   }
 
   _castSkill(idx) {
     if (!this.hero || idx < 0 || idx >= 5 || this.cooldowns[idx] > 0) return;
     const el = this.hero.element;
     const sk = el.skills[idx];
+    if (this.isSitting) this._standUpFromSeat();
     this.cooldowns[idx] = sk.cooldown;
     this.attackAnim = idx === 4 ? 0.85 : idx >= 2 ? 0.65 : 0.48;
     this.attackAnimMax = this.attackAnim;
@@ -2088,25 +2110,26 @@ export class HolyCapital3DScene {
     const castOrigin = this.playerPos.clone();
     const fwd = new THREE.Vector3(Math.sin(this.playerFacing), 0, Math.cos(this.playerFacing));
 
+    let travelDistance;
     // Distinct physical movement mechanics per element!
     if (el.id === 'kim' && idx === 1) {
       // [2] Thuấn Bộ Kiếm Ảnh: high-speed 10m golden blink-dash forward!
-      this._tryDisplacePlayer(fwd.x * 10.0, fwd.z * 10.0);
+      travelDistance = this._skillMove(fwd, 10.0, 0.19);
     } else if (el.id === 'thuy' && idx === 1) {
       // [2] Lướt Sóng Bạch Triều: physically surfs 11m forward!
-      this._tryDisplacePlayer(fwd.x * 11.0, fwd.z * 11.0);
+      travelDistance = this._skillMove(fwd, 11.0, 0.81);
     } else if (el.id === 'thuy' && idx === 3) {
       // [Q] Thủy Trụ Phóng Không: launches hero 7m skyward on ocean geyser!
       this.playerVelY = 15.6;
       this.isGrounded = false;
     } else if (el.id === 'hoa' && idx === 1) {
       // [2] Phượng Vũ Hậu Nhảy: acrobatic backflip 7m backward while dropping magma bombs!
-      this._tryDisplacePlayer(-fwd.x * 7.0, -fwd.z * 7.0);
+      travelDistance = this._skillMove(fwd, -7.0, 0.54);
       this.playerVelY = 7.4;
       this.isGrounded = false;
     } else if (el.id === 'tho' && idx === 1) {
       // [2] Nhảy Búa Thiên Thạch: leaps forward into heavy crater slam!
-      this._tryDisplacePlayer(fwd.x * 5.2, fwd.z * 5.2);
+      travelDistance = this._skillMove(fwd, 5.2, 0.69);
       this.playerVelY = 9.5;
       this.isGrounded = false;
     }
@@ -2119,6 +2142,8 @@ export class HolyCapital3DScene {
       vfxEffects: this.vfxEffects,
       element: el,
       skillIdx: idx,
+      travelDistance,
+      groundAt: (x,z) => this.physics.getSupportHeight(x,z,castOrigin.y,this._getGroundHeight(x,z)),
       playerPos: castOrigin,
       playerFacing: this.playerFacing
     });
@@ -2201,7 +2226,7 @@ export class HolyCapital3DScene {
         return;
       }
       cr.regrowTimer = 24;
-      cr.mesh.scale.set(0.18, 0.12, 0.18);
+      cr.mesh.scale.y = 0.18;
       this.inventory[cr.id] = (this.inventory[cr.id] || 0) + 2;
       soundEngine.playHarvestSFX();
       this._showToast(`${cr.icon} Thu hoạch thành công +2 ${cr.name}! Mang về Bếp nấu ăn hoặc bán tại Khu Chợ lấy Vàng!`);
@@ -2488,12 +2513,12 @@ export class HolyCapital3DScene {
 
     // Flash the Central Crystal Astral Orb intensely in the target Kingdom's elemental hue!
     if (this.astralOrbMesh?.material) {
-      this.astralOrbMesh.material.emissive.setHex(el.colorHex);
-      this.astralOrbMesh.material.emissiveIntensity = 2.4;
+      this.astralOrbMesh.material.uniforms.tint.value.setHex(el.colorHex);
+      this.astralOrbMesh.material.uniforms.charge.value = 0.88;
       setTimeout(() => {
         if (this.astralOrbMesh?.material) {
-          this.astralOrbMesh.material.emissive.setHex(0x38bdf8);
-          this.astralOrbMesh.material.emissiveIntensity = 0.72;
+          this.astralOrbMesh.material.uniforms.tint.value.setHex(0x38bdf8);
+          this.astralOrbMesh.material.uniforms.charge.value = 0;
         }
       }, Math.min(duration * 1000, 2200));
     }
@@ -2599,8 +2624,8 @@ export class HolyCapital3DScene {
     this.cameraShake = 0.25;
 
     if (this.astralOrbMesh?.material) {
-      this.astralOrbMesh.material.emissive.setHex(el.colorHex);
-      this.astralOrbMesh.material.emissiveIntensity = 2.6;
+      this.astralOrbMesh.material.uniforms.tint.value.setHex(el.colorHex);
+      this.astralOrbMesh.material.uniforms.charge.value = 0.88;
     }
 
     soundEngine.playTeleportChargeSFX(el.id);
@@ -2627,8 +2652,8 @@ export class HolyCapital3DScene {
         this.teleportLevitation = 0;
         this.orbSpinBoost = 1.0;
         if (this.astralOrbMesh?.material) {
-          this.astralOrbMesh.material.emissive.setHex(0x38bdf8);
-          this.astralOrbMesh.material.emissiveIntensity = 0.72;
+          this.astralOrbMesh.material.uniforms.tint.value.setHex(0x38bdf8);
+          this.astralOrbMesh.material.uniforms.charge.value = 0;
         }
         if (doTravel) {
           this._closePlazaHoloMap();
@@ -3090,16 +3115,23 @@ export class HolyCapital3DScene {
   }
 
   _loop() {
-    if (!this.running) return;
+    if (!this.running || this.contextLost || document.hidden) return;
     this.rafId = requestAnimationFrame(() => this._loop());
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const elapsed = this.clock.getDelta();
+    const dt = Math.min(0.05, elapsed);
     const t = this.clock.elapsedTime;
 
     // Live FPS tracking & Periodic Zone Streaming (Item 18!)
-    this.fpsAccum += dt;
+    this.fpsAccum += elapsed;
     this.fpsFrames += 1;
-    if (this.fpsAccum >= 0.5) {
+    if (this.fpsAccum >= 1.5) {
       this.currentFps = Math.min(120, Math.round(this.fpsFrames / this.fpsAccum));
+      if (this.isPhone && this.fpsFrames > 5) {
+        const before = this.resolutionScale;
+        if (this.currentFps < 24) this.resolutionScale = Math.max(0.7, before - 0.1);
+        if (this.currentFps > 46) this.resolutionScale = Math.min(1, before + 0.05);
+        if (before !== this.resolutionScale) this._resizeRenderTargets();
+      }
       this.fpsAccum = 0;
       this.fpsFrames = 0;
     }
@@ -3117,8 +3149,7 @@ export class HolyCapital3DScene {
     this._updateCooldownUI(dt);
     this._drawMinimap();
 
-    // Bypass EffectComposer on Low preset for ultra-smooth 60 FPS on phones!
-    if (this.qualityLevel === 'low') {
+    if (!this.composer) {
       this.renderer.render(this.scene, this.camera);
     } else {
       this.composer.render();
@@ -3156,12 +3187,13 @@ export class HolyCapital3DScene {
     }
 
     // 3. Regrowing Harvested 7-Crop Farm Beds (Item 14!)
+    if (this.cropWindTime) this.cropWindTime.value += dt * 2.1 * (this.envSystem?.windStrength ?? 1);
     for (const cr of this.harvestableCrops) {
       if (cr.regrowTimer > 0) {
         cr.regrowTimer = Math.max(0, cr.regrowTimer - dt);
         const prog = 1 - cr.regrowTimer / 24;
         const sc = 0.18 + prog * 0.82;
-        cr.mesh.scale.set(sc, sc, sc);
+        cr.mesh.scale.y = sc;
       }
     }
 
@@ -3172,6 +3204,7 @@ export class HolyCapital3DScene {
       updateEcosystemCreatures(this.activeKingdom.ecosystemCreatures, t, dt, this.activeKingdom.getHeight);
     }
 
+    if (this.currentRegion === 'capital' && this.playerPos.lengthSq() < 16000) this.animateFountain(t);
     // Animated Water Shaders
     for (const wMat of this.waterShaders) {
       wMat.uniforms.uTime.value = t;
@@ -3267,7 +3300,7 @@ export class HolyCapital3DScene {
     const isLunch = hr >= 11.5 && hr < 14.5;
     const isEveningFest = hr >= 18.0 && hr < 21.5;
 
-    for (const c of this.citizens) {
+    if (this.currentRegion === 'capital') for (const c of this.citizens) {
       let cx = 0;
       let cz = 0;
       let facing = 0;
@@ -3316,6 +3349,7 @@ export class HolyCapital3DScene {
       } else {
         c.rig.group.position.set(cx, 0, cz);
       }
+      c.rig.group.visible = this.playerPos.distanceToSquared(c.rig.group.position) < (this.isPhone ? 2500 : 10000);
       c.rig.group.rotation.y = facing;
       if (resting) {
         c.rig.leftLeg.rotation.x = 0;
@@ -3375,6 +3409,7 @@ export class HolyCapital3DScene {
         const vz = v.centerZ + Math.sin(a) * v.r;
         const vy = kd.getHeight(vx, vz);
         v.rig.group.position.set(vx, vy, vz);
+        v.rig.group.visible = this.playerPos.distanceToSquared(v.rig.group.position) < (this.isPhone ? 2500 : 10000);
         const dir = v.speed >= 0 ? 1 : -1;
         v.rig.group.rotation.y = Math.atan2(-Math.sin(a) * dir, Math.cos(a) * dir);
         const sw = Math.sin(v.walkT) * 0.42;
@@ -3447,6 +3482,14 @@ export class HolyCapital3DScene {
       this.walkCycle *= 0.86;
     }
 
+    if (this.skillMove && !this.teleportLock) {
+      const move = this.skillMove;
+      const step = Math.min(dt, move.duration - move.elapsed);
+      dx = move.dx * step / move.duration;
+      dz = move.dz * step / move.duration;
+      move.elapsed += step;
+      if (move.elapsed >= move.duration) this.skillMove = null;
+    }
     const extraBlockCheck = (nx, nz, footY) => {
       const distFromCenter = Math.hypot(nx, nz);
       if (this.currentRegion === 'capital') {
@@ -3478,21 +3521,10 @@ export class HolyCapital3DScene {
       let vy = 0;
       if (this.keys[' ']) vy += 18.0;
       if (this.keys['x'] || this.keys['control']) vy -= 18.0;
-      const nextX = this.playerPos.x + dx;
-      const nextZ = this.playerPos.z + dz;
-      const nextY = Math.min(190, this.playerPos.y + vy * dt + Math.sin(t * 2.5) * 0.015);
-      const minFloorY = this._getGroundHeight(nextX, nextZ) + 0.1;
-      if (!extraBlockCheck(nextX, nextZ, nextY) && !this.physics.collidesHorizontal(nextX, nextZ, nextY)) {
-        this.playerPos.x = nextX;
-        this.playerPos.z = nextZ;
-      }
-      if (nextY <= minFloorY + 0.25 && vy < 0) {
-        this.playerPos.y = minFloorY;
-        this._toggleFlight();
-      } else {
-        this.playerPos.y = Math.max(minFloorY + 0.5, nextY);
-      }
-      this.isGrounded = false;
+      const landed = this.physics.flyAndCollide(this.playerPos, dx, vy * dt, dz,
+        (x, z) => this._getGroundHeight(x, z), extraBlockCheck);
+      if (landed) this._toggleFlight();
+      this.isGrounded = landed;
       this.isSwimming = false;
     } else {
       // TRUE 3D MULTI-FLOOR GRAVITY, STAIR CLIMBING, SOLID WALL SLIDING & CEILING COLLISION!
@@ -3524,6 +3556,15 @@ export class HolyCapital3DScene {
         this.isGrounded = true;
       }
     }
+
+    const support = this.physics.getSupportHeight(this.playerPos.x, this.playerPos.z, this.playerPos.y,
+      this._getGroundHeight(this.playerPos.x, this.playerPos.z));
+    const gap = Math.max(0, this.playerPos.y - support);
+    this.footShadow.position.copy(this.playerPos);
+    this.footShadow.position.y = support + 0.048;
+    this.footShadow.visible = !this.isSwimming && !this.isSitting && gap < 8;
+    this.footShadow.material.opacity = 0.7 / (1 + gap * 0.75);
+    this.playerRig.aura.visible = !this.isSwimming && !this.isSitting && this.isGrounded;
 
     // Live Interior Room & Floor HUD Badge (Palace 20 Rooms & Hero Multi-Floor Villas!)
     const room = this.physics.getRoomAt(this.playerPos.x, this.playerPos.y, this.playerPos.z);
@@ -3574,6 +3615,7 @@ export class HolyCapital3DScene {
       this.playerRig.leftArm.rotation.z = 0;
       this.playerRig.rightArm.rotation.z = 0;
     } else if (this.isFlying) {
+      this.playerRig.group.position.y += 0.07 * Math.sin(t * 2.5);
       this.playerRig.group.rotation.x = moving ? 0.42 : 0.14;
       this.playerRig.leftLeg.rotation.x = 0.25 + Math.sin(t * 3.5) * 0.1;
       this.playerRig.rightLeg.rotation.x = 0.40 - Math.sin(t * 3.5) * 0.1;
@@ -3658,6 +3700,8 @@ export class HolyCapital3DScene {
       } else if (style === 'backflip') {
         // Full 360° acrobatic backward somersault!
         this.playerRig.group.rotation.x = -p * Math.PI * 2;
+        // Rotate around the hips, not the soles of the boots.
+        this.playerRig.group.position.y += 1 - Math.cos(p * Math.PI * 2);
         this.playerRig.leftArm.rotation.x = -1.6;
         this.playerRig.rightArm.rotation.x = -1.6;
       } else if (style === 'thrust') {
@@ -3676,9 +3720,16 @@ export class HolyCapital3DScene {
         this.playerRig.rightArm.rotation.z = Math.cos(p * Math.PI) * 0.75;
       }
     } else {
-      this.playerRig.rightArm.rotation.x = swing * 0.6 - 0.14;
+      if (!this.isSwimming && !this.isSitting) {
+        this.playerRig.rightArm.rotation.x = swing * 0.4 - 0.14;
+        this.playerRig.rightArm.rotation.z = 0.14;
+      }
     }
 
+    const bend = this.isSitting ? 1.35 : !this.isGrounded ? 0.38 : 0;
+    const stepBend = moving && !this.isSitting && !this.isFlying ? 0.72 : 0;
+    this.playerRig.leftLeg.userData.shin.rotation.x = bend + stepBend * Math.max(0, Math.cos(this.walkCycle));
+    this.playerRig.rightLeg.userData.shin.rotation.x = bend + stepBend * Math.max(0, -Math.cos(this.walkCycle));
     if (this.playerRig.ponytailPivot) {
       this.playerRig.ponytailPivot.rotation.x = moving ? 0.25 + Math.abs(Math.sin(this.walkCycle)) * 0.22 : Math.sin(t * 2.0) * 0.05;
     }
@@ -3695,13 +3746,17 @@ export class HolyCapital3DScene {
         const fall = Math.min(1, Math.abs(by) / 1.32);
         const wave = Math.sin(t * (moving ? 9.5 : 3.2) - fall * 4.2 + bx * 3.0) * 0.12 * fall * flutter;
         const lift = -(fall * fall) * (0.14 + flutter * 0.45);
-        posAttr.setZ(i, lift + wave);
+        posAttr.setZ(i, base[i * 3 + 2] + lift + wave);
+        posAttr.setY(i, by + 0.32 * lift * lift);
+        posAttr.setX(i, bx + Math.sin(3.2 * t - fall * 3) * 0.05 * fall * fall);
       }
       posAttr.needsUpdate = true;
+      cape.geometry.computeVertexNormals();
     }
 
     // Orbiting REAL Elemental Stone beside left shoulder
     if (this.playerRig.stoneOrb) {
+      this.playerRig.stoneOrb.rotation.y = t * 1.25;
       this.playerRig.stoneOrb.position.y = 1.98 + Math.sin(t * 3.0) * 0.14;
     }
 
@@ -3798,12 +3853,7 @@ export class HolyCapital3DScene {
       const fx = this.vfxEffects[i];
       fx.age += dt;
       if (fx.age >= fx.maxAge) {
-        this.scene.remove(fx.mesh);
-        fx.mesh.traverse?.((obj) => {
-          obj.geometry?.dispose?.();
-          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose?.());
-          else obj.material?.dispose?.();
-        });
+        releaseObject(fx.mesh);
         this.vfxEffects.splice(i, 1);
       } else {
         fx.update(dt, fx.age, fx.maxAge);

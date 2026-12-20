@@ -1,3 +1,5 @@
+import { compactDevice, pixelRatio, releaseObject, batchRigid } from './graphics/sceneTools.js';
+import { HERO_EXCLUSIVE_OUTFITS } from './data/fashionCatalog.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ELEMENTS, ELEMENT_ORDER } from './data/loreData.js';
@@ -18,20 +20,22 @@ if (isCapture) interactiveBar.classList.add('hidden');
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
-  antialias: true,
-  preserveDrawingBuffer: true,
-  powerPreference: 'high-performance'
+  antialias: !compactDevice,
+  preserveDrawingBuffer: isCapture,
+  powerPreference: compactDevice ? 'default' : 'high-performance'
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(pixelRatio(compactDevice ? 'low' : 'high'));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !compactDevice;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setScissorTest(true);
 
 // Studio PBR IBL Environment so gold, obsidian blades & crystal weapons gleam realistically!
 const pmrem = new THREE.PMREMGenerator(renderer);
-const studioEnvTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const room = new RoomEnvironment();
+const studioEnvTex = pmrem.fromScene(room, 0.04, 0.1, 100, { size: compactDevice ? 64 : 128 }).texture;
+room.dispose();
 pmrem.dispose();
 
 const ELEMENT_PALETTE_BG = {
@@ -104,20 +108,26 @@ function createStudioScene(el, { showArena = true, floorY = 0, radius = 26 } = {
 
 function buildHeroWithWeapon(el, pose = 'idle') {
   const isFemale = el.primaryGender === 'Nữ';
+  const outfit = HERO_EXCLUSIVE_OUTFITS[el.id];
   const rig = buildDetailedAnimeCharacter({
-    primaryColor: el.colorHex,
-    accentColor: new THREE.Color(el.accentDark).getHex(),
-    capeColor: el.colorHex,
-    trimColor: 0xebc052,
-    hairColor: el.hairColor,
-    eyeColor: el.eyeColor,
+    primaryColor: outfit.primary,
+    accentColor: outfit.accent,
+    capeColor: outfit.cape,
+    trimColor: outfit.trim,
+    hairColor: outfit.hair ?? el.hairColor,
+    eyeColor: outfit.eye ?? el.eyeColor,
+    silhouette: outfit.silhouette,
+    motif: outfit.motif,
+    shoulder: outfit.shoulder,
+    headgear: outfit.headgear,
+    showStone: true,
     skinTone: el.skinTone,
     isFemale,
     elementHexStr: el.color
   });
   const weapon = buildDetailedWeapon3D(el);
   weapon.position.set(0, -0.62, 0.06);
-  weapon.rotation.x = Math.PI / 2 - 0.24;
+  weapon.rotation.set(el.id === 'kim' ? 1.88 : 0.46, 0.18, -0.32);
   rig.rightArm.add(weapon);
 
   // Expressive action poses for renders!
@@ -161,7 +171,7 @@ let animTime = 0;
 function computeLayoutRects(W, H, countMode) {
   const isPhone = W < 780;
   const topH = isPhone ? 56 : 68;
-  const botPad = !isCapture && isPhone ? 58 : 14;
+  const botPad = isCapture ? 14 : isPhone ? 58 : 76;
   const pad = isPhone ? 8 : 14;
   const usableH = H - topH - pad - botPad;
   const usableW = W - pad * 2;
@@ -244,9 +254,13 @@ function getPoseForSkill(skType) {
 function rebuildStudio() {
   const W = window.innerWidth;
   const H = window.innerHeight;
-  renderer.setSize(W, H, false);
+  renderer.setDrawingBufferSize(W, H, pixelRatio(compactDevice ? 'low' : 'high'));
 
   const el = ELEMENTS[elemId] || ELEMENTS.kim;
+  for (const vp of viewports) {
+    vp.scene.traverse(obj => obj.shadow?.dispose());
+    releaseObject(vp.scene);
+  }
   viewports = [];
   overlayRoot.innerHTML = '';
 
@@ -358,7 +372,7 @@ function rebuildStudio() {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x5da0de);
     scene.environment = studioEnvTex;
-    scene.environmentIntensity = 0.65;
+    scene.environmentIntensity = 0.32;
     scene.fog = new THREE.FogExp2(0xbad8f2, 0.0028);
     scene.add(new THREE.HemisphereLight(0xd9ecff, 0x7b6d54, 1.15));
     const sun = new THREE.DirectionalLight(0xfff1d4, 2.2);
@@ -372,12 +386,15 @@ function rebuildStudio() {
     ground.position.y = -0.5;
     scene.add(ground);
     const { palace } = buildLightThroneSanctuary();
-    scene.add(palace);
+    scene.add(batchRigid(palace));
     const cam = new THREE.PerspectiveCamera(44, rects[0].w / rects[0].h, 0.5, 420);
-    cam.position.set(42, 34, 88);
-    cam.lookAt(0, 18, -4);
+    const distance = Math.max(147, 206 / cam.aspect);
+    cam.far = distance + 250;
+    cam.updateProjectionMatrix();
+    cam.position.set(distance * 0.28, 25 + distance * 0.21, distance);
+    cam.lookAt(0, 21, 8);
     viewports.push({ rect: rects[0], scene, camera: cam });
-    appendPanelOverlay(rects[0], '#f5c542', 'PALACE', 'Cung Điện Hoàng Gia Quang Minh (106m × 68m)', 'Đại Điện Ngai Vàng 6 Cánh, 2 Cánh Hoàng Cung, 4 Tháp Chuông & Thác Nước Hai Bên Cầu Thang');
+    appendPanelOverlay(rects[0], '#f5c542', 'PALACE', 'Cung Điện Hoàng Gia Quang Minh', 'Đại Điện Ngai Vàng 6 Cánh, 2 Cánh Hoàng Cung, 4 Tháp Chuông & Thác Nước Hai Bên Cầu Thang');
   } else {
     // Single HD 1280x720 action render of 1 specific skill!
     const rects = computeLayoutRects(W, H, 'single');

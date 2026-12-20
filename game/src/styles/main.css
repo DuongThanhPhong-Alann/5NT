@@ -60,6 +60,15 @@ html, body, #app {
   pointer-events: auto;
 }
 
+.transition-curtain[role="alert"] {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 20px;
+  padding: 24px;
+}
+
 /* ==================== TITLE SCREEN ==================== */
 #title-bg-canvas {
   position: absolute;
@@ -1322,7 +1331,10 @@ html, body, #app {
   right: 18px;
   z-index: 12;
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: calc(100vw - 224px);
+  gap: 6px;
 }
 
 .hud-pill {
@@ -1482,6 +1494,7 @@ html, body, #app {
 }
 
 .hero-card-hud {
+  align-self: flex-start;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1552,6 +1565,7 @@ html, body, #app {
 }
 
 .controls-hint-bar {
+  max-width: min(46vw, 620px);
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -1903,9 +1917,25 @@ html, body, #app {
   .controls-hint-bar {
     display: none;
   }
-  .desktop-only-pill {
+  .desktop-only-pill,
+  #btn-speed-stride,
+  #btn-fly-toggle {
     display: none;
   }
+  .hud-pill, .hero-card-hud, .quest-box, .joystick-base, .mobile-action-btn {
+    backdrop-filter: none;
+  }
+  .banner-show { animation-duration: 2.6s; }
+  .location-banner { padding: 8px 16px; }
+  .banner-ornament { display: none; }
+  .banner-title { font-size: 1.1rem; }
+}
+@media (min-width: 861px) and (max-width: 1240px) {
+  .hud-pill { font-size: 11px; padding: 7px 9px; }
+}
+@media (min-width: 861px) and (min-height: 541px) and (max-width: 960px),
+       (min-width: 861px) and (min-height: 541px) and (hover: none) and (pointer: coarse) {
+  .hud-bottom-left { bottom: 166px; }
 }
 
 /* ==================== PHONE PORTRAIT & COMPACT MOBILE (<= 860px) ==================== */
@@ -2253,11 +2283,11 @@ html, body, #app {
     text-align: center;
   }
   .location-banner {
-    padding: 12px 20px;
-    width: 92vw;
+    padding: 7px 14px;
+    width: min(92vw, 380px);
   }
   .banner-title {
-    font-size: 1.4rem;
+    font-size: 1.1rem;
   }
   .banner-sub {
     font-size: 10.5px;
@@ -2422,6 +2452,7 @@ html, body, #app {
   .hero-meta-hud { min-width: 100px; }
   .hud-sub-line { display: none; }
   .hud-top-right {
+    max-width: min(56vw, calc(100vw - 296px));
     top: 8px;
     right: max(10px, env(safe-area-inset-right));
     gap: 5px;

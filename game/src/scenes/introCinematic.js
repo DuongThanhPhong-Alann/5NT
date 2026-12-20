@@ -1,3 +1,4 @@
+import { compactDevice, pixelRatio, releaseObject } from '../graphics/sceneTools.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -411,6 +412,7 @@ export class IntroCinematic {
     this._initWebGL();
     this._build3DCinemaStages();
     this._buildTimeline();
+    this.listeners = new AbortController();
     this._bindEvents();
 
     // Load our REAL 5 Elemental Stone sprites from bo_5_vien_da_ngu_hanh.jpg!
@@ -431,30 +433,35 @@ export class IntroCinematic {
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
-      powerPreference: 'high-performance'
+      antialias: !compactDevice,
+      powerPreference: compactDevice ? 'default' : 'high-performance'
     });
+    this.renderer.setPixelRatio(pixelRatio(compactDevice ? 'low' : 'medium'));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.88;
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.34;
-    pmrem.dispose();
+    if (!compactDevice) {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const room = new RoomEnvironment();
+      this.environment = pmrem.fromScene(room, 0.04, 0.1, 100, { size: 128 });
+      this.scene.environment = this.environment.texture;
+      room.dispose();
+      this.scene.environmentIntensity = 0.34;
+      pmrem.dispose();
 
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.34,
-      0.38,
-      0.96
-    );
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(window.innerWidth, window.innerHeight),
+        0.34,
+        0.38,
+        0.96
+      );
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
 
+    }
     this.scene.add(new THREE.HemisphereLight(0xb8d8ff, 0x261a33, 0.58));
     this.keyLight = new THREE.DirectionalLight(0xfff0cc, 1.45);
     this.keyLight.position.set(22, 36, 20);
@@ -987,7 +994,7 @@ export class IntroCinematic {
     pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
     this.starParticles = new THREE.Points(
       pGeo,
-      new THREE.PointsMaterial({ color: 0xffe8a3, size: 0.16, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })
+      new THREE.PointsMaterial({ map: glowWhite, color: 0xffe8a3, size: 0.16, transparent: true, depthWrite: false, opacity: 0.65, blending: THREE.AdditiveBlending })
     );
     this.scene.add(this.starParticles);
   }
@@ -1033,32 +1040,53 @@ export class IntroCinematic {
   }
 
   _bindEvents() {
-    window.addEventListener('resize', () => this.resize());
+    const { signal } = this.listeners;
+    window.addEventListener('resize', () => this.resize(), { signal });
+    this.canvas.addEventListener('webglcontextlost', () => {
+      if (!this.running) return;
+      this.stop();
+      this.onComplete();
+    }, { signal });
 
     this.btnPause.addEventListener('click', () => {
       soundEngine.playUIClick();
       this.paused = !this.paused;
       this.btnPause.textContent = this.paused ? 'Tiếp tục ▶' : 'Tạm dừng';
       if (!this.paused) this.lastTime = performance.now();
-    });
+    }, { signal });
 
     this.btnMute.addEventListener('click', () => {
       const muted = soundEngine.toggleMute();
       this.btnMute.textContent = muted ? 'Âm thanh: Tắt' : 'Âm thanh: Bật';
-    });
+    }, { signal });
 
     this.btnSkip.addEventListener('click', () => {
       soundEngine.playUIClick();
       this.stop();
       this.onComplete();
-    });
+    }, { signal });
 
     this.trackEl.addEventListener('click', (e) => {
       const rect = this.trackEl.getBoundingClientRect();
       const ratio = Math.max(0, Math.min(0.995, (e.clientX - rect.left) / rect.width));
       this.elapsed = ratio * this.totalDuration;
       this._syncAct(true);
-    });
+    }, { signal });
+  }
+
+  dispose() {
+    this.listeners.abort();
+    this.dotsEl.replaceChildren();
+    this.villainsOverlay.replaceChildren();
+    this.realmCardsEl.replaceChildren();
+    releaseObject(this.scene);
+    this.environment?.dispose();
+    for (const pass of this.composer?.passes || []) pass.dispose();
+    this.composer?.dispose();
+    this.renderer.dispose();
+    if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();
+    // A replay gets a fresh WebGL context.
+    this.canvas.replaceWith(this.canvas.cloneNode(false));
   }
 
   resize() {
@@ -1066,8 +1094,9 @@ export class IntroCinematic {
     const h = window.innerHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h);
-    this.composer.setSize(w, h);
+    this.renderer.setDrawingBufferSize(w, h, pixelRatio(compactDevice ? 'low' : 'medium'));
+    Object.assign(this.canvas.style, { width: w + 'px', height: h + 'px' });
+    this.composer?.setSize(w, h);
   }
 
   start() {
@@ -1216,7 +1245,8 @@ export class IntroCinematic {
 
     this.fillEl.style.width = `${(this.elapsed / this.totalDuration) * 100}%`;
     this._update3DScene(now / 1000, dt);
-    this.composer.render();
+    if (this.composer) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 
   _update3DScene(t, dt) {
@@ -1263,7 +1293,7 @@ export class IntroCinematic {
       // ACT 1: Abyssal Volumetric Vortex Storm + Crackling Dark Lightning behind the Mist-Blended 6 Villains!
       this.skyMat.uniforms.uDarkness.value = 1.0;
       this.skyMat.uniforms.uGolden.value = 0.0;
-      this.bloomPass.strength = 0.36;
+      if (this.bloomPass) this.bloomPass.strength = 0.36;
       this.abyssVortexMat.uniforms.uPower.value = 0.95;
       this.abyssVortexMat.uniforms.uShatter.value = 0.0;
 
@@ -1276,7 +1306,7 @@ export class IntroCinematic {
       // ACT 2: 5 REAL Elemental Stones descend surrounded by their OWN element particles (shards/leaves/droplets/flames/rocks)!
       this.skyMat.uniforms.uDarkness.value = 0.25;
       this.skyMat.uniforms.uGolden.value = 0.0;
-      this.bloomPass.strength = 0.30;
+      if (this.bloomPass) this.bloomPass.strength = 0.30;
 
       this.sacredRing.rotation.z = t * 0.28;
       this.sacredRing.position.set(0, 0.6, -2);
@@ -1298,7 +1328,7 @@ export class IntroCinematic {
       // slamming straight into the Dark Vortex & dissolving the Supreme Overlord apparition!
       this.skyMat.uniforms.uDarkness.value = Math.max(0.12, 1.0 - Math.max(0, progress - 0.58) * 2.1);
       this.skyMat.uniforms.uGolden.value = Math.max(0, (progress - 0.62) * 0.82);
-      this.bloomPass.strength = 0.44;
+      if (this.bloomPass) this.bloomPass.strength = 0.44;
 
       const darkTarget = new THREE.Vector3(0, 0.8, -5.5);
       const shrink = Math.max(0.12, 1.0 - Math.max(0, progress - 0.50) * 1.65);
@@ -1371,7 +1401,7 @@ export class IntroCinematic {
       // ACT 4: 5 REAL Elemental Stones streak across the 3D Continent to birth the 5 Bilingual Kingdoms!
       this.skyMat.uniforms.uDarkness.value = 0.0;
       this.skyMat.uniforms.uGolden.value = 0.38;
-      this.bloomPass.strength = 0.24;
+      if (this.bloomPass) this.bloomPass.strength = 0.24;
 
       if (this.continentOceanMat) this.continentOceanMat.uniforms.uTime.value = t;
       if (this.continentClouds) {
@@ -1432,7 +1462,7 @@ export class IntroCinematic {
       // ACT 5: REAL 3D Fly-In through Luminaria Sanctum & the Sculpted 6-Winged Golden Throne!
       this.skyMat.uniforms.uDarkness.value = 0.0;
       this.skyMat.uniforms.uGolden.value = 0.85;
-      this.bloomPass.strength = 0.22;
+      if (this.bloomPass) this.bloomPass.strength = 0.22;
 
       if (this.palaceRings.length >= 4) {
         this.palaceRings[0].rotation.z = t * 0.45;
@@ -1453,7 +1483,7 @@ export class IntroCinematic {
       // ACT 6: Distant dark vortex reopens while the 5 real stones ignite!
       this.skyMat.uniforms.uDarkness.value = 0.72;
       this.skyMat.uniforms.uGolden.value = 0.06;
-      this.bloomPass.strength = 0.34;
+      if (this.bloomPass) this.bloomPass.strength = 0.34;
       this.abyssVortexMat.uniforms.uPower.value = 0.85;
       this.abyssVortexMat.uniforms.uShatter.value = 0.0;
 

@@ -1,3 +1,4 @@
+import { compactDevice, paintedCanvas } from '../graphics/sceneTools.js';
 import * as THREE from 'three';
 import { createLeafClusterTexture, createGlowSpriteTexture } from '../graphics/textures.js';
 
@@ -47,9 +48,7 @@ function getVFXAssets() {
 
   // Ornate Arcane Magic Rune Circle Decal Texture (Replaces plain flat rings!)
   const makeRuneCircle = (hexStr) => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 512;
-    const ctx = c.getContext('2d');
+    const { canvas: c, ctx } = paintedCanvas(512, 512);
     const rg = ctx.createRadialGradient(256, 256, 40, 256, 256, 250);
     rg.addColorStop(0, hexStr + '44');
     rg.addColorStop(0.65, hexStr + '22');
@@ -215,6 +214,9 @@ function getVFXAssets() {
       tho: makeRuneCircle('#e09f42')
     }
   };
+  for (const value of Object.values(cachedAssets)) {
+    for (const tex of value.isTexture ? [value] : Object.values(value)) tex.userData.shared = true;
+  }
   return cachedAssets;
 }
 
@@ -263,15 +265,17 @@ function createVolumetricFireShader(intensity = 1.0) {
         float n2 = fbm(vec2(vUv.x * 13.0 + 1.4, vUv.y * 8.0 - uTime * 8.4));
         float flame = n * 0.65 + n2 * 0.35;
         // Soft wispy flame taper at top & bottom!
-        float vMask = smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.25, vUv.y + (flame - 0.5) * 0.45);
+        float vMask = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.25, 1.0, vUv.y + (flame - 0.5) * 0.45));
         float shape = smoothstep(0.24, 0.72, flame * vMask * 1.45);
         vec3 col = mix(vec3(0.85, 0.14, 0.03), vec3(1.0, 0.52, 0.06), smoothstep(0.2, 0.62, flame));
         col = mix(col, vec3(1.0, 0.96, 0.72), smoothstep(0.62, 0.9, flame * (1.15 - vUv.y * 0.4)));
         gl_FragColor = vec4(col * 1.35 * uIntensity, shape * uOpacity);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
     depthWrite: false,
     side: THREE.DoubleSide
   });
@@ -304,9 +308,11 @@ function createFluidWaterShader() {
         vec3 aqua = vec3(0.32, 0.86, 1.0);
         vec3 col = mix(deep, aqua, w * 0.75 + 0.2);
         col = mix(col, vec3(0.96, 0.99, 1.0), clamp(foam, 0.0, 0.95));
-        float edgeFade = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+        float edgeFade = smoothstep(0.0, 0.14, vUv.y) * (1.0 - smoothstep(0.86, 1.0, vUv.y));
         float alpha = (0.48 + w * 0.35 + foam * 0.25) * edgeFade * uOpacity;
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.94));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     transparent: true,
@@ -340,16 +346,19 @@ function createEnergyRibbonShader(edgeHex, coreHex = 0xffffff) {
       ${GLSL_NOISE}
       void main() {
         float streak = fbm(vec2(vUv.x * 12.0 - uTime * 9.0, vUv.y * 6.0));
-        float archFade = sin(vUv.x * 3.14159);
-        float widthFade = sin(vUv.y * 3.14159);
+        float archFade = max(0.,sin(vUv.x * 3.14159));
+        float widthFade = max(0.,sin(vUv.y * 3.14159));
         float hotCore = pow(widthFade, 2.4) * archFade;
-        vec3 col = mix(uEdge, uCore, clamp(hotCore * 1.3 + streak * 0.35, 0.0, 1.0));
+        float spine = smoothstep(.35,.01 + .35,hotCore) * pow(widthFade,20.);
+        vec3 col = mix(uEdge * .68, uCore * 1.65, clamp(spine + streak * 0.23, 0.0, 1.0));
         float alpha = pow(archFade, 0.8) * pow(widthFade, 1.1) * (0.55 + 0.65 * streak) * uOpacity;
-        gl_FragColor = vec4(col * 1.4, clamp(alpha, 0.0, 0.96));
+        gl_FragColor = vec4(col, clamp(alpha+spine*uOpacity*.65, 0.0, 1.0));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
     depthWrite: false,
     side: THREE.DoubleSide
   });
@@ -416,7 +425,7 @@ export const SKILL_SHOWCASE_META = {
   ],
   tho: [
     { peakTime: 0.56, cam: [7.2, 4.0, 11.4], target: [0, 1.4, 5.8] },
-    { peakTime: 0.64, cam: [7.8, 4.4, 10.4], target: [0, 1.8, 5.4] },
+    { peakTime: 1.0, cam: [7.8, 4.4, 10.4], target: [0, 1.8, 5.4] },
     { peakTime: 0.78, cam: [7.6, 4.0, 10.2], target: [0, 2.0, 4.2] },
     { peakTime: 0.92, cam: [9.4, 5.6, 12.6], target: [0, 2.2, 6.6] },
     { peakTime: 0.98, cam: [12.8, 7.4, 15.2], target: [0, 3.8, 6.4] }
@@ -898,7 +907,47 @@ function createSculptedTitanWarhammer(scale = 1.0) {
 /**
  * Spawns 25 RADICALLY DISTINCT, FLUID GLSL-SHADER-DRIVEN SCULPTED 3D VFX (5 Elements x 5 Unique Archetypes)!
  */
-export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, playerPos, playerFacing }) {
+// One draw call for airborne fragments. Initial direction and gravity vary between
+// hot sparks, fluttering petals, spray, metal shards and stones.
+function castFragments(addEffect, element, idx, origin, forward) {
+  const { id, colorHex } = element;
+  const count = (compactDevice ? 16 : 36) + idx * 6;
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex,
+    emissiveIntensity: id === 'tho' ? 0.16 : 1.15, roughness: 0.32, metalness: id === 'kim' ? 0.66 : 0.1 });
+  const geo = id === 'tho' ? new THREE.DodecahedronGeometry(1) : new THREE.OctahedronGeometry(1);
+  const fragments = new THREE.InstancedMesh(geo, mat, count);
+  fragments.position.copy(origin);
+  fragments.frustumCulled = false;
+  const piece = new THREE.Object3D();
+  const velocity = [];
+  const gravity = { kim: 14, moc: 5, thuy: 17, hoa: 3, tho: 23 }[id];
+  for (let i=0;i<count;i++) {
+    const a = i*2.39996;
+    const v = 1.3 + (i%7)*0.48 + idx*0.35;
+    const speed = idx === 0 ? 6 : idx === 1 ? 3 : 1.5;
+    velocity.push(new THREE.Vector3(Math.sin(a)*v,1.8+(i*13%8)*0.75,Math.cos(a)*v).addScaledVector(forward,speed));
+    fragments.setColorAt(i,new THREE.Color(i%3===0 ? 0xffe7ab : 0xffffff));
+  }
+  const length = {kim:4.2,moc:1.8,thuy:2.5,hoa:3.1,tho:1.2}[id];
+  addEffect(fragments,1.05+idx*0.1,(dt,age,life)=>{
+    for (let i=0;i<count;i++) {
+      const t = Math.max(0,age-(i%6)*0.028);
+      const v = velocity[i];
+      piece.position.copy(v).multiplyScalar(t);
+      piece.position.y -= gravity*t*t*0.5;
+      if (id==='moc') piece.position.x += Math.sin(7*t+i)*t*0.7;
+      const scale = piece.position.y < -1.2 ? 0 : (id==='tho'?0.155:0.055) *
+        Math.min(1,t*18) * Math.max(0,1-age/life);
+      piece.scale.set(scale,scale*length,scale*(id==='moc'?0.24:0.8));
+      piece.rotation.set(i+age*4,i*1.7,age*6.5);
+      piece.updateMatrix();
+      fragments.setMatrixAt(i,piece.matrix);
+    }
+    fragments.instanceMatrix.needsUpdate=true;
+  });
+}
+
+export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, playerPos, playerFacing, travelDistance, groundAt }) {
   const assets = getVFXAssets();
   const fwd = new THREE.Vector3(Math.sin(playerFacing), 0, Math.cos(playerFacing));
   const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
@@ -908,6 +957,8 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
     scene.add(mesh);
     vfxEffects.push({ mesh, age: 0, maxAge, update });
   };
+
+  castFragments(addEffect, element, skillIdx, origin, fwd);
 
   // Intricate glowing Arcane Magic Circle Ground Decal (Replaces flat plain RingGeometry!)
   const addRuneGround = (center, elemId, radius, maxAge, yOff = 0.08) => {
@@ -922,7 +973,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       })
     );
     plane.rotation.x = -Math.PI / 2;
-    plane.position.set(center.x, center.y + yOff, center.z);
+    plane.position.set(center.x, (groundAt?.(center.x,center.z) ?? center.y) + yOff, center.z);
     addEffect(plane, maxAge, (dt, age, ma) => {
       const p = age / ma;
       const sc = p < 0.15 ? 0.35 + (p / 0.15) * 0.65 : 1 + p * 0.2;
@@ -1005,7 +1056,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       addEffect(dashGroup, 1.15, (dt, age, ma) => {
         trailMat.uniforms.uTime.value = age;
         trailMat.uniforms.uOpacity.value = Math.max(0, 1 - age / ma);
-        dashGroup.scale.set(1, 1, Math.min(1, age * 5.2 + 0.15));
+        dashGroup.scale.set(1, 1, Math.min(1, age / 0.19) * (travelDistance ?? 10) / 10);
       });
     } else if (skillIdx === 2) {
       // [3] Thạch Kiếm Luân Hồi: 6 Smooth Beveled Stone-Gold Flying Swords launching with glowing golden trails!
@@ -1143,6 +1194,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
     if (skillIdx === 0) {
       // [1] Hạt Giống Nở Rộ
       const landPos = playerPos.clone().addScaledVector(fwd, 7.2);
+      if (groundAt) landPos.y = groundAt(landPos.x, landPos.z);
       const seedOrb = new THREE.Mesh(
         new THREE.SphereGeometry(0.32, 16, 14),
         new THREE.MeshStandardMaterial({ color: 0x86efac, emissive: 0x22c55e, emissiveIntensity: 1.5 })
@@ -1151,7 +1203,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       addEffect(seedOrb, 0.42, (dt, age, ma) => {
         const u = Math.min(1, age / ma);
         seedOrb.position.lerpVectors(origin, landPos, u);
-        seedOrb.position.y += Math.sin(u * Math.PI) * 3.1;
+        seedOrb.position.y += 4 * u * (1 - u) * 3.1;
       });
 
       addRuneGround(landPos, 'moc', 2.8, 1.35);
@@ -1422,7 +1474,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       addEffect(waveGroup, 0.95, (dt, age, ma) => {
         waveMat.uniforms.uTime.value = age;
         waveMat.uniforms.uOpacity.value = Math.max(0, 1 - (age / ma) * 0.6);
-        waveGroup.position.addScaledVector(fwd, 13.5 * dt);
+        waveGroup.position.copy(playerPos).addScaledVector(fwd, (travelDistance ?? 11) * Math.min(1, age / 0.81));
         const s = 1 + age * 0.45;
         waveGroup.scale.set(s, Math.max(0.18, 1 - (age / ma) * 0.38), s);
       });
@@ -1589,7 +1641,8 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
 
         addEffect(bomb, b.det + 0.06, (dt, age) => {
           const u = Math.min(1, age / b.det);
-          bomb.position.y = playerPos.y + 0.45 + (1 - u * u) * 1.4;
+          bomb.position.lerpVectors(origin, bPos, u);
+          bomb.position.y += 0.45 + 4 * u * (1-u) * 0.62;
           bomb.rotation.x += dt * 8;
         });
 
@@ -1719,7 +1772,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
           const u = Math.max(0, Math.min(1, (age - bm.delay) / 1.25));
           bm.mesh.position.set(
             bm.sx + (bm.tx - bm.sx) * u,
-            bm.sy * (1 - u) + Math.sin(u * Math.PI) * bm.peak + 0.35,
+            bm.sy * (1 - u) + 4 * u * (1 - u) * bm.peak + 0.35,
             bm.sz + (bm.tz - bm.sz) * u
           );
           bm.mesh.rotation.x += dt * 6;
@@ -1779,7 +1832,8 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       });
     } else if (skillIdx === 1) {
       // [2] Nhảy Búa Thiên Thạch: Rune Impact Crater + Sand Dust + 10 Spinning Boulders!
-      const landCenter = playerPos.clone().addScaledVector(fwd, 5.2);
+      const landCenter = playerPos.clone().addScaledVector(fwd, travelDistance ?? 5.2);
+      if (groundAt) landCenter.y = groundAt(landCenter.x, landCenter.z);
       addRuneGround(landCenter, 'tho', 5.2, 1.75);
 
       const craterGroup = new THREE.Group();
@@ -1805,10 +1859,11 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         puff.position.set(Math.cos(a) * 2.5, 1.3, Math.sin(a) * 2.5);
         craterGroup.add(puff);
       }
-      addEffect(craterGroup, 1.75, (dt, age, ma) => {
-        const u = Math.min(1, age / 1.15);
+      addEffect(craterGroup, 2.18, (dt, age, ma) => {
+        craterGroup.visible = age >= 0.68;
+        const u = THREE.MathUtils.clamp((age-0.68) / 1.15,0,1);
         for (const b of boulders) {
-          b.mesh.position.set(b.vx * u, 0.4 + Math.sin(u * Math.PI) * b.peak, b.vz * u);
+          b.mesh.position.set(b.vx * u, 0.4 + 4 * u * (1 - u) * b.peak, b.vz * u);
           b.mesh.rotation.x += dt * 5;
         }
         if (age > ma - 0.38) craterGroup.scale.setScalar(Math.max(0.01, (ma - age) / 0.38));

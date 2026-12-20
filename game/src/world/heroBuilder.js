@@ -1,5 +1,7 @@
+import { batchRigid, compactDevice } from '../graphics/sceneTools.js';
+import { buildCitizen, makeJewel, mantleTexture } from './characterDetails.js';
 import * as THREE from 'three';
-import { createAnimeFaceTexture, createGlowSpriteTexture } from '../graphics/textures.js';
+import { createAnimeFaceTexture } from '../graphics/textures.js';
 import {
   createAnimeMaterial,
   addAnimeOutline,
@@ -8,18 +10,14 @@ import {
   createWeaponDamascusTexture
 } from '../graphics/animeShaders.js';
 
-const glowTexCache = new Map();
-function getGlowTex(hexStr) {
-  if (!glowTexCache.has(hexStr)) {
-    glowTexCache.set(hexStr, createGlowSpriteTexture('#ffffff', hexStr, 'rgba(0,0,0,0)'));
-  }
-  return glowTexCache.get(hexStr);
-}
-
 /**
  * Helper: Creates a silky flattened ribbon hair lock along a CatmullRomCurve3 with organic taper.
  */
 function createTaperedCurvedStrand(points, rStart, rMid, rEnd, tubularSegs = 18, radialSegs = 8, flatness = 0.56) {
+  if (compactDevice) {
+    tubularSegs = Math.min(tubularSegs, 9);
+    radialSegs = Math.min(radialSegs, 5);
+  }
   const curve = new THREE.CatmullRomCurve3(points);
   const geo = new THREE.TubeGeometry(curve, tubularSegs, 1.0, radialSegs, false);
   const pos = geo.attributes.position;
@@ -38,7 +36,9 @@ function createTaperedCurvedStrand(points, rStart, rMid, rEnd, tubularSegs = 18,
     for (let j = 0; j <= radialSegs; j++) {
       const idx = i * (radialSegs + 1) + j;
       const ang = (j / radialSegs) * Math.PI * 2;
-      const nx = Math.cos(ang) * rad * 1.24;
+      // TubeGeometry winds its indices from the negative normal toward the binormal.
+      // Keeping that winding makes the painted side face outwards under the ink hull.
+      const nx = -Math.cos(ang) * rad * 1.24;
       const ny = Math.sin(ang) * rad * flatness;
       v.copy(center).addScaledVector(n, nx).addScaledVector(b, ny);
       pos.setXYZ(idx, v.x, v.y, v.z);
@@ -153,6 +153,16 @@ function createSculptedAnimeHand(skinMat, gloveMat, withOutline = false) {
  * - 22+ Layered Silky Flowing Anime Hair Ribbons (asymmetrical bangs, cheek locks, lush animated back cascade)
  * - Painted Elemental Brocade Garments, Layered Pleated Coat-Tails/Skirt, Draped Collar Mantle, Sculpted Hands & Boots
  */
+export function buildStoryCharacter(options) {
+  const group = new THREE.LOD();
+  const distant = buildDetailedAnimeCharacter({ ...options, isHero: false });
+  const close = buildDetailedAnimeCharacter({ ...options, isHero: true });
+  group.addLevel(close.group, 0);
+  group.addLevel(distant.group, compactDevice ? 14 : 25, 0.12);
+  group.userData.halo = close.group.userData.halo;
+  return { group };
+}
+
 export function buildDetailedAnimeCharacter({
   primaryColor = 0xf5c542,
   accentColor = 0x26231f,
@@ -169,9 +179,13 @@ export function buildDetailedAnimeCharacter({
   shoulder = 'pauldron',
   headgear = 'circlet',
   elementStoneTex = null,
+  showStone = false,
   elementHexStr = '#f5c542'
 }) {
   const group = new THREE.Group();
+  if (!isHero) {
+    return buildCitizen({ primaryColor, accentColor, trimColor, hairColor, skinTone, isFemale, headgear, silhouette });
+  }
   const useOutline = isHero;
 
   const brocadeTex = createElementalGarmentTexture(primaryColor, trimColor, accentColor, motif);
@@ -217,7 +231,7 @@ export function buildDetailedAnimeCharacter({
   });
 
   const maybeOutline = (mesh, thick = 0.0072, ink = 0x221a24) => {
-    if (useOutline) addAnimeOutline(mesh, thick, ink);
+    if (useOutline && (!compactDevice || thick >= 0.006)) addAnimeOutline(mesh, thick, ink);
     return mesh;
   };
 
@@ -255,7 +269,7 @@ export function buildDetailedAnimeCharacter({
   shoeShape.quadraticCurveTo(0.056, 0.04, 0.048, -0.05);
   shoeShape.quadraticCurveTo(0, -0.08, -0.048, -0.05);
   const shoeGeo = new THREE.ExtrudeGeometry(shoeShape, {
-    depth: 0.058, bevelEnabled: true, bevelThickness: 0.016, bevelSize: 0.012, bevelSegments: 3
+    depth: 0.058, bevelEnabled: true, bevelThickness: 0.016, bevelSize: 0.012, bevelSegments: 2, curveSegments: 5
   });
   shoeGeo.rotateX(Math.PI / 2);
 
@@ -281,7 +295,12 @@ export function buildDetailedAnimeCharacter({
 
     const boot = maybeOutline(new THREE.Mesh(bootGeo, darkFabricMat), 0.0065);
     boot.castShadow = true;
-    legPivot.add(boot);
+    const shin = new THREE.Group();
+    shin.position.y = -0.48;
+    legPivot.userData.shin = shin;
+    legPivot.add(shin);
+    boot.position.y = 0.48;
+    shin.add(boot);
 
     const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.015, 10, 24), goldMat);
     cuff.rotation.x = Math.PI / 2;
@@ -289,14 +308,14 @@ export function buildDetailedAnimeCharacter({
     legPivot.add(cuff);
 
     const shoe = maybeOutline(new THREE.Mesh(shoeGeo, darkFabricMat), 0.005);
-    shoe.position.set(0, -0.90, 0.01);
+    shoe.position.set(0, -0.445, 0.01);
     shoe.castShadow = true;
-    legPivot.add(shoe);
+    shin.add(shoe);
 
     // Subtle sculpted heel
     const heel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.05, 10), goldMat);
-    heel.position.set(0, -0.955, -0.025);
-    legPivot.add(heel);
+    heel.position.set(0, -0.495, -0.025);
+    shin.add(heel);
 
     return legPivot;
   };
@@ -504,21 +523,22 @@ export function buildDetailedAnimeCharacter({
   }
 
   // --- 4. VERTEX-ANIMATED FLOWING SWALLOWTAIL BROCADE CAPE ---
-  const capeGeo = new THREE.PlaneGeometry(0.76, 1.36, 12, 18);
+  const capeGeo = new THREE.PlaneGeometry(0.8, 1.36, 20, 18);
   capeGeo.translate(0, -0.68, 0);
   const cPos = capeGeo.attributes.position;
   for (let i = 0; i < cPos.count; i++) {
     const u = Math.abs(cPos.getY(i)) / 1.36;
     const cx = cPos.getX(i);
-    cPos.setX(i, cx * (0.58 + u * 0.62));
+    cPos.setX(i, cx * (0.62 + u * 0.64));
+    cPos.setZ(i, Math.sin(cx * 31) * (0.016 + 0.025 * u) - 0.1 * u + cx * cx * 0.42);
     // Elegant notched swallowtail hem at bottom
     if (u > 0.82) {
-      const midNotch = Math.max(0, 1 - Math.abs(cx) / 0.24) * 0.16;
+      const midNotch = Math.max(0, 1 - Math.abs(cx) / 0.17) * (u - 0.82) * 1.48;
       cPos.setY(i, cPos.getY(i) + midNotch);
     }
   }
   capeGeo.computeVertexNormals();
-  const capeTex = createElementalGarmentTexture(capeColor, trimColor, accentColor, motif);
+  const capeTex = mantleTexture(capeColor, accentColor, trimColor, motif);
   const capeMat = createAnimeMaterial({
     color: 0xffffff,
     map: capeTex,
@@ -632,11 +652,11 @@ export function buildDetailedAnimeCharacter({
 
   // Back skull hair volume cap so no bald gaps ever appear from side/rear angles!
   const backCap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.225, useOutline ? 22 : 12, useOutline ? 18 : 10, Math.PI * 0.65, Math.PI * 1.7, Math.PI * 0.25, Math.PI * 0.52),
+    new THREE.SphereGeometry(0.225, useOutline ? 22 : 12, useOutline ? 18 : 10, Math.PI, Math.PI, Math.PI * 0.25, Math.PI * 0.54),
     hairMat
   );
-  backCap.position.set(0, 0.01, -0.025);
-  backCap.rotation.y = -Math.PI / 2;
+  backCap.position.set(0, 0.012, -0.014);
+  backCap.scale.z = 1.08;
   headGroup.add(backCap);
 
   // 9 Layered Asymmetrical Sweeping Anime Front Bangs for Heroes (streamlined 3 bangs for distant crowd LOD!)
@@ -661,12 +681,26 @@ export function buildDetailedAnimeCharacter({
         ]
       : [
           new THREE.Vector3(b.x0, 0.215, 0.055),
-          new THREE.Vector3(b.x1, 0.165, 0.172),
-          new THREE.Vector3(b.x2, b.y2, b.z2)
+          new THREE.Vector3(b.x1 - 0.024, 0.16, 0.18),
+          new THREE.Vector3(b.x2, b.y2-0.035, b.z2+0.009)
         ];
-    const geo = createTaperedCurvedStrand(pts, b.r, b.r * 0.92, 0.004, useOutline ? 14 : 7, useOutline ? 7 : 5, 0.48);
+    const geo = createTaperedCurvedStrand(pts, b.r, b.r * 1.19, 0.001, useOutline ? 14 : 7, useOutline ? 7 : 5, 0.48);
     headGroup.add(maybeOutline(new THREE.Mesh(geo, hairMat), 0.0042, 0x241d2c));
   });
+
+  // Overlapping side and nape locks cover the seam between crown and ponytail.
+  for (let i=0; i<11; i++) {
+    const a = Math.PI*i/10;
+    const x = Math.cos(a), z = -Math.sin(a);
+    const length = 0.13 + Math.sin(a)*0.08 + (i%3)*0.026;
+    const points = [
+      new THREE.Vector3(0.09*x,0.24,0.12*z),
+      new THREE.Vector3(0.194*x,0.13,0.214*z),
+      new THREE.Vector3(0.218*x,-0.01,0.24*z),
+      new THREE.Vector3(0.19*x+0.015,-length,0.21*z-0.04)
+    ];
+    headGroup.add(new THREE.Mesh(createTaperedCurvedStrand(points,0.053,0.055,0.002,9,6,0.6),hairMat));
+  }
 
   // Sweeping Cheek & Shoulder-Framing Anime Side Locks!
   const sideLayers = useOutline ? [0, 1] : [0];
@@ -699,7 +733,7 @@ export function buildDetailedAnimeCharacter({
   for (let s = 0; s < strandCount; s++) {
     const u = (s - (strandCount - 1) / 2) / ((strandCount - 1) / 2 || 1);
     const spread = u * (isFemale ? 0.18 : 0.14);
-    const len = (isFemale ? 0.84 : 0.52) - Math.abs(u) * 0.16;
+    const len = (isFemale ? 0.76 : 0.43) - Math.abs(u) * 0.16;
     const waveZ = -0.08 - (1 - Math.abs(u)) * 0.06;
     const geo = createTaperedCurvedStrand(
       [
@@ -836,29 +870,17 @@ export function buildDetailedAnimeCharacter({
     group.userData.halo = haloGroup;
   }
 
-  // Orbiting REAL Elemental Stone Sprite beside Left Shoulder
-  let stoneOrb = null;
-  if (elementStoneTex) {
-    stoneOrb = new THREE.Group();
-    stoneOrb.position.set(-0.76, 1.96, -0.05);
-    const stoneSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: elementStoneTex, transparent: true, depthWrite: false })
-    );
-    stoneSprite.scale.set(0.62, 0.62, 1);
-    stoneOrb.add(stoneSprite);
-    const glowSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: getGlowTex(elementHexStr),
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        opacity: 0.26,
-        depthWrite: false
-      })
-    );
-    glowSprite.scale.set(0.86, 0.86, 1);
-    stoneOrb.add(glowSprite);
+  const stoneOrb = showStone || elementStoneTex ? makeJewel(elementHexStr, 0.2) : null;
+  if (stoneOrb) {
+    stoneOrb.position.set(-0.72, 1.92, -0.05);
     group.add(stoneOrb);
   }
+  for (const leg of [leftLeg, rightLeg]) {
+    batchRigid(leg.userData.shin);
+    batchRigid(leg, [leg.userData.shin]);
+  }
+  for (const pivot of [leftArm, rightArm, ponytailPivot]) batchRigid(pivot);
+  batchRigid(group, [leftLeg, rightLeg, leftArm, rightArm, ponytailPivot, stoneOrb, cape, group.userData.halo]);
 
   return { group, leftLeg, rightLeg, leftArm, rightArm, cape, ponytailPivot, stoneOrb };
 }
@@ -1252,5 +1274,5 @@ export function buildDetailedWeapon3D(element) {
     });
   }
 
-  return g;
+  return batchRigid(g);
 }

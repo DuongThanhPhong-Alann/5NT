@@ -1,8 +1,10 @@
+import { plantRows } from './fieldCrops.js';
+import { batchRigid, splitInstances, registerDetails } from '../graphics/sceneTools.js';
+import { createLocalPhysicsCollector } from './physics3D.js';
 import * as THREE from 'three';
 import {
   createFurrowedSoilTexture,
-  createBotanicalPlantCardTexture,
-  createLeafClusterTexture
+  createBotanicalPlantCardTexture
 } from '../graphics/textures.js';
 import { createRoomSignTexture } from '../graphics/animeShaders.js';
 import { buildWalkableVillageHouse3D } from './interiorProps3D.js';
@@ -136,14 +138,17 @@ export function buildFourCapitalCityGates({ wallStoneMat, marbleMat, roofMat, go
  *      Dưa hấu, Dâu tây, Táo đỏ, Cam vàng, Đào hồng, Nho tím, Hoa Hướng Dương, Oải Hương, Hoa Hồng, Tulip, Hoa Cúc!
  *    - Irrigation Canals, Wooden Fences, Haystacks, Scarecrows, Farm Carts, 32 Spinning Windmills & Walkable Farmer Villa!
  */
-export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, roofMat, woodMat }) {
+export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, roofMat, woodMat, lowDetail = false }) {
   const farmGroup = new THREE.Group();
   const colliders = [];
   const windmills = [];
   const harvestableCrops = [];
   const interactables = [];
   const doors = [];
-  const walkablePhysicsList = [];
+  const fieldPhysics = createLocalPhysicsCollector();
+  const walkablePhysicsList = [{ physics: fieldPhysics.data, offset: new THREE.Vector3() }];
+  const zones = [];
+  const windTime = { value: 0 };
 
   let seed = 109;
   const rand = () => {
@@ -314,6 +319,15 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
     const bankR = bankL.clone();
     bankR.position.x = ix + 1.7;
     farmGroup.add(ditch, bankL, bankR);
+    for (const bank of [bankL, bankR]) {
+      fieldPhysics.addFloor(bank.position.x-0.225,bank.position.x+0.225,950,1290,0.32,0.32);
+    }
+    for (let j=0; j<7; j++) {
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(5.8,0.18,3.8), woodMat);
+      bridge.position.set(ix,0.32,954+j*26);
+      farmGroup.add(bridge);
+      fieldPhysics.addFloor(ix-2.9,ix+2.9,bridge.position.z-1.9,bridge.position.z+1.9,0.41,0.18);
+    }
   });
 
   // 14 Long Realistic Showcase Furrowed Strips (each 84m wide × 21m deep!) right outside Cổng Thành Nam — ALL Harvestable!
@@ -341,6 +355,7 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
     bed.position.y = 0.14;
     bed.receiveShadow = true;
     stripGroup.add(bed);
+    fieldPhysics.addFloor(bx-42,bx+42,bz-10.5,bz+10.5,0.28,0.28);
 
     // Rustic Split-Rail Timber Farm Fence along highway edge + Field Sign!
     const edgeX = isEast ? -42.5 : 42.5;
@@ -352,39 +367,27 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 19), woodMat);
     rail.position.set(edgeX, 1.0, 0);
     stripGroup.add(rail);
+    fieldPhysics.addBoxCenter(bx+edgeX,0.55,bz,0.19,1.1,19);
 
-    // Dense Realistic Crossed-Card Botanical Plants arranged in 4 neat plowed rows along the entire 84m strip!
     const plantCluster = new THREE.Group();
-    const mat = plantMats[ct.id];
-    const rowCount = 3;
-    const colCount = 14;
-    const clusterIM = new THREE.InstancedMesh(crossedCardGeo, mat, rowCount * colCount);
-    let ci = 0;
-    for (let r = 0; r < rowCount; r++) {
-      for (let c = 0; c < colCount; c++) {
-        const px = -38 + c * 5.85 + ((r % 2) * 1.1);
-        const pz = -6.6 + r * 6.6;
-        dummy.position.set(px, 0.24, pz);
-        dummy.rotation.set(0, ((r * 7 + c * 13) % 10) * 0.31, 0);
-        const sc = 0.92 + ((r + c) % 3) * 0.12;
-        dummy.scale.set(sc, sc * ct.hScale, sc);
-        dummy.updateMatrix();
-        clusterIM.setMatrixAt(ci++, dummy.matrix);
-      }
-    }
-    plantCluster.add(clusterIM);
+    plantCluster.position.y = 0.28;
+    const plants = plantRows(ct, windTime, lowDetail, rand);
+    plantCluster.add(plants);
     stripGroup.add(plantCluster);
 
     // Crisp Roadside Wooden Farm Sign facing the Highway!
     const sgTex = createRoomSignTexture(`${ct.icon} ${ct.name.toUpperCase()}`, 'Nhấn E để Thu Hoạch!', '#fde047');
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.2), new THREE.MeshBasicMaterial({ map: sgTex, side: THREE.DoubleSide }));
-    sg.position.set(isEast ? -41.5 : 41.5, 2.05, 0);
+    sg.position.set(edgeX, 2.05, 6);
     sg.rotation.y = isEast ? -Math.PI / 2 : Math.PI / 2;
     const sgPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 2.1, 6), woodMat);
-    sgPost.position.set(isEast ? -41.5 : 41.5, 1.05, 0);
+    sgPost.position.set(edgeX, 1.05, 6);
+    fieldPhysics.addBoxCenter(bx+edgeX,2.05,bz+6,0.18,1.2,4.8);
     stripGroup.add(sg, sgPost);
 
+    batchRigid(stripGroup, [plantCluster]);
     farmGroup.add(stripGroup);
+    zones.push({ group: plantCluster, x: bx, z: bz, radius: 43, maxDistance: lowDetail ? 64 : 145 });
     const cropRef = { ...ct, mesh: plantCluster, regrowTimer: 0 };
     harvestableCrops.push(cropRef);
     interactables.push({
@@ -410,6 +413,7 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
       im.setMatrixAt(i, dummy.matrix);
     });
     farmGroup.add(im);
+    if (lowDetail) splitInstances(im, 400, 210, zones);
   });
 
   // =========================================================================
@@ -440,11 +444,11 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
   const oTrunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.52, 3.8, 7), woodMat, orchardTrees.length);
   const oLeafIM = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(2.85, 1),
-    new THREE.MeshStandardMaterial({ map: createLeafClusterTexture('green'), roughness: 0.78 }),
+    new THREE.MeshStandardMaterial({ color: 0x4f943f, flatShading: true, roughness: 0.78 }),
     orchardTrees.length
   );
   const oFruitIM = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.34, 7, 6),
+    new THREE.IcosahedronGeometry(0.29, 0),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42 }),
     orchardTrees.length * 6
   );
@@ -463,10 +467,11 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
     dummy.updateMatrix();
     oLeafIM.setMatrixAt(i, dummy.matrix);
 
+    colliders.push({ x: ot.x, z: ot.z, r: 0.44 * sc, top: 4.2*sc });
     const fCol = fruitHexes[ot.fruitKind];
     for (let f = 0; f < 6; f++) {
       const fa = (f / 6) * Math.PI * 2 + i;
-      dummy.position.set(ot.x + Math.cos(fa) * 2.2 * sc, (4.3 + (f % 3) * 0.55) * sc, ot.z + Math.sin(fa) * 2.2 * sc);
+      dummy.position.set(ot.x + Math.cos(fa) * 3.02 * sc, (4.3 + (f % 3) * 0.55) * sc, ot.z + Math.sin(fa) * 3.02 * sc);
       dummy.scale.set(sc, sc, sc);
       dummy.updateMatrix();
       oFruitIM.setMatrixAt(i * 6 + f, dummy.matrix);
@@ -474,6 +479,9 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
     }
   });
   farmGroup.add(oTrunkIM, oLeafIM, oFruitIM);
+  for (const mesh of [oTrunkIM, oLeafIM, oFruitIM]) {
+    splitInstances(mesh, 240, mesh === oFruitIM ? 100 : 340, zones);
+  }
 
   // Interactive Harvest Points for Apple / Orange / Peach Orchards!
   [
@@ -502,7 +510,9 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
   hayGeo.rotateZ(Math.PI / 2);
   [[-22, 956], [-25, 958], [23, 957], [-22, 1045], [22, 1085], [-24, 1135], [25, 1142]].forEach(([hx, hz], hi) => {
     const bale = new THREE.Mesh(hayGeo, hayMat);
-    bale.position.set(hx, 1.15, hz);
+    const onBed = hz < 1131 && Math.abs((hz-964) - Math.round((hz-964)/26)*26) <= 10.5;
+    bale.position.set(hx, 1.15 + (onBed ? 0.28 : 0), hz);
+    colliders.push({ x: hx, z: hz, r: 1, top: 2.3 });
     bale.rotation.y = hi * 0.6;
     farmGroup.add(bale);
   });
@@ -564,8 +574,10 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
     mill.add(tower, cap, rotor);
     farmGroup.add(mill);
     windmills.push(rotor);
-    colliders.push({ x: wx, z: wz, r: 5.5 });
+    zones.push({ group: mill, x: wx, z: wz, radius: 32 });
+    colliders.push({ x: wx, z: wz, r: 5.5, top: 28.5 });
   }
 
-  return { farmGroup, colliders, windmills, harvestableCrops, interactables, doors, walkablePhysicsList };
+  registerDetails(farmerHome.house, zones);
+  return { farmGroup, colliders, windmills, harvestableCrops, interactables, doors, walkablePhysicsList, zones, windTime };
 }

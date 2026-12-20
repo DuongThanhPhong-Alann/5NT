@@ -1,3 +1,4 @@
+import { compactDevice, pixelRatio } from '../graphics/sceneTools.js';
 import { ELEMENTS, ELEMENT_ORDER, SUB_ELEMENTS, DARK_VILLAINS } from '../data/loreData.js';
 import { soundEngine } from '../audio/soundEngine.js';
 
@@ -64,7 +65,7 @@ export class CharacterSelectScene {
   }
 
   _bindEvents() {
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', () => { if (this.running) this.resize(); });
 
     this.pickerEl.addEventListener('click', (e) => {
       const btn = e.target.closest('.elem-orb-btn');
@@ -132,7 +133,7 @@ export class CharacterSelectScene {
   }
 
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = pixelRatio(compactDevice ? 'low' : 'high');
     this.w = window.innerWidth;
     this.h = window.innerHeight;
     this.bgCanvas.width = Math.floor(this.w * dpr);
@@ -152,6 +153,10 @@ export class CharacterSelectScene {
   stop() {
     this.running = false;
     if (this.rafId) cancelAnimationFrame(this.rafId);
+    this.bgCanvas.width = this.bgCanvas.height = 1;
+    this.inspectorBody.replaceChildren();
+    this.altCropEl.style.backgroundImage = '';
+    this.primaryImg.removeAttribute('src');
   }
 
   _renderSelection() {

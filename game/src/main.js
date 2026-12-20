@@ -1,4 +1,5 @@
 import './styles/main.css';
+import { compactDevice } from './graphics/sceneTools.js';
 import { ELEMENTS } from './data/loreData.js';
 import { IntroCinematic } from './scenes/introCinematic.js';
 import { CharacterSelectScene } from './scenes/characterSelect.js';
@@ -31,7 +32,8 @@ function initTitleBackground() {
   }));
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!titleRunning) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, compactDevice ? 1 : 2);
     canvas.width = window.innerWidth * dpr;
     canvas.height = window.innerHeight * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -85,13 +87,39 @@ function switchScreen(targetKey, onReady) {
   curtain.classList.add('active');
   setTimeout(() => {
     titleRunning = targetKey === 'title';
-    if (!titleRunning && titleRaf) cancelAnimationFrame(titleRaf);
+    if (!titleRunning && titleRaf) {
+      cancelAnimationFrame(titleRaf);
+      titleRaf = null;
+      const title = document.getElementById('title-bg-canvas');
+      title.width = title.height = 1;
+    }
 
     Object.entries(screens).forEach(([k, el]) => {
       el.classList.toggle('active', k === targetKey);
     });
 
-    onReady?.();
+    try {
+      onReady?.();
+    } catch (error) {
+      console.error(error);
+      // Allow selection without the cinematic if its WebGL context could not start.
+      if (targetKey === 'intro') {
+        introScene?.stop();
+        introScene?.dispose();
+        introScene = null;
+        startCharacterSelectFlow();
+      } else {
+        const notice = document.createElement('p');
+        notice.textContent = 'Không thể mở cảnh 3D. Hãy đóng bớt ứng dụng và thử lại bằng trình duyệt hỗ trợ WebGL 2.';
+        const retry = document.createElement('button');
+        retry.className = 'btn-primary-gold';
+        retry.textContent = 'Tải lại trò chơi';
+        retry.onclick = () => window.location.reload();
+        curtain.setAttribute('role', 'alert');
+        curtain.replaceChildren(notice, retry);
+      }
+      return;
+    }
 
     setTimeout(() => {
       curtain.classList.remove('active');
@@ -107,12 +135,15 @@ const selectScene = new CharacterSelectScene({
   onStartWorld: (heroData) => startWorldFlow(heroData)
 });
 
-const introScene = new IntroCinematic(() => {
-  startCharacterSelectFlow();
-});
+let introScene;
 
 function startIntroFlow() {
   switchScreen('intro', () => {
+    introScene ??= new IntroCinematic(() => {
+      introScene.dispose();
+      introScene = null;
+      startCharacterSelectFlow();
+    });
     introScene.start();
   });
 }

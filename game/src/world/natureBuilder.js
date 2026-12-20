@@ -1,3 +1,4 @@
+import { batchRigid } from '../graphics/sceneTools.js';
 import * as THREE from 'three';
 import { createBarkPBR, createLeafClusterTexture } from '../graphics/textures.js';
 
@@ -81,7 +82,7 @@ export function buildRealisticTree({ scale = 1.0, tint = 'green', withPlanter = 
   const bendX = Math.sin(seed * 2.3) * 0.42 * scale;
   const bendZ = Math.cos(seed * 1.7) * 0.38 * scale;
   const trunkCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.4, 0),
+    new THREE.Vector3(0, withPlanter ? 0.4 : -0.12, 0),
     new THREE.Vector3(bendX * 0.4, 1.8 * scale, bendZ * 0.3),
     new THREE.Vector3(bendX, 3.4 * scale, bendZ),
     new THREE.Vector3(bendX * 0.7, 4.7 * scale, bendZ * 0.8)
@@ -103,7 +104,12 @@ export function buildRealisticTree({ scale = 1.0, tint = 'green', withPlanter = 
 
   // 4 Graceful Spreading Primary Branches + Foliage Crown!
   const foliageGroup = new THREE.Group();
-  const leafMat = leafMats[tint] || leafMats.green;
+  const leafMat = tint === 'aqua' ? leafMats.green.clone() : leafMats[tint] || leafMats.green;
+  if (tint === 'aqua') {
+    leafMat.color.setHex(0x6ab3fe);
+    leafMat.emissive.setHex(0x005270);
+    leafMat.emissiveMap = leafMat.map;
+  }
   const branchTips = [new THREE.Vector3(bendX * 0.7, 4.8 * scale, bendZ * 0.8)];
 
   for (let b = 0; b < 4; b++) {
@@ -149,6 +155,8 @@ export function buildRealisticTree({ scale = 1.0, tint = 'green', withPlanter = 
     }
   });
 
+  batchRigid(foliageGroup);
+  batchRigid(group);
   group.add(foliageGroup);
   group.userData.foliage = foliageGroup;
   return group;
@@ -158,7 +166,7 @@ export function buildRealisticTree({ scale = 1.0, tint = 'green', withPlanter = 
  * Builds a curved desert oasis palm tree (for Terrasand Oasis portal set-dressing).
  */
 export function buildDesertPalmTree(scale = 1.0, seed = 0) {
-  const { bark, leafMats } = getSharedNatureAssets();
+  const { bark } = getSharedNatureAssets();
   const group = new THREE.Group();
   const barkMat = new THREE.MeshStandardMaterial({ map: bark.map, bumpMap: bark.bumpMap, bumpScale: 0.12, roughness: 0.92 });
 
@@ -174,16 +182,25 @@ export function buildDesertPalmTree(scale = 1.0, seed = 0) {
   const crown = new THREE.Group();
   const top = curve.getPoint(1);
   crown.position.copy(top);
-  const frondGeo = new THREE.PlaneGeometry(2.6 * scale, 0.95 * scale);
-  frondGeo.translate(1.25 * scale, 0, 0);
-
-  for (let i = 0; i < 8; i++) {
-    const f = new THREE.Mesh(frondGeo, leafMats.green);
-    f.rotation.y = (i / 8) * Math.PI * 2;
-    f.rotation.z = -0.35 - (i % 2) * 0.18;
-    f.rotation.x = 0.25;
-    crown.add(f);
+  // Each frond arches over the trunk, with the tip bending under its own weight.
+  const frondGeo = new THREE.PlaneGeometry(1, 1, 5, 2);
+  const p = frondGeo.attributes.position;
+  for (let i = 0; i < p.count; ++i) {
+    const u = p.getX(i) + 0.5;
+    const v = p.getY(i) * Math.sin(u * Math.PI);
+    p.setXYZ(i, 3.25 * scale * u, (2.8*u - 3.6*u*u - 0.42*Math.abs(v)) * scale, v * scale);
   }
+  frondGeo.computeVertexNormals();
+  const green = new THREE.MeshStandardMaterial({ color: 0x478c4c, side: THREE.DoubleSide, roughness: 0.83 });
+  for (let i = 0; i < 10; i++) {
+    const frond = new THREE.Mesh(frondGeo, green);
+    frond.rotation.order = 'YXZ';
+    frond.rotation.y = i * Math.PI / 5;
+    frond.rotation.z = i % 2 ? 0.32 : -0.14;
+    frond.scale.x = i % 2 ? 0.82 : 1;
+    crown.add(frond);
+  }
+  batchRigid(crown);
   group.add(crown);
   group.userData.foliage = crown;
   return group;

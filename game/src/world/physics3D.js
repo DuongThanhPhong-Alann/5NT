@@ -247,7 +247,7 @@ export class WorldPhysics3D {
   /**
    * Checks if cylinder `(x, z, radius)` spanning `[footY + stepUp, footY + height]` collides with any solid wall/furniture/pillar.
    */
-  collidesHorizontal(x, z, footY, radius = 0.42, height = 1.82, stepUp = 0.56) {
+  collidesHorizontal(x, z, footY, radius = 0.42, height = 2.24, stepUp = 0.56) {
     const checkMinY = footY + stepUp;
     const checkMaxY = footY + height;
 
@@ -278,6 +278,40 @@ export class WorldPhysics3D {
     return false;
   }
 
+  // Sweep straight-line skills through the same solids as walking. Return the fraction
+  // actually reachable so the trail and impact can stop at the same place as the hero.
+  sweepFraction(pos, dx, dz, blocked = null) {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.25));
+    for (let i=1; i<=n; i++) {
+      const x = pos.x + dx*i/n, z = pos.z + dz*i/n;
+      if (blocked?.(x,z,pos.y) || this.collidesHorizontal(x,z,pos.y)) return (i-1)/n;
+    }
+    return 1;
+  }
+
+  flyAndCollide(pos, dx, dy, dz, terrainY, blocked = null) {
+    const steps = Math.max(1,Math.ceil(Math.hypot(dx,dy,dz)/0.25));
+    let landed = false;
+    for (let i=0;i<steps;i++) {
+      const x=pos.x+dx/steps, z=pos.z+dz/steps;
+      if (!blocked?.(x,z,pos.y) && !this.collidesHorizontal(x,z,pos.y,0.42,2.24,0)) {
+        pos.x=x;
+        pos.z=z;
+      }
+      const floor=this.getSupportHeight(pos.x,pos.z,pos.y,terrainY(pos.x,pos.z),0.3);
+      const ceiling=this.getCeilingHeight(pos.x,pos.z,pos.y);
+      const y=Math.min(190,ceiling-2.24,pos.y+dy/steps);
+      if (dy<0 && y<=floor+0.08) {
+        pos.y=floor;
+        landed=true;
+        break;
+      }
+      const target=Math.max(floor+0.05,y);
+      if (!this.collidesHorizontal(pos.x,pos.z,target,0.42,2.24,0)) pos.y=target;
+    }
+    return landed;
+  }
+
   /**
    * Moves player with sub-stepped wall-sliding, true gravity, stair climbing, ledge drop-offs & ceiling collision!
    */
@@ -291,13 +325,14 @@ export class WorldPhysics3D {
     getBaseTerrainY,
     extraBlockCheck = null,
     radius = 0.42,
-    height = 1.82
+    height = 2.24
   }) {
     const GRAVITY = 26.0;
     const dist = Math.hypot(dx, dz);
-    const steps = Math.max(1, Math.min(8, Math.ceil(dist / 0.35)));
+    const steps = Math.max(1, Math.ceil(dist / 0.32));
     const sx = dx / steps;
     const sz = dz / steps;
+    let grounded = isGrounded;
 
     for (let s = 0; s < steps; s++) {
       // Independent X sliding
@@ -320,6 +355,15 @@ export class WorldPhysics3D {
           pos.z = tryZ;
         }
       }
+
+      // Follow walkable slopes at each substep. A sprint may cover several stair
+      // treads per frame, even though each individual rise is within step height.
+      if (grounded && steps > 1) {
+        const y = this.getSupportHeight(pos.x, pos.z, pos.y, getBaseTerrainY(pos.x, pos.z));
+        const delta = y - pos.y;
+        if (delta < -0.36) grounded = false;
+        else if (delta <= 0.72) pos.y = y;
+      }
     }
 
     const baseTerrainY = getBaseTerrainY(pos.x, pos.z);
@@ -327,7 +371,6 @@ export class WorldPhysics3D {
     const ceilingY = this.getCeilingHeight(pos.x, pos.z, pos.y);
 
     let nextVelY = velY;
-    let grounded = isGrounded;
 
     // If walking off a ledge/balcony/rooftop (support drops > 0.35m), enter TRUE GRAVITY FALL!
     if (grounded && pos.y > supportY + 0.36) {
@@ -399,11 +442,11 @@ export class WorldPhysics3D {
     const totalLen = dir.length();
     if (totalLen < 0.2) return clampedDesired;
 
-    const samples = 16;
+    const samples = Math.max(16, Math.ceil(totalLen / 0.4));
     const probe = new THREE.Vector3();
     let bestT = 1.0;
 
-    for (let s = 2; s <= samples; s++) {
+    for (let s = 1; s <= samples; s++) {
       const t = s / samples;
       probe.copy(target).addScaledVector(dir, t);
       let hit = false;
@@ -418,6 +461,15 @@ export class WorldPhysics3D {
         ) {
           hit = true;
           break;
+        }
+      }
+      if (!hit) {
+        for (const c of this.solidCylinders) {
+          if (probe.y < c.minY || probe.y > c.maxY) continue;
+          if ((probe.x-c.x)**2 + (probe.z-c.z)**2 < (c.r+0.14)**2) {
+            hit=true;
+            break;
+          }
         }
       }
       if (!hit && Number.isFinite(ceilY)) {
@@ -436,7 +488,7 @@ export class WorldPhysics3D {
         }
       }
       if (hit) {
-        bestT = Math.max(0.22, (s - 1.45) / samples);
+        bestT = Math.max(0, (s - 1.2) / samples);
         break;
       }
     }

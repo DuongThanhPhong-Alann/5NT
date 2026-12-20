@@ -1,3 +1,4 @@
+import { paintedCanvas } from './sceneTools.js';
 import * as THREE from 'three';
 
 /**
@@ -6,10 +7,7 @@ import * as THREE from 'three';
  */
 
 export function createGlowSpriteTexture(innerColor = '#ffffff', midColor = '#ffe082', outerColor = 'rgba(255,190,60,0)') {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(256, 256);
   const g = ctx.createRadialGradient(128, 128, 2, 128, 128, 126);
   g.addColorStop(0, innerColor);
   g.addColorStop(0.28, midColor);
@@ -164,10 +162,7 @@ export function createStonePillarPBR() {
 }
 
 export function createRoyalCarpetTexture() {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 1024;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(512, 1024);
 
   // Deep royal crimson velvet base
   const g = ctx.createLinearGradient(0, 0, 512, 0);
@@ -220,10 +215,7 @@ export function createRoyalCarpetTexture() {
 }
 
 export function createStainedGlassTexture() {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 768;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(512, 768);
 
   // Luminous golden-azure celestial stained glass depicting Light + 5 Elements
   const bg = ctx.createLinearGradient(0, 0, 0, 768);
@@ -321,10 +313,7 @@ export function createBarkPBR() {
  * Replaces ugly low-poly spheres with rich sunlit foliage branches.
  */
 export function createLeafClusterTexture(tintMode = 'green') {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(512, 512);
   ctx.clearRect(0, 0, 512, 512);
 
   const palettes = {
@@ -377,10 +366,7 @@ export function createLeafClusterTexture(tintMode = 'green') {
  * with sunlit clover patches, brushstrokes & scattered meadow wildflowers!
  */
 export function createGrassGroundTexture() {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(512, 512);
   const g = ctx.createLinearGradient(0, 0, 512, 512);
   g.addColorStop(0, '#58a146');
   g.addColorStop(0.5, '#6cb852');
@@ -432,10 +418,7 @@ export function createGrassGroundTexture() {
  * Alpha-cutout Painterly Anime 3D Grass Blade Tuft + Tiny Wildflower Texture (for InstancedMesh 3D Grass!)
  */
 export function createAnimeGrassTuftTexture() {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(256, 256);
   ctx.clearRect(0, 0, 256, 256);
 
   for (let b = 0; b < 15; b++) {
@@ -471,10 +454,7 @@ export function createAnimeGrassTuftTexture() {
  * Painterly Anime Granite Cliff & Golden Mineral Seam Texture (for Stonework Monolith Boulder Villa!)
  */
 export function createSculptedRockWallTexture() {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(512, 512);
   const g = ctx.createLinearGradient(0, 0, 512, 512);
   g.addColorStop(0, '#787266');
   g.addColorStop(0.5, '#625c52');
@@ -521,10 +501,7 @@ export function createSculptedRockWallTexture() {
  * Painterly Ghibli Ancient Living Tree Bark & Emerald Moss Texture (for Naturalia Giant Treehouse Villa!)
  */
 export function createAncientBarkWallTexture() {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(512, 512);
   ctx.fillStyle = '#5e3d24';
   ctx.fillRect(0, 0, 512, 512);
 
@@ -605,10 +582,7 @@ export function createCobbleStreetPBR() {
  * Fantasy Timber-Frame & Stucco Building Facade Texture (Mondstadt / Liyue / Fontaine blend!)
  */
 export function createBuildingFacadeTexture(wallHex = '#e6dcc8', accentHex = '#593e28', warmWindow = '#ffd984') {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(512, 512);
 
   // Plastered warm stucco upper stories + carved stone foundation lower story
   ctx.fillStyle = wallHex;
@@ -705,10 +679,7 @@ export function createBuildingFacadeTexture(wallHex = '#e6dcc8', accentHex = '#5
 }
 
 export function createRoofTileTexture(baseHex = '#9e4738', darkHex = '#733024') {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(256, 256);
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, 256, 256);
 
@@ -736,10 +707,7 @@ export function createRoofTileTexture(baseHex = '#9e4738', darkHex = '#733024') 
  * refined nose bridge highlight, and soft glossy lips!
  */
 export function createAnimeFaceTexture({ skinTone = '#fde4cf', eyeColor = '#f5b82e', hairColor = '#e4e8f0' }) {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 1024;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(1024, 1024, 512);
 
   // Smooth warm luminous anime skin base with subtle forehead/chin depth shading
   const skinGrad = ctx.createLinearGradient(0, 260, 0, 780);
@@ -913,8 +881,9 @@ export function createAnimeFaceTexture({ skinTone = '#fde4cf', eyeColor = '#f5b8
  * 5 individual alpha-keyed glowing crystal textures (removing the dark obsidian background
  * cleanly so the REAL stones can fly, orbit, and cast beams in 3D space!).
  */
+let stoneTextures;
 export function loadExtractedElementalStoneTextures() {
-  return new Promise((resolve) => {
+  return stoneTextures ??= new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -926,7 +895,7 @@ export function loadExtractedElementalStoneTextures() {
 
       for (let i = 0; i < 5; i++) {
         const c = document.createElement('canvas');
-        const outSize = 384;
+        const outSize = 192;
         c.width = outSize;
         c.height = outSize;
         const ctx = c.getContext('2d');
@@ -934,7 +903,7 @@ export function loadExtractedElementalStoneTextures() {
         // Draw centered square crop of stone i
         const sx = Math.floor(i * colW + colW * 0.06);
         const sw = Math.floor(colW * 0.88);
-        ctx.drawImage(img, sx, cropY, sw, cropH, 32, 16, outSize - 64, outSize - 32);
+        ctx.drawImage(img, sx, cropY, sw, cropH, 16, 8, outSize - 32, outSize - 16);
 
         // Smooth luminance/chroma alpha-keying to remove the dark slate backdrop cleanly
         const imgData = ctx.getImageData(0, 0, outSize, outSize);
@@ -1039,10 +1008,7 @@ export function createFurrowedSoilTexture(baseHex = '#5d3e24', ridgeHex = '#7c55
  * giant sunflowers, purple lavender spikes, red roses, tulips, strawberries & orchard fruit clusters!
  */
 export function createBotanicalPlantCardTexture(kind = 'rice') {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
+  const { canvas: c, ctx } = paintedCanvas(256, 256);
   ctx.clearRect(0, 0, 256, 256);
 
   const drawBlade = (x0, y0, cx, cy, x1, y1, w, col) => {

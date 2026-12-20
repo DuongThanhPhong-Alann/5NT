@@ -1,3 +1,4 @@
+import { batchRigid } from '../graphics/sceneTools.js';
 import * as THREE from 'three';
 import { createLocalPhysicsCollector } from './physics3D.js';
 import {
@@ -695,5 +696,6 @@ export function buildWalkableVillageHouse3D({ theme = 'kim', title = 'Nhà Dân 
     building: title, floor: 'Không Gian 3D Rộng Rãi', room: 'Phòng Khách • Giường Ngủ • Bếp • Kho Chứa Đồ'
   });
 
+  batchRigid(house, [...doors.flatMap(d => [d.pivotL, d.pivotR])]);
   return { house, physics: phys.data, doors, interactablesLocal };
 }
