@@ -171,7 +171,7 @@ function startIntroFlow() {
 
 async function startCharacterSelectFlow() {
   await progress.ready;
-  selectScene.fireUnlocked = progress.current?.completed === FINAL_STEP;
+  selectScene.fireUnlocked = progress.current?.completed === FINAL_STEP || progress.current?.replay;
   switchScreen('select', () => {
     selectScene.start();
   });

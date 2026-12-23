@@ -1,7 +1,18 @@
 // The whole party shares the campaign. Weapon ownership follows the completed
 // story step, so inventory copies cannot grant extra stones or weapons.
-export const FINAL_STEP = 20;
-export const STONE_STEP = 18;
+import { FIRE_QUESTS } from '../data/fireQuests.js';
+import { EMBER_QUESTS } from '../data/emberQuests.js';
+
+export const FINAL_STEP = FIRE_QUESTS.length;
+export const STONE_STEP = FIRE_QUESTS.findIndex(q => q.prop === 'stone') + 1;
+export const EMBER_START = STONE_STEP - 1 - EMBER_QUESTS.length;
+
+export function upgradeSave(save) {
+  if (save.version !== 1) return save;
+  // Preserve an already claimed stone or forged bow. The new chapter is replayable.
+  const completed = save.completed > EMBER_START ? save.completed + EMBER_QUESTS.length : save.completed;
+  return { ...save, version: 2, completed, stage: 0, replay: false };
+}
 const elements = ['kim','moc','thuy','hoa','tho'];
 const resources = ['rice','carrot','radish','potato','tomato','cucumber','pumpkin',
   'watermelon','strawberry','grape','apple','orange','peach','sunflower','lavender',
@@ -12,16 +23,19 @@ function validBag(value) {
     Object.entries(value).every(([id,n]) => resources.includes(id) && count(n));
 }
 export function validSave(data) {
-  if (!data || data.version !== 1 || !elements.includes(data.elementId) ||
+  if (!data || ![1,2].includes(data.version) || !elements.includes(data.elementId) ||
       typeof data.name !== 'string' || !data.name.trim() || data.name.length > 24 ||
       /[<>\x00-\x1f]/.test(data.name) || typeof data.alt !== 'boolean' ||
-      !count(data.weaponTier,5) || data.weaponTier < 1 || !count(data.completed, FINAL_STEP) ||
+      !count(data.weaponTier,5) || data.weaponTier < 1 || !count(data.completed, data.version === 1 ? 20 : FINAL_STEP) ||
       !validBag(data.inventory) || !validBag(data.storageVault) || !count(data.playerGold) ||
       !count(data.magicResearchLv) || !['capital',...elements].includes(data.region) ||
       typeof data.fruit !== 'boolean' || typeof data.flying !== 'boolean' ||
       !count(data.flags,7) || !Number.isFinite(data.facing) ||
       !Array.isArray(data.position) || data.position.length !== 3 || !data.position.every(Number.isFinite) ||
       typeof data.outfit !== 'string' || !/^[\w-]{0,80}$/.test(data.outfit)) return false;
+  if (data.version === 2 && (!count(data.stage, (FIRE_QUESTS[data.completed]?.steps?.length ?? 1) - 1) ||
+      typeof data.replay !== 'boolean' ||
+      (data.replay && (data.completed < EMBER_START || data.completed >= STONE_STEP - 1)))) return false;
   const [x,y,z] = data.position;
   return Math.hypot(x,z) <= (data.region === 'capital' ? 2246 : 1100) && y >= -100 && y <= 240;
 }

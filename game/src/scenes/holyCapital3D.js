@@ -1,3 +1,5 @@
+import { buildMerfolk } from '../world/merfolk.js';
+import { changeForm } from '../world/magicEffects.js';
 import { FireCampaign } from './fireCampaign.js';
 import { astralGlass, buildFountainDetails, contactShadow, decorateStall, plazaMosaic } from '../world/sanctumDetails.js';
 import { makeJewel } from '../world/characterDetails.js';
@@ -910,6 +912,28 @@ export class HolyCapital3DScene {
     this.scene.add(this.ambientPetals);
   }
 
+  get canDive() { return this.hero?.elementId === 'thuy' || this.ateMiracleFruit; }
+
+  _updateMerfolk(dt, moving) {
+    const rig = this.playerRig;
+    const active = this.canDive && this.isSwimming;
+    if (active && !rig.merfolk) {
+      rig.merfolk = buildMerfolk(this.hero.elementId, this.hero.gender === 'Nữ');
+      rig.group.add(rig.merfolk.group);
+    }
+    if (active !== !!rig.merfolk?.group.visible) {
+      rig.merfolk.group.visible = active;
+      rig.leftLeg.visible = rig.rightLeg.visible = rig.landOutfit.visible = !active;
+      changeForm(this,active);
+      soundEngine.playTone({freq:active?390:880,endFreq:active?880:390,duration:0.48,gain:0.085});
+      if (active) {
+        this.bannerEl.classList.add('hidden');
+        this._showToast('Hóa người cá · Đuôi vảy và lễ phục Hải Đô');
+      }
+    }
+    if (active) rig.merfolk.swim(dt,moving);
+  }
+
   _spawnHero(heroData) {
     if (this.playerRig) {
       releaseObject(this.playerRig.group);
@@ -933,6 +957,7 @@ export class HolyCapital3DScene {
       isLightTribe: !!of.isLightTribe,
       isFemale,
       isHero: true,
+      separateClothes: true,
       showStone: el.id !== 'hoa',
       elementHexStr: el.color
     });
@@ -992,6 +1017,7 @@ export class HolyCapital3DScene {
     }
     this.playerRig.group.rotation.y = this.playerFacing;
     this.playerRig.group.visible = this.cameraMode !== 'first';
+    this.playerRig.group.rotation.order = 'YXZ';
     this.scene.add(this.playerRig.group);
   }
 
@@ -1429,6 +1455,7 @@ export class HolyCapital3DScene {
   }
 
   _toggleFlight() {
+    if (this.campaign.busy && !this.isFlying) return;
     if (this.isSitting) this._standUpFromSeat();
     this.isFlying = !this.isFlying;
     if (this.isFlying) {
@@ -1567,6 +1594,8 @@ export class HolyCapital3DScene {
     this._closeWardrobe();
     this._closeDialogue();
     this._closePlazaHoloMap();
+    this.campaign.cancelEffect();
+    this.castView = null;
     this.teleportLock = false;
     this.teleportLevitation = 0;
     soundEngine.playElementSelect(regionId === 'capital' ? 'kim' : regionId);
@@ -1654,7 +1683,8 @@ export class HolyCapital3DScene {
           this._renderQuestUI();
         }
         if (regionId === 'thuy') {
-          this._showToast('🏝 Bạn đang ở Đảo Cánh Cổng! Hãy ăn Trái Thần Kì (E) để lặn biển, hoặc ghé Trân Châu Hải Dinh gần đó!');
+          this._showToast(this.canDive ? 'Bơi về phía bắc để hóa người cá và đến Hải Đô.' :
+            'Ăn Trái Thần Kì ở cây xanh bên phải cổng (E) để hóa người cá khi xuống nước.');
         } else if (!spot) {
           this._showToast(`✨ Đã dịch chuyển đến ${ELEMENTS[regionId].kingdom.name} (Gồm Tư Dinh Nguyên Tố 4 tầng của bạn)!`);
         }
@@ -1683,17 +1713,7 @@ export class HolyCapital3DScene {
       this.camera.lookAt(eye.clone().add(lookDir));
       return;
     }
-    const target = new THREE.Vector3(this.playerPos.x, this.playerPos.y + 1.65, this.playerPos.z);
-    const lookTarget = target.clone();
-    if (this.holoMap?.active && this.currentRegion === 'capital') {
-      lookTarget.lerp(new THREE.Vector3(0, 9.2, 0), 0.56);
-    }
-    const camX = target.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-    const camY = Math.max(this.playerPos.y + 0.6, target.y + Math.sin(this.camPitch) * this.camDist + 0.45);
-    const camZ = target.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-    const safePos = this.physics.clampCameraPosition(target, new THREE.Vector3(camX, camY, camZ));
-    const groundY = this._getGroundHeight(safePos.x, safePos.z);
-    if (safePos.y < groundY + 0.55 && this.playerPos.y >= -0.2) safePos.y = groundY + 0.55;
+    const {safePos,lookTarget} = this._thirdPersonFrame();
     this.camera.position.copy(safePos);
     this.camera.lookAt(lookTarget);
   }
@@ -1955,7 +1975,8 @@ export class HolyCapital3DScene {
     const flags = Number(this.questState.talkedHerald) + 2 * Number(this.questState.inspectedAltar) +
       4 * Number(this.questState.resonatedPortal);
     this.progress.write({
-      version: 1, completed: this.campaign.completed, flags,
+      version: 2, completed: this.campaign.completed, flags,
+      stage: this.campaign.stage, replay: this.campaign.replay,
       elementId: h.elementId, name: h.name, alt: !!h.useAltGender, weaponTier: h.weaponTier,
       outfit: this.selectedOutfit?.id || '', region: this.currentRegion,
       position: this.playerPos.toArray().map(v => Math.round(v * 1000) / 1000),
@@ -1993,6 +2014,8 @@ export class HolyCapital3DScene {
     const save = this.progress?.current;
     const resume = save && !heroData.initialDest;
     this.campaign.completed = save?.completed || 0;
+    this.campaign.stage = save?.stage ?? 0;
+    this.campaign.replay = save?.replay ?? false;
     this.hero = heroData;
     heroData.name = heroData.name.replace(/[<>\x00-\x1f]/g, '').trim().slice(0,24) || heroData.element.defaultName;
     if (heroData.elementId === 'hoa') {
@@ -2097,6 +2120,8 @@ export class HolyCapital3DScene {
     this.running = false;
     this.skillMove = null;
     this.orbBeamInProgress = false;
+    this.campaign.cancelEffect();
+    this.castView = null;
     for (const fx of this.vfxEffects) releaseObject(fx.mesh);
     this.vfxEffects.length = 0;
     if (this.rafId) cancelAnimationFrame(this.rafId);
@@ -2151,7 +2176,7 @@ export class HolyCapital3DScene {
       const r = Math.hypot(x, z);
       if (this.currentRegion !== 'capital') {
         return r > this.activeKingdom.boundaryRadius ||
-          (this.currentRegion === 'thuy' && !this.ateMiracleFruit && this.activeKingdom.getHeight(x,z)<-2.4);
+          (this.currentRegion === 'thuy' && !this.canDive && this.activeKingdom.getHeight(x,z)<-2.4);
       }
       const axis = Math.min(Math.abs(x),Math.abs(z));
       return r > 2245 || (r>913 && r<927 && axis>15 && y<26) ||
@@ -2162,7 +2187,7 @@ export class HolyCapital3DScene {
   }
 
   _castSkill(idx) {
-    if (this.dialogueQueue || this.travelling || !this.hero || idx < 0 || idx >= 5 || this.cooldowns[idx] > 0) return;
+    if (this.campaign.busy || this.dialogueQueue || this.travelling || !this.hero || idx < 0 || idx >= 5 || this.cooldowns[idx] > 0) return;
     const el = this.hero.element;
     const sk = el.skills[idx];
     if (this.isSitting) this._standUpFromSeat();
@@ -2181,6 +2206,7 @@ export class HolyCapital3DScene {
     this.skillAnimType = animByType[sk.type] || 'slash';
     soundEngine.playSkillSFX(el.id, idx === 4 ? 3 : idx >= 2 ? 2 : 1);
 
+    const questCast = this.campaign.aimSkill(idx); // Align before capturing the spell direction.
     const castOrigin = this.playerPos.clone();
     const fwd = new THREE.Vector3(Math.sin(this.playerFacing), 0, Math.cos(this.playerFacing));
 
@@ -2208,6 +2234,14 @@ export class HolyCapital3DScene {
       this.isGrounded = false;
     }
 
+    this.bannerEl.classList.add('hidden');
+    if (idx >= 3) {
+      const phoenix = sk.type === 'phoenixSwoop';
+      const ultimate = idx === 4;
+      this.castView = {age:0, duration:phoenix ? 2.52 : ultimate ? 2.65 : 1.6,
+        pull:ultimate ? 6.4 : phoenix ? 3.6 : 1.85, lift:ultimate ? 2.4 : phoenix ? 1.25 : 0.4,
+        bank:phoenix && !this.campaign.inReach ? -0.32 : 0};
+    }
     if (idx === 4) this.cameraShake = 0.45;
     else if (idx === 3 || (el.id === 'tho' && idx <= 1)) this.cameraShake = 0.22;
 
@@ -2216,6 +2250,7 @@ export class HolyCapital3DScene {
       vfxEffects: this.vfxEffects,
       element: el,
       skillIdx: idx,
+      focus: questCast ? this.campaign.focus : null,
       travelDistance,
       groundAt: (x,z) => this.physics.getSupportHeight(x,z,castOrigin.y,this._getGroundHeight(x,z)),
       playerPos: castOrigin,
@@ -2224,7 +2259,7 @@ export class HolyCapital3DScene {
 
     // Casting a spell near the Central Crystal Astral Orb in the Plaza channels a FULL dramatic Anime Magic Beam FIRST,
     // and upon striking the Orb projects the Floating 3D Holographic World Map directly above the Plaza Pillar!
-    if (this.currentRegion === 'capital' && Math.hypot(this.playerPos.x, this.playerPos.z) < 28 && !this.orbBeamInProgress && !this.teleportLock) {
+    if (!questCast && this.currentRegion === 'capital' && Math.hypot(this.playerPos.x, this.playerPos.z) < 28 && !this.orbBeamInProgress && !this.teleportLock) {
       this._fireBeamToAstralOrb(el.id, false, 1.65, () => {
         if (this.running && this.currentRegion === 'capital') {
           this._openPlazaHoloMap();
@@ -2234,11 +2269,15 @@ export class HolyCapital3DScene {
 
     const icons = ['⚔', '⚡', '✦', '💥', '👑'];
     this._showToast(`${icons[idx]} ${sk.name}`);
-    this.campaign.onSkill(idx, castOrigin);
+    if (questCast) this.campaign.beginAction();
+    else if (this.campaign.inReach && this.campaign.objective.skill !== undefined) {
+      this._showToast('Cần dùng chiêu ' + el.skills[this.campaign.objective.skill].key + ' · ' + this.campaign.objective.action);
+    }
   }
 
   _triggerInteract(item) {
-    if (this.travelling || this.dialogueQueue) return;
+    if (this.campaign.busy || this.travelling || this.dialogueQueue) return;
+    if (item.type === 'miracle_fruit' && this.canDive) return;
     if (item.type === 'fire_story') return this.campaign.interact(item);
     soundEngine.playUIClick();
     if (item.type === 'npc') {
@@ -2378,7 +2417,7 @@ export class HolyCapital3DScene {
         'Cây Trái Thần Kì (Miracle Aqua-Fruit)',
         'Bảo Vật Của Đảo Cánh Cổng — Oceana Kingdom',
         [
-          'Bạn đã thưởng thức Trái Thần Kì tỏa ánh xanh ngọc mát lạnh! Một lớp hào quang bọt khí bao bọc cơ thể giúp bạn hô hấp và di chuyển tự do dưới lòng đại dương.',
+          'Từ nay khi xuống nước, đôi chân sẽ hóa thành đuôi cá và bạn sẽ khoác lễ phục Hải Đô. Khi lên bờ, bạn sẽ mặc lại trang phục cũ.',
           'Hãy đi về phía Bắc rời khỏi bãi cát Đảo Cánh Cổng để tiến thẳng xuống Hải Đô Dưới Đáy Biển (Oceana Abyssal) thăm chợ ngọc trai và rạn san hô!'
         ]
       );
@@ -3244,7 +3283,7 @@ export class HolyCapital3DScene {
     this._updatePlayer(dt, t);
     this._updateCamera(dt);
     this._updateVFX(dt);
-    this.campaign.tick(t);
+    this.campaign.tick(t, dt);
     this._updateInteractables();
     this._updateCooldownUI(dt);
     this._drawMinimap();
@@ -3267,7 +3306,7 @@ export class HolyCapital3DScene {
         playerPos: this.playerPos,
         currentRegion: this.currentRegion,
         activeKingdom: this.activeKingdom,
-        ateMiracleFruit: this.ateMiracleFruit
+        ateMiracleFruit: this.canDive
       });
       this.hudClockTimer += dt;
       if (this.hudClockTimer >= 0.4) {
@@ -3492,7 +3531,7 @@ export class HolyCapital3DScene {
       for (const rot of kd.windmills) rot.rotation.z -= dt * 0.85;
       if (kd.crystalOceanMat) {
         kd.crystalOceanMat.uniforms.uTime.value = t;
-        const targetVis = this.ateMiracleFruit ? 1.0 : 0.0;
+        const targetVis = this.canDive ? 1.0 : 0.0;
         kd.crystalOceanMat.uniforms.uCrystalVision.value += (targetVis - kd.crystalOceanMat.uniforms.uCrystalVision.value) * Math.min(1, dt * 3.0);
       }
       for (const f of kd.swimmingFish) {
@@ -3533,7 +3572,7 @@ export class HolyCapital3DScene {
     let moveX = 0;
     let moveZ = 0;
 
-    if (!modalOpen && !this.teleportLock && this.introPanTimer <= 0.6) {
+    if (!modalOpen && !this.campaign.busy && !this.teleportLock && this.introPanTimer <= 0.6) {
       if (this.keys['w'] || this.keys['arrowup']) moveZ -= 1;
       if (this.keys['s'] || this.keys['arrowdown']) moveZ += 1;
       if (this.keys['a'] || this.keys['arrowleft']) moveX -= 1;
@@ -3599,9 +3638,9 @@ export class HolyCapital3DScene {
       }
       if (this.activeKingdom) {
         if (distFromCenter > this.activeKingdom.boundaryRadius) return true;
-        if (this.currentRegion === 'thuy' && !this.ateMiracleFruit && !this.isFlying) {
+        if (this.currentRegion === 'thuy' && !this.canDive && !this.isFlying) {
           const nextY = this.activeKingdom.getHeight(nx, nz);
-          if (nextY < -2.4 && footY > -2.5) {
+          if (nextY < -2.4 && this.activeKingdom.getHeight(this.playerPos.x,this.playerPos.z) >= -2.4) {
             this._showToast('🌊 Hãy ăn Trái Thần Kì (phím E ở cây xanh phát sáng trên Đảo Cánh Cổng) để thở dưới đáy đại dương!');
             return true;
           }
@@ -3640,25 +3679,26 @@ export class HolyCapital3DScene {
       });
       this.playerVelY = physRes.velY;
       this.isGrounded = physRes.isGrounded;
-
-      // Detect natural Swimming in Canals (R=45..55, 445..465) or Oceana shallow sea!
-      const rNow = Math.hypot(this.playerPos.x, this.playerPos.z);
-      const inCapitalCanal =
-        this.currentRegion === 'capital' &&
-        ((rNow > 45.0 && rNow < 55.0 && Math.abs(this.playerPos.x) > 5.4 && Math.abs(this.playerPos.z) > 5.4) ||
-          (rNow > 445.5 && rNow < 464.5 && Math.abs(this.playerPos.x) > 10.2 && Math.abs(this.playerPos.z) > 10.2));
-      const inSeaWater = this.currentRegion === 'thuy' && this.playerPos.y < -0.55;
-      this.isSwimming = inCapitalCanal || inSeaWater;
-      if (inCapitalCanal && this.playerPos.y < -0.95) {
-        // Buoyantly float at canal water surface (-0.75m)!
-        this.playerPos.y += (-0.76 - this.playerPos.y) * Math.min(1, dt * 8.0);
-        this.playerVelY = 0;
-        this.isGrounded = true;
-      }
     }
 
-    const support = this.physics.getSupportHeight(this.playerPos.x, this.playerPos.z, this.playerPos.y,
-      this._getGroundHeight(this.playerPos.x, this.playerPos.z));
+    // Use actual terrain under the character so dry cellars and canal bridges stay dry.
+    const waterBed = this._getGroundHeight(this.playerPos.x, this.playerPos.z);
+    const inCanal = this.currentRegion === 'capital' && waterBed < 0 && this.playerPos.y < -0.25;
+    const inSea = this.currentRegion === 'thuy' && waterBed < -0.55 && this.playerPos.y < -0.55;
+    if (inSea && !this.canDive && this.playerPos.y < -2.4) {
+      this.playerPos.y = -2.4;
+      this.playerVelY = 0;
+      this.isGrounded = false;
+    }
+    this.isSwimming = !this.isSitting && (inCanal || inSea);
+    if (this.isSwimming) this.wingGroup.visible = false;
+    if (inCanal && !this.isFlying && this.playerPos.y < -0.95) {
+      this.playerPos.y += (-0.76 - this.playerPos.y) * Math.min(1, dt * 8.0);
+      this.playerVelY = 0;
+      this.isGrounded = true;
+    }
+    this._updateMerfolk(dt, moving);
+    const support = this.physics.getSupportHeight(this.playerPos.x, this.playerPos.z, this.playerPos.y, waterBed);
     const gap = Math.max(0, this.playerPos.y - support);
     this.footShadow.position.copy(this.playerPos);
     this.footShadow.position.y = support + 0.048;
@@ -3681,16 +3721,17 @@ export class HolyCapital3DScene {
       }
     }
 
-    // Dynamic CRYSTAL-CLEAR Underwater Atmosphere once Miracle Fruit is eaten in Oceana Kingdom!
     if (this.currentRegion === 'thuy') {
-      const underwater = this.playerPos.y < -0.8;
-      if (underwater && this.ateMiracleFruit) {
-        // Crystal-clear sunlit turquoise underwater vision (>600m visibility along the Pearl Seabed Highway!)
+      const underwater = inSea && this.playerPos.y < -0.8;
+      if (underwater && this.canDive) {
         this.scene.fog.color.setHex(0x2fb3d9);
-        this.scene.fog.density = 0.00082;
+        this.scene.fog.density = 0.006;
+        this.skyMat.uniforms.uHorizon.value.setHex(0x2fb3d9);
+        this.skyMat.uniforms.uMid.value.setHex(0x056694);
+        this.skyMat.uniforms.uCloudCover.value = 0;
       } else if (underwater) {
         this.scene.fog.color.setHex(0x167fa6);
-        this.scene.fog.density = 0.0018;
+        this.scene.fog.density = 0.019;
       } else {
         this.scene.fog.color.setHex(0xc2ecff);
         this.scene.fog.density = 0.00065;
@@ -3714,7 +3755,7 @@ export class HolyCapital3DScene {
       this.playerRig.rightArm.rotation.x = -0.35;
       this.playerRig.leftArm.rotation.z = 0;
       this.playerRig.rightArm.rotation.z = 0;
-    } else if (this.isFlying) {
+    } else if (this.isFlying && !this.isSwimming) {
       this.playerRig.group.position.y += 0.07 * Math.sin(t * 2.5);
       this.playerRig.group.rotation.x = moving ? 0.42 : 0.14;
       this.playerRig.leftLeg.rotation.x = 0.25 + Math.sin(t * 3.5) * 0.1;
@@ -3731,7 +3772,8 @@ export class HolyCapital3DScene {
     } else if (this.isSwimming) {
       // Natural Breaststroke / Freestyle Swimming Animation!
       const stroke = t * (moving ? 6.5 : 2.8);
-      this.playerRig.group.rotation.x = moving ? 0.88 : 0.45;
+      this.playerRig.group.rotation.x = this.canDive ? (moving ? 0.39 : 0.12) : (moving ? 0.88 : 0.45);
+      if (this.canDive) this.playerRig.group.position.y += 0.075*Math.sin(stroke);
       this.playerRig.leftLeg.rotation.x = Math.sin(stroke * 1.4) * 0.48;
       this.playerRig.rightLeg.rotation.x = -Math.sin(stroke * 1.4) * 0.48;
       this.playerRig.leftArm.rotation.x = -1.3 + Math.sin(stroke) * 0.65;
@@ -3826,6 +3868,15 @@ export class HolyCapital3DScene {
       }
     }
 
+    // Keep a hand extended while the magic is flowing, including the moment of contact.
+    const ritual = this.campaign.effect;
+    if (ritual && !this.campaign.quest.timing && this.skillAnimType !== 'launch') {
+      const t = ritual.age / ritual.duration;
+      const reach = Math.min(1, t*6, (1-t)*4);
+      const arm = this.playerRig.rightArm;
+      arm.rotation.x = THREE.MathUtils.lerp(arm.rotation.x,-Math.PI/2,reach);
+      arm.rotation.z *= 1-reach;
+    }
     const bend = this.isSitting ? 1.35 : !this.isGrounded ? 0.38 : 0;
     const stepBend = moving && !this.isSitting && !this.isFlying ? 0.72 : 0;
     this.playerRig.leftLeg.userData.shin.rotation.x = bend + stepBend * Math.max(0, Math.cos(this.walkCycle));
@@ -3836,7 +3887,7 @@ export class HolyCapital3DScene {
 
     // Real vertex-waving cloth cape animation!
     const cape = this.playerRig.cape;
-    if (cape && cape.userData.basePos) {
+    if (cape && this.playerRig.landOutfit.visible && cape.userData.basePos) {
       const posAttr = cape.geometry.attributes.position;
       const base = cape.userData.basePos;
       const flutter = moving ? (sprinting ? 1.0 : 0.62) : 0.18;
@@ -3885,7 +3936,51 @@ export class HolyCapital3DScene {
     }
   }
 
+  _thirdPersonFrame() {
+    const target = this.playerPos.clone();
+    target.y += 1.65;
+    const lookTarget = target.clone();
+    const cast = this.castView;
+    const strength = cast ? Math.min(1, cast.age*5, (cast.duration-cast.age)*3) : 0;
+    let yaw = this.camYaw, pitch = this.camPitch;
+    let distance = this.camDist;
+    if (this.holoMap?.active && this.currentRegion === 'capital') {
+      lookTarget.lerp(new THREE.Vector3(0,9.2,0),0.56);
+    } else if (this.isSwimming && this.canDive) {
+      lookTarget.y -= 0.46;
+      distance = Math.max(distance,6.8);
+      pitch += 0.24;
+      yaw += 0.27;
+    } else if (this.campaign.inReach && !this.isFlying) {
+      // Frame both actors without changing the player's movement axes.
+      const pos = this.campaign.target.pos;
+      const angle = Math.atan2(this.playerPos.x-pos.x,this.playerPos.z-pos.z);
+      const blend = THREE.MathUtils.smoothstep(Math.cos(angle-yaw),0.68,0.96) *
+        (1-THREE.MathUtils.smoothstep(this.playerPos.distanceTo(pos),4.5,5.2));
+      yaw += 0.88*blend;
+      pitch += 0.1*blend;
+      lookTarget.lerp(pos.clone().add(new THREE.Vector3(0,1.4,0)),0.43*blend);
+    }
+    if (cast) {
+      distance += cast.pull*strength;
+      lookTarget.y += cast.lift*strength;
+      yaw += cast.bank*strength;
+    }
+    const desired = new THREE.Vector3(
+      target.x+Math.sin(yaw)*Math.cos(pitch)*distance,
+      Math.max(this.playerPos.y+0.6,target.y+Math.sin(pitch)*distance+0.45),
+      target.z+Math.cos(yaw)*Math.cos(pitch)*distance
+    );
+    const safePos = this.physics.clampCameraPosition(target,desired);
+    safePos.y = Math.max(safePos.y,this._getGroundHeight(safePos.x,safePos.z)+0.55);
+    return {safePos,lookTarget};
+  }
+
   _updateCamera(dt) {
+    if (this.castView) {
+      this.castView.age += dt;
+      if (this.castView.age >= this.castView.duration) this.castView = null;
+    }
     if (this.introPanTimer > 0) {
       this.introPanTimer = Math.max(0, this.introPanTimer - dt);
       const p = 1 - this.introPanTimer / 3.4;
@@ -3920,24 +4015,7 @@ export class HolyCapital3DScene {
       return;
     }
 
-    const target = new THREE.Vector3(this.playerPos.x, this.playerPos.y + 1.65, this.playerPos.z);
-    // When the Floating 3D Holographic Map is active above the Plaza Pillar, gracefully lift gaze to frame
-    // BOTH the Hero (+ 3-Second Magic Circle at feet) AND all 5 Clickable 3D Kingdom Nodes above the Pillar!
-    const lookTarget = target.clone();
-    if (this.holoMap?.active && this.currentRegion === 'capital') {
-      lookTarget.lerp(new THREE.Vector3(0, 9.2, 0), 0.56);
-    }
-
-    const camX = target.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-    const camY = Math.max(this.playerPos.y + 0.6, target.y + Math.sin(this.camPitch) * this.camDist + 0.45);
-    const camZ = target.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-
-    // Smart 3D Indoor & Terrain Camera Pull-In so Walls, Ceilings & Ground NEVER Clip View!
-    const safePos = this.physics.clampCameraPosition(target, new THREE.Vector3(camX, camY, camZ));
-    const groundAtCam = this._getGroundHeight(safePos.x, safePos.z);
-    if (safePos.y < groundAtCam + 0.55 && this.playerPos.y >= -0.2) {
-      safePos.y = groundAtCam + 0.55;
-    }
+    const { safePos, lookTarget } = this._thirdPersonFrame();
     this.camera.position.lerp(safePos, Math.min(1, dt * 12));
     if (this.cameraShake > 0) {
       this.cameraShake = Math.max(0, this.cameraShake - dt * 1.4);
@@ -3963,6 +4041,7 @@ export class HolyCapital3DScene {
 
   _updateInteractables() {
     if (
+      this.campaign.busy ||
       !this.dialogueModal.classList.contains('hidden') ||
       !this.codexModal.classList.contains('hidden') ||
       !this.worldMapModal.classList.contains('hidden') ||
@@ -3978,6 +4057,7 @@ export class HolyCapital3DScene {
     let best = null;
     let bestDist = Infinity;
     for (const item of this.interactables) {
+      if (item.type === 'miracle_fruit' && this.canDive) continue;
       const d = Math.hypot(this.playerPos.x - item.pos.x, this.playerPos.z - item.pos.z);
       const dy = Math.abs(this.playerPos.y - (item.pos.y || 0));
       if (dy > 3.2) continue;

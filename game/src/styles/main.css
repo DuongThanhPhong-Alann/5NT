@@ -2722,6 +2722,29 @@ html, body, #app {
 
 /* The story tracker is also the navigation control on touch screens. */
 .quest-box { pointer-events: auto; }
+#forge-beat {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  transform: translateX(-50%);
+  width: min(220px, 60vw);
+  height: 14px;
+  background: linear-gradient(90deg, #221b2d 36%, #ffba36 36% 64%, #221b2d 64%);
+  border: 1px solid #ffcf89;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px #130d17;
+}
+#forge-beat i {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+  border-radius: 3px;
+  background: white;
+  box-shadow: 0 0 6px #fff;
+  transform: translateX(-50%);
+}
+#quest-guide:disabled { opacity: 0.72; }
 #quest-counter { margin-left: auto; color: #ffe5a5; }
 .quest-route { display: flex; align-items: center; gap: 9px; margin-top: 9px; }
 #quest-guide {

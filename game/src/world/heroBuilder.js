@@ -180,6 +180,7 @@ export function buildDetailedAnimeCharacter({
   headgear = 'circlet',
   elementStoneTex = null,
   showStone = false,
+  separateClothes = false,
   elementHexStr = '#f5c542'
 }) {
   const group = new THREE.Group();
@@ -324,6 +325,7 @@ export function buildDetailedAnimeCharacter({
   group.add(leftLeg, rightLeg);
 
   // --- 2. ANATOMICAL ANIME TORSO, TAILORED JACKET LAPELS, DRAPED MANTLE & TASSEL SASH ---
+  const landOutfit = separateClothes ? new THREE.Group() : null;
   const torsoPts = isFemale
     ? [
         new THREE.Vector2(0.165, 0.98),
@@ -553,6 +555,13 @@ export function buildDetailedAnimeCharacter({
   cape.castShadow = true;
   cape.userData.basePos = capeGeo.attributes.position.array.slice();
   group.add(cape);
+  if (landOutfit) {
+    for (const part of group.children.slice()) {
+      if (part !== leftLeg && part !== rightLeg) landOutfit.add(part);
+    }
+    batchRigid(landOutfit,[cape]);
+    group.add(landOutfit);
+  }
 
   // --- 5. SCULPTED ANIME ARMS, EMBROIDERED SLEEVE CUFFS & ARTICULATED HANDS ---
   const armProfile = [
@@ -880,9 +889,9 @@ export function buildDetailedAnimeCharacter({
     batchRigid(leg, [leg.userData.shin]);
   }
   for (const pivot of [leftArm, rightArm, ponytailPivot]) batchRigid(pivot);
-  batchRigid(group, [leftLeg, rightLeg, leftArm, rightArm, ponytailPivot, stoneOrb, cape, group.userData.halo]);
+  batchRigid(group, [landOutfit, leftLeg, rightLeg, leftArm, rightArm, ponytailPivot, stoneOrb, cape, group.userData.halo]);
 
-  return { group, leftLeg, rightLeg, leftArm, rightArm, cape, ponytailPivot, stoneOrb };
+  return { group, landOutfit, leftLeg, rightLeg, leftArm, rightArm, cape, ponytailPivot, stoneOrb };
 }
 
 /**

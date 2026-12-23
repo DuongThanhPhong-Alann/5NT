@@ -1,4 +1,4 @@
-import { validSave } from './schema.js';
+import { validSave, upgradeSave } from './schema.js';
 
 const key = '5nt.progress.v1';
 const identityKey = '5nt.player';
@@ -17,7 +17,7 @@ export function createProgressStore() {
     }
     const cached = JSON.parse(localStorage.getItem(key));
     if (validSave(cached?.save)) {
-      save = cached.save;
+      save = upgradeSave(cached.save);
       revision = cached.revision || 0;
       dirty = cached.dirty;
     }
@@ -84,7 +84,7 @@ export function createProgressStore() {
       if (remote.save && !validSave(remote.save)) throw new Error('invalid save');
       if (remote.save && (!save || remote.revision > revision || !dirty && remote.revision === revision)) {
         revision = remote.revision;
-        save = remote.save;
+        save = upgradeSave(remote.save);
         dirty = false;
         persist();
         status('Đã tải từ MongoDB');

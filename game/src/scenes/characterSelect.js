@@ -1,3 +1,4 @@
+import { FINAL_STEP } from '../progress/schema.js';
 import { compactDevice, pixelRatio } from '../graphics/sceneTools.js';
 import { ELEMENTS, ELEMENT_ORDER, SUB_ELEMENTS, DARK_VILLAINS } from '../data/loreData.js';
 import { soundEngine } from '../audio/soundEngine.js';
@@ -282,7 +283,7 @@ export class CharacterSelectScene {
               <span class="rarity-tag">${currentW.rarity}</span>
             </div>
             <p>${currentW.desc}</p>
-            ${locked ? '<p>Hoàn thành 20 nhiệm vụ Viên Đá Lửa để khảm Thái Dương Viêm Tinh và mở cung bậc 5.</p>' : ''}
+            ${locked ? `<p>Hoàn thành ${FINAL_STEP} nhiệm vụ Viên Đá Lửa để khảm Thái Dương Viêm Tinh và mở cung bậc 5.</p>` : ''}
           </div>
         </div>
 

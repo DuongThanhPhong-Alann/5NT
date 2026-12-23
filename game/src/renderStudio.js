@@ -166,7 +166,7 @@ function buildHeroWithWeapon(el, pose = 'idle') {
 
 // Active viewport descriptors rebuilt whenever mode/element changes
 let viewports = [];
-let animTime = 0;
+
 
 function computeLayoutRects(W, H, countMode) {
   const isPhone = W < 780;
@@ -249,6 +249,81 @@ function getPoseForSkill(skType) {
     fissureSmash: 'slam', meteorLeapSlam: 'slam', sandstoneBastion: 'slam', quicksandFists: 'channel', titanHammerDrop: 'slam'
   };
   return map[skType] || 'heroic';
+}
+
+// Reuse the arena, character and camera on replay. Only transient spell geometry expires.
+function addSkillViewport(el, i, rect, sheet) {
+  const skill = el.skills[i], meta = SKILL_SHOWCASE_META[el.id][i];
+  const scene = createStudioScene(el,{showArena:true,radius:sheet ? 26 : 28});
+  const rig = buildHeroWithWeapon(el,getPoseForSkill(skill.type));
+  scene.add(rig.group);
+  const cam = new THREE.PerspectiveCamera(sheet ? 44 : 42,rect.w/rect.h,0.1,160);
+  cam.position.set(...meta.cam);
+  cam.lookAt(...meta.target);
+  const vfxList = [];
+  let elapsed, duration;
+  function pose() {
+    const u = s => Math.min(1,elapsed/s);
+    if (skill.type === 'blinkDash') rig.group.position.z = 10*u(0.19);
+    if (skill.type === 'tidalSurf') rig.group.position.set(0,1.2*Math.sin(Math.PI*u(0.95)),11*u(0.81));
+    if (skill.type === 'geyserPlunge') rig.group.position.y = Math.max(0,15.6*elapsed-13*elapsed*elapsed);
+    if (skill.type === 'phoenixBackflip') {
+      const t = u(0.54);
+      rig.group.position.set(0,1.9*Math.sin(t*Math.PI),-7*t);
+      rig.group.rotation.x = -Math.PI*2*t;
+    }
+    if (skill.type === 'meteorLeapSlam') rig.group.position.set(0,1.72*Math.sin(u(0.69)*Math.PI),5.2*u(0.69));
+    if (!isCapture && skill.type === 'phoenixSwoop') {
+      const t = u(2.45);
+      const offset = 3.5+18.5*t;
+      const zoom = Math.max(1,1.16/cam.aspect);
+      cam.position.set((7.9+3*t)*zoom,3.1+4.7*zoom,offset+10.8*zoom);
+      cam.lookAt(1.1*Math.sin(t*Math.PI*2),2.8,offset-0.4);
+    }
+  }
+  function replay() {
+    for (const fx of vfxList) releaseObject(fx.mesh);
+    vfxList.length=0;
+    spawnBespokeSkillVFX({scene,vfxEffects:vfxList,element:el,skillIdx:i,playerPos:new THREE.Vector3(),playerFacing:0});
+    duration = Math.max(...vfxList.map(fx=>fx.maxAge));
+    elapsed = isCapture ? meta.peakTime : 0.02;
+    stepVFXTo(vfxList,elapsed);
+    for (const fx of vfxList) if (fx.age>=fx.maxAge) fx.mesh.visible=false;
+    pose();
+  }
+  function advance(dt) {
+    elapsed += dt;
+    if (elapsed > duration+0.38) return replay();
+    for (const fx of vfxList) {
+      fx.age+=dt;
+      if (fx.age>=fx.maxAge) fx.mesh.visible=false;
+      else fx.update(dt,fx.age,fx.maxAge);
+    }
+    pose();
+  }
+  replay();
+  viewports.push({rect,scene,camera:cam,advance,replay});
+  const panel=appendPanelOverlay(rect,el.color,skill.key,skill.name,skill.desc);
+  if (!isCapture) {
+    panel.style.pointerEvents='auto';
+    panel.style.cursor='pointer';
+    panel.tabIndex=0;
+    panel.setAttribute('role','button');
+    panel.title = (sheet ? 'Xem riêng ' : 'Diễn lại ') + skill.name;
+    panel.setAttribute('aria-label',panel.title);
+    panel.onclick=()=>{
+      if (!sheet) return replay();
+      skillIdx=i;
+      mode='skill';
+      rebuildStudio();
+    };
+    panel.onkeydown=e=>{
+      if (e.key==='Enter'||e.key===' ') {
+        e.preventDefault();
+        panel.click();
+      }
+    };
+  }
 }
 
 function rebuildStudio() {
@@ -337,36 +412,7 @@ function rebuildStudio() {
     });
   } else if (mode === 'skill_sheet') {
     const rects = computeLayoutRects(W, H, 'five_skills');
-    const metas = SKILL_SHOWCASE_META[el.id];
-    el.skills.forEach((sk, i) => {
-      const scene = createStudioScene(el, { showArena: true, radius: 26 });
-      const rig = buildHeroWithWeapon(el, getPoseForSkill(sk.type));
-      // Offset hero cleanly for mobility skills in static showcase!
-      const heroPos = new THREE.Vector3(0, 0, 0);
-      if (el.id === 'kim' && i === 1) rig.group.position.set(0, 0, 9.5);
-      else if (el.id === 'thuy' && i === 1) rig.group.position.set(0, 1.2, 5.8);
-      else if (el.id === 'thuy' && i === 3) rig.group.position.set(0, 5.4, 0);
-      else if (el.id === 'hoa' && i === 1) { rig.group.position.set(0, 1.6, -2.5); rig.group.rotation.x = -0.65; }
-      else if (el.id === 'tho' && i === 1) rig.group.position.set(0, 0.15, 5.2);
-      scene.add(rig.group);
-
-      const vfxList = [];
-      spawnBespokeSkillVFX({
-        scene,
-        vfxEffects: vfxList,
-        element: el,
-        skillIdx: i,
-        playerPos: heroPos,
-        playerFacing: 0
-      });
-      stepVFXTo(vfxList, metas[i].peakTime);
-
-      const cam = new THREE.PerspectiveCamera(44, rects[i].w / rects[i].h, 0.1, 140);
-      cam.position.set(...metas[i].cam);
-      cam.lookAt(...metas[i].target);
-      viewports.push({ rect: rects[i], scene, camera: cam, vfxList, skillIdx: i, resetAt: metas[i].peakTime + 1.1 });
-      appendPanelOverlay(rects[i], el.color, sk.key, sk.name, sk.desc);
-    });
+    el.skills.forEach((_,i)=>addSkillViewport(el,i,rects[i],true));
   } else if (mode === 'palace') {
     const rects = computeLayoutRects(W, H, 'single');
     const scene = new THREE.Scene();
@@ -396,36 +442,7 @@ function rebuildStudio() {
     viewports.push({ rect: rects[0], scene, camera: cam });
     appendPanelOverlay(rects[0], '#f5c542', 'PALACE', 'Cung Điện Hoàng Gia Quang Minh', 'Đại Điện Ngai Vàng 6 Cánh, 2 Cánh Hoàng Cung, 4 Tháp Chuông & Thác Nước Hai Bên Cầu Thang');
   } else {
-    // Single HD 1280x720 action render of 1 specific skill!
-    const rects = computeLayoutRects(W, H, 'single');
-    const sk = el.skills[skillIdx];
-    const meta = SKILL_SHOWCASE_META[el.id][skillIdx];
-    const scene = createStudioScene(el, { showArena: true, radius: 28 });
-    const rig = buildHeroWithWeapon(el, getPoseForSkill(sk.type));
-    const heroPos = new THREE.Vector3(0, 0, 0);
-    if (el.id === 'kim' && skillIdx === 1) rig.group.position.set(0, 0, 9.5);
-    else if (el.id === 'thuy' && skillIdx === 1) rig.group.position.set(0, 1.2, 5.8);
-    else if (el.id === 'thuy' && skillIdx === 3) rig.group.position.set(0, 5.4, 0);
-    else if (el.id === 'hoa' && skillIdx === 1) { rig.group.position.set(0, 1.6, -2.5); rig.group.rotation.x = -0.65; }
-    else if (el.id === 'tho' && skillIdx === 1) rig.group.position.set(0, 0.15, 5.2);
-    scene.add(rig.group);
-
-    const vfxList = [];
-    spawnBespokeSkillVFX({
-      scene,
-      vfxEffects: vfxList,
-      element: el,
-      skillIdx,
-      playerPos: heroPos,
-      playerFacing: 0
-    });
-    stepVFXTo(vfxList, meta.peakTime);
-
-    const cam = new THREE.PerspectiveCamera(42, rects[0].w / rects[0].h, 0.1, 160);
-    cam.position.set(...meta.cam);
-    cam.lookAt(...meta.target);
-    viewports.push({ rect: rects[0], scene, camera: cam, vfxList, skillIdx, resetAt: meta.peakTime + 1.2 });
-    appendPanelOverlay(rects[0], el.color, sk.key, sk.name, sk.desc);
+    addSkillViewport(el,skillIdx,computeLayoutRects(W,H,'single')[0],false);
   }
 
   renderAllViewports();
@@ -444,6 +461,7 @@ function appendPanelOverlay(rect, color, badgeKey, title, desc) {
     </div>
   `;
   overlayRoot.appendChild(el);
+  return el;
 }
 
 function renderAllViewports() {
@@ -487,7 +505,9 @@ function renderInteractiveBar() {
   interactiveBar.querySelectorAll('[data-mode]').forEach((b) => {
     b.addEventListener('click', () => { mode = b.dataset.mode; rebuildStudio(); });
   });
-  document.getElementById('btn-replay-vfx')?.addEventListener('click', () => rebuildStudio());
+  const replay = document.getElementById('btn-replay-vfx');
+  replay.hidden = !viewports.some(vp=>vp.replay);
+  replay.onclick = () => viewports.forEach(vp=>vp.replay?.());
 }
 
 window.addEventListener('resize', () => rebuildStudio());
@@ -500,8 +520,8 @@ if (!isCapture) {
     requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
-    animTime += dt;
     for (const vp of viewports) {
+      vp.advance?.(dt);
       if (vp.spinObj) vp.spinObj.rotation.y += dt * 0.7;
     }
     renderAllViewports();

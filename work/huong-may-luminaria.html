@@ -1,0 +1,142 @@
+<div id="luminaria-film-plan">
+  <style>
+    #luminaria-film-plan {
+      --edge:color-mix(in srgb,var(--foreground) 60%,var(--background));
+      --rule:color-mix(in srgb,var(--foreground) 23%,var(--background));
+      --ground:color-mix(in srgb,var(--foreground) 5%,var(--background));
+      --roof:color-mix(in srgb,var(--viz-series-1) 65%,var(--background));
+      --canal:color-mix(in srgb,var(--viz-series-1) 28%,var(--background));
+      --sun:color-mix(in srgb,var(--viz-series-2) 78%,var(--background));
+      --park:color-mix(in srgb,var(--viz-series-3) 20%,var(--background));
+      --pink:color-mix(in srgb,var(--viz-series-4) 56%,var(--background));
+    }
+    #luminaria-film-plan svg{display:block;width:100%}
+    #luminaria-film-plan svg text{font-family:inherit;fill:var(--foreground);text-anchor:middle;font-weight:500}
+    .ln-art{fill:var(--background);stroke:var(--edge);stroke-linejoin:round;stroke-linecap:round;stroke-width:1.2}
+    .ln-roof{fill:var(--roof)}
+    .ln-sun{fill:var(--sun)}
+    .ln-park{fill:var(--park)}
+    .ln-pink{fill:var(--pink)}
+  </style>
+  <div class="viz-controls">
+    <label class="form-label">Hướng nhìn qua quảng trường
+      <select class="form-select">
+        <option value="bac">Từ cổng Nam về hoàng cung</option>
+        <option value="nam">Từ hoàng cung về cổng Nam</option>
+      </select>
+    </label>
+  </div>
+  <svg role="img" aria-label="Sơ đồ vị trí tương đối của các công trình ở Thánh Đô">
+    <defs>
+      <g id="ln-tower" class="ln-art">
+        <path d="M-4 16V-6H4V16Z"/><path class="ln-roof" d="M-6-6L0-21 6-6Z"/>
+        <path d="M0-1v6"/>
+      </g>
+      <g id="ln-palace" class="ln-art">
+        <path d="M-39 14V-1H39V14Z"/><path class="ln-roof" d="M-41-1L-35-9H35L41-1Z"/>
+        <path d="M-34 4v5m5-5v5m5-5v5m5-5v5m38-5v5m5-5v5m5-5v5m5-5v5"/>
+        <use href="#ln-tower" x="-40"/><use href="#ln-tower" x="40"/>
+        <path class="ln-roof" d="M-14-7A14 14 0 0 1 14-7Z"/>
+        <path d="M0-21V-27M-6-7Q-6-19 0-21Q6-19 6-7" fill="none" stroke="var(--sun)"/>
+        <ellipse cy="-26" rx="7" ry="2.6" fill="none" stroke="var(--sun)"/>
+        <path d="M-14 15V-4H14V15ZM-18-4L0-13 18-4ZM-11 0V14M11 0V14"/>
+        <path d="M-5 15V7A5 5 0 0 1 5 7V15Z" class="ln-sun"/><path d="M-14 18H14M-17 21H17"/>
+      </g>
+      <g id="ln-gate" class="ln-art">
+        <path d="M-44 16V-2H-24V-7H24V-2H44V16H9V7A9 9 0 0 0-9 7V16Z"/>
+        <use href="#ln-tower" transform="translate(-22 -2) scale(1.7 1.12)"/><use href="#ln-tower" transform="translate(22 -2) scale(1.7 1.12)"/>
+        <path class="ln-sun" d="M-10-10H10V-4H-10Z"/>
+        <path d="M-39 1V10M39 1V10M-32 1V10M32 1V10"/>
+      </g>
+      <g id="ln-house" class="ln-art">
+        <path d="M-18 13V-5H18V13Z"/><path class="ln-roof" d="M-22-5L-13-15H13L22-5Z"/>
+        <path d="M-13-1h5v5h-5zm21 0h5v5H8zM-3 13V3H3V13"/>
+        <path d="M-7 3L0-2 7 3Z" class="ln-sun"/>
+      </g>
+      <g id="ln-college" class="ln-art">
+        <use href="#ln-house" x="-17" y="4"/><use href="#ln-house" x="17" y="4"/>
+        <path d="M-9 17V-13H9V17Z"/><path class="ln-roof" d="M-12-13L0-27 12-13Z"/>
+        <circle cy="-5" r="5.5" class="ln-sun"/><path d="M0-9V-5L3-4M-3 17V8H3V17" fill="none"/>
+      </g>
+      <g id="ln-stall" class="ln-art">
+        <path d="M-11 12V-6H11V12Z"/><path d="M-14-5L-10-13H10L14-5Z" fill="currentColor"/>
+        <path d="M-6-6L-4-13M6-6L4-13" stroke="var(--background)" stroke-width="3"/>
+        <path d="M-12 4H12V12H-12Z" fill="var(--ground)"/>
+      </g>
+      <g id="ln-market">
+        <use href="#ln-stall" x="-28" y="-2" style="color:var(--roof)"/>
+        <use href="#ln-stall" x="28" y="-2" style="color:var(--pink)"/>
+        <use href="#ln-stall" y="6" style="color:var(--sun)"/>
+      </g>
+      <g id="ln-ranch" class="ln-art">
+        <ellipse cy="12" rx="44" ry="10" class="ln-park" stroke="var(--rule)"/>
+        <path d="M11 10V-15A7 7 0 0 1 25-15V10Z"/><path d="M11-15H25M11-10H25"/>
+        <path d="M-28 13V-6L-20-16H-2L7-6V13Z" class="ln-sun"/>
+        <path d="M-32-5L-22-19H0L11-5H5L-3-14H-19L-26-5Z"/>
+        <path d="M-17 13V0H-4V13ZM-17 0L-4 13M-4 0L-17 13"/>
+      </g>
+      <g id="ln-stage" class="ln-art">
+        <ellipse cy="8" rx="43" ry="15" class="ln-park" stroke="var(--rule)"/>
+        <path d="M12 2V-10H34V2Z"/><path class="ln-pink" d="M6-10L23-23 40-10Z"/>
+        <ellipse cx="-5" cy="6" rx="31" ry="12"/>
+        <ellipse cx="-5" cy="6" rx="25" ry="9"/>
+        <ellipse cx="-5" cy="6" rx="17" ry="5" class="ln-sun"/>
+        <path d="M-35 4V-13Q-11-5 10-13V3" fill="none"/>
+        <g class="ln-pink"><circle cx="-29" cy="-9" r="2.8"/><circle cx="-14" cy="-6" r="2.8"/><circle cx="1" cy="-8" r="2.8"/></g>
+      </g>
+      <g id="ln-water" class="ln-art">
+        <circle r="42" fill="var(--canal)" stroke="var(--roof)"/><circle r="33" stroke="var(--roof)"/>
+        <path d="M-5-45H5V-31H-5ZM-5 45H5V31H-5ZM-45-5V5H-31V-5ZM45-5V5H31V-5Z" fill="var(--ground)"/>
+        <ellipse cy="12" rx="22" ry="8" fill="var(--canal)"/><path d="M-8 12L-4-1H4L8 12Z" class="ln-sun"/>
+        <circle cy="-6" r="11.5" class="ln-roof"/><ellipse cy="-6" rx="20" ry="6.5" transform="rotate(-24 0 -6)" fill="none" stroke="var(--sun)" stroke-width="2.4"/>
+      </g>
+    </defs>
+    <g class="ln-scene"></g>
+  </svg>
+  <div class="text-small text-muted" aria-live="polite"></div>
+</div>
+<script>
+(()=>{
+  const root=document.getElementById('luminaria-film-plan')
+  const pick=root.querySelector('select')
+  const svg=root.querySelector('svg')
+  const scene=root.querySelector('.ln-scene')
+  const status=root.querySelector('[aria-live]')
+  function draw(){
+    const w=Math.max(280,Math.round(svg.getBoundingClientRect().width))
+    const compact=w<475, h=compact?374:398
+    const x=w/2,y=h/2, v=pick.value==='bac'?1:-1, gap=Math.min(203,w*.325)
+    const size=compact ? 0.77 : 1.07, textSize=compact?12:14
+    const shape=(name,dx,dy,caption)=>{
+      const px=x+dx*v,py=y+dy*v
+      return '<use href="#ln-'+name+'" transform="translate('+px+' '+py+') scale('+size+')"/><text x="'+px+'" y="'+(py+(name==='water'?60:38)*size+3)+'">'+caption+'</text>'
+    }
+    const distance=compact?117:130
+    svg.setAttribute('viewBox','0 0 '+w+' '+h)
+    const axis='<path fill="none" stroke="var(--rule)" stroke-width="1.3" d="M'+(x-gap+46*size)+' '+y+'H'+(x-44*size)+'M'+(x+44*size)+' '+y+'H'+(x+gap-46*size)+'M'+x+' '+(y-distance+53*size)+'V'+(y-45*size)+'M'+x+' '+(y+73*size)+'V'+(y+distance-31*size)+'"/>'
+    scene.setAttribute('font-size',textSize)
+    scene.innerHTML=axis+
+      shape('palace',0,-distance,'Hoàng cung')+shape('gate',0,distance,'Cổng Nam')+
+      shape('house',gap*.82,-distance*.76,'Tư dinh')+shape('market',gap,0,'Chợ lớn')+
+      shape('college',-gap,0,'Học viện')+shape('water',0,0,'Quảng trường')+
+      shape('ranch',-gap,distance*.82,'Chăn nuôi')+shape('stage',gap,distance*.82,'Lễ hội')
+    const compass=v>0?'Trái là tây, phải là đông.':'Trái là đông, phải là tây.'
+    status.textContent=compass+' Sơ đồ vị trí tương đối, không theo tỉ lệ.'
+    svg.setAttribute('aria-label',pick.selectedOptions[0].textContent+'. '+compass+' '+(v>0?'Học viện bên trái, chợ bên phải.':'Chợ bên trái, học viện bên phải.'))
+  }
+  function restore(s){
+    pick.value=s?.modelContent?.huong==='nam'?'nam':'bac'
+    draw()
+  }
+  restore(window.openai?.widgetState)
+  pick.addEventListener('change',()=>{
+    draw()
+    window.openai?.setWidgetState?.({modelContent:{huong:pick.value},privateContent:null})?.catch(()=>{})
+  })
+  window.addEventListener('openai:set_globals',e=>{
+    const g=e.detail?.globals
+    if(g && 'widgetState' in g)restore(g.widgetState)
+  })
+  new ResizeObserver(draw).observe(root)
+})()
+</script>

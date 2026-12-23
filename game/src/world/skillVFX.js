@@ -1,4 +1,6 @@
-import { compactDevice, paintedCanvas } from '../graphics/sceneTools.js';
+import { sendPhoenix } from './firePhoenix.js';
+import { burst, trail } from './magicEffects.js';
+import { batchRigid, compactDevice, paintedCanvas } from '../graphics/sceneTools.js';
 import * as THREE from 'three';
 import { createLeafClusterTexture, createGlowSpriteTexture } from '../graphics/textures.js';
 
@@ -249,6 +251,8 @@ function createVolumetricFireShader(intensity = 1.0) {
         vUv = uv;
         vec3 p = position;
         float sway = sin(uv.y * 8.0 - uTime * 11.0 + p.x * 2.0) * 0.12 * uv.y;
+        float fold = sin(uv.x * 31.4159 - uTime*6.5 + uv.y * 7.) * 0.21;
+        p.xz *= 1.0 + fold - 0.51*uv.y*uv.y;
         p.x += sway;
         p.z += cos(uv.y * 7.0 - uTime * 9.0) * 0.1 * uv.y;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -263,13 +267,13 @@ function createVolumetricFireShader(intensity = 1.0) {
       void main() {
         float n = fbm(vec2(vUv.x * 7.0, vUv.y * 4.5 - uTime * 5.2));
         float n2 = fbm(vec2(vUv.x * 13.0 + 1.4, vUv.y * 8.0 - uTime * 8.4));
-        float flame = n * 0.65 + n2 * 0.35;
+        float flame = n * 0.65 + n2 * 0.35 + 0.12*sin(vUv.x*43.98 + 4.*n2 - uTime*3.1);
         // Soft wispy flame taper at top & bottom!
         float vMask = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.25, 1.0, vUv.y + (flame - 0.5) * 0.45));
         float shape = smoothstep(0.24, 0.72, flame * vMask * 1.45);
-        vec3 col = mix(vec3(0.85, 0.14, 0.03), vec3(1.0, 0.52, 0.06), smoothstep(0.2, 0.62, flame));
-        col = mix(col, vec3(1.0, 0.96, 0.72), smoothstep(0.62, 0.9, flame * (1.15 - vUv.y * 0.4)));
-        gl_FragColor = vec4(col * 1.35 * uIntensity, shape * uOpacity);
+        vec3 col = mix(vec3(0.86,0.015,0.002),vec3(1.0,0.21,0.012),smoothstep(0.36,0.72,flame));
+        col = mix(col, vec3(1.0,0.82,0.25), smoothstep(0.64,0.9,flame*(1.2-vUv.y*0.52)));
+        gl_FragColor = vec4(col*uIntensity, shape*uOpacity);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -304,12 +308,13 @@ function createFluidWaterShader() {
         float w = fbm(vec2(vUv.x * 8.0 + uTime * 1.2, vUv.y * 6.0 - uTime * 4.2));
         float w2 = fbm(vec2(vUv.x * 16.0 - uTime * 2.0, vUv.y * 10.0 - uTime * 6.5));
         float foam = smoothstep(0.58, 0.84, w * 0.6 + w2 * 0.4) + smoothstep(0.76, 0.98, vUv.y) * 0.65;
-        vec3 deep = vec3(0.04, 0.44, 0.86);
-        vec3 aqua = vec3(0.32, 0.86, 1.0);
-        vec3 col = mix(deep, aqua, w * 0.75 + 0.2);
+        vec3 deep=vec3(0.002,0.045,0.32);
+        vec3 aqua=vec3(0.015,0.65,0.94);
+        float vein=1.0-smoothstep(0.01,0.08,abs(w-w2+0.12));
+        vec3 col=mix(deep,aqua,smoothstep(0.24,0.78,w)) + vein*vec3(0.1,0.37,0.43);
         col = mix(col, vec3(0.96, 0.99, 1.0), clamp(foam, 0.0, 0.95));
         float edgeFade = smoothstep(0.0, 0.14, vUv.y) * (1.0 - smoothstep(0.86, 1.0, vUv.y));
-        float alpha = (0.48 + w * 0.35 + foam * 0.25) * edgeFade * uOpacity;
+        float alpha = (0.68 + w * 0.21 + foam * 0.25) * edgeFade * uOpacity;
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.94));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -396,7 +401,7 @@ function createQuicksandShader() {
 // Peak showcase timestamps & studio framing metadata for the 3D Render Studio!
 export const SKILL_SHOWCASE_META = {
   kim: [
-    { peakTime: 0.16, cam: [5.4, 3.0, 8.2], target: [0, 1.5, 2.8] },
+    { peakTime: 0.16, cam: [4.2, 3.0, 12.2], target: [0, 1.5, 3.8] },
     { peakTime: 0.40, cam: [9.2, 4.6, 12.2], target: [0, 1.4, 5.0] },
     { peakTime: 0.62, cam: [5.8, 3.2, 8.6], target: [0, 1.6, 3.2] },
     { peakTime: 0.56, cam: [9.0, 5.4, 11.4], target: [0, 2.1, 5.2] },
@@ -407,25 +412,25 @@ export const SKILL_SHOWCASE_META = {
     { peakTime: 0.75, cam: [6.8, 3.6, 9.5], target: [0, 1.8, 4.2] },
     { peakTime: 1.05, cam: [6.8, 3.8, 7.8], target: [0, 2.2, 0.2] },
     { peakTime: 0.92, cam: [9.5, 6.2, 11.2], target: [0, 1.6, 3.8] },
-    { peakTime: 1.15, cam: [12.5, 7.8, 14.2], target: [0, 5.4, 0.0] }
+    { peakTime: 1.15, cam: [17.5, 10.8, 26.2], target: [0, 7.1, 5.2] }
   ],
   thuy: [
-    { peakTime: 0.34, cam: [5.6, 3.0, 9.2], target: [0, 1.5, 4.2] },
+    { peakTime: 0.34, cam: [9.8, 4.0, 14.2], target: [0, 1.5, 5.4] },
     { peakTime: 0.45, cam: [6.5, 3.4, 9.6], target: [0, 1.6, 4.8] },
-    { peakTime: 0.62, cam: [7.8, 4.2, 11.8], target: [0, 2.0, 6.2] },
+    { peakTime: 0.62, cam: [8, 5.2, 18.8], target: [0, 2.0, 7.1] },
     { peakTime: 0.68, cam: [8.8, 5.8, 10.4], target: [0, 3.8, 0.2] },
     { peakTime: 0.85, cam: [17.2, 9.4, 20.5], target: [0, 4.2, 7.6] }
   ],
   hoa: [
-    { peakTime: 0.26, cam: [5.6, 2.9, 9.2], target: [0, 1.5, 4.8] },
+    { peakTime: 0.26, cam: [9.6, 3.9, 12.2], target: [0, 1.5, 5.4] },
     { peakTime: 0.68, cam: [7.6, 4.2, 10.6], target: [0, 1.8, 3.2] },
     { peakTime: 0.58, cam: [11.2, 4.4, 15.8], target: [0, 1.5, 6.8] },
-    { peakTime: 0.68, cam: [9.6, 5.2, 12.8], target: [0, 2.4, 6.6] },
-    { peakTime: 1.02, cam: [12.8, 7.8, 14.4], target: [0, 3.6, 1.2] }
+    { peakTime: 0.88, cam: [6.6, 7.8, 21.8], target: [1.3, 3.25, 9.65] },
+    { peakTime: 1.02, cam: [19, 13, 27], target: [0, 5.2, 8.2] }
   ],
   tho: [
     { peakTime: 0.56, cam: [7.2, 4.0, 11.4], target: [0, 1.4, 5.8] },
-    { peakTime: 1.0, cam: [7.8, 4.4, 10.4], target: [0, 1.8, 5.4] },
+    { peakTime: 1.0, cam: [9.8, 6.4, 14.4], target: [0, 2.6, 5.4] },
     { peakTime: 0.78, cam: [7.6, 4.0, 10.2], target: [0, 2.0, 4.2] },
     { peakTime: 0.92, cam: [9.4, 5.6, 12.6], target: [0, 2.2, 6.6] },
     { peakTime: 0.98, cam: [12.8, 7.4, 15.2], target: [0, 3.8, 6.4] }
@@ -626,7 +631,15 @@ function createSculptedSword(scale = 1.0) {
   gem.position.y = 0.08 * scale;
 
   g.add(hilt, pommel, coreFuller, gem);
-  return g;
+  for (const side of [-1,1]) {
+    const edge = new THREE.Mesh(createTaperedOrganicTube([
+      new THREE.Vector3(side*0.13*scale,0.2*scale,0),
+      new THREE.Vector3(side*0.16*scale,1.43*scale,0),
+      new THREE.Vector3(0,2.22*scale,0)
+    ],0.026*scale,0.009*scale,14,6),goldMat);
+    g.add(edge);
+  }
+  return batchRigid(g);
 }
 
 // Smooth Curved Petal Lotus for Mộc skills!
@@ -640,6 +653,12 @@ function createBloomingLotus(scale = 1.0) {
   pShape.bezierCurveTo(0.22, 0.18, 0.24, 0.56, 0, 0.82);
   pShape.bezierCurveTo(-0.24, 0.56, -0.22, 0.18, 0, 0);
   const pGeo = new THREE.ExtrudeGeometry(pShape, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2 });
+  const petals = pGeo.attributes.position;
+  for (let i=0;i<petals.count;i++) {
+    const y=petals.getY(i), x=petals.getX(i);
+    petals.setZ(i,petals.getZ(i)+1.8*x*x-0.33*y*y);
+  }
+  pGeo.computeVertexNormals();
   pGeo.scale(scale, scale, scale);
 
   const core = new THREE.Mesh(new THREE.SphereGeometry(0.22 * scale, 16, 14), innerMat);
@@ -652,12 +671,13 @@ function createBloomingLotus(scale = 1.0) {
       const a = (i / count) * Math.PI * 2 + ring * 0.35;
       const petal = new THREE.Mesh(pGeo, ring === 0 ? innerMat : petalMat);
       petal.position.set(Math.cos(a) * (0.16 + ring * 0.14) * scale, 0.08 * scale, Math.sin(a) * (0.16 + ring * 0.14) * scale);
+      petal.rotation.order = 'YXZ';
       petal.rotation.y = -a + Math.PI / 2;
       petal.rotation.x = 0.45 + ring * 0.46;
       g.add(petal);
     }
   }
-  return g;
+  return batchRigid(g);
 }
 
 function createButterflyMesh(colorHex = 0x86efac) {
@@ -700,59 +720,114 @@ function createHydroTrident(scale = 1.0) {
   return g;
 }
 
-// Smooth Tapered Organic 3D Sapphire Water Dragon (with Fluid Water Shader!)
-function createSculptedWaterDragon(scale = 1.0, segments = 16, waterMat = null) {
-  const g = new THREE.Group();
-  const bodyMat = waterMat || new THREE.MeshPhysicalMaterial({
-    color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.1, roughness: 0.1, clearcoat: 1.0, transparent: true, opacity: 0.88
-  });
-  const foamMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending });
-
-  const pts = [];
-  for (let i = 0; i <= segments; i++) {
-    const u = i / segments;
-    pts.push(new THREE.Vector3(
-      Math.sin(u * Math.PI * 3.0) * 0.52 * scale,
-      Math.cos(u * Math.PI * 2.2) * 0.36 * scale,
-      -u * 5.2 * scale
-    ));
+// The same articulated sea serpent swims with the twin currents and rides the tidal wave.
+function createSculptedWaterDragon(scale) {
+  const g = new THREE.Group(), head = new THREE.Group(), lower = new THREE.Group();
+  g.scale.setScalar(scale);
+  const sapphire = new THREE.MeshStandardMaterial({color:0x064498,emissive:0x041d41,metalness:0.38,roughness:0.26});
+  const teal = new THREE.MeshStandardMaterial({color:0x0dcac8,emissive:0x027483,roughness:0.31});
+  const horn = new THREE.MeshStandardMaterial({color:0xffd36c,metalness:0.36,roughness:0.24});
+  const pearl = new THREE.MeshBasicMaterial({color:0xbfecff});
+  const ink = new THREE.MeshStandardMaterial({color:0x051232});
+  const oval = new THREE.SphereGeometry(1,14,10);
+  const v=(x,y,z)=>new THREE.Vector3(x,y,z);
+  function part(parent,material,x,y,z,w,h,d) {
+    const mesh=new THREE.Mesh(oval,material);
+    mesh.scale.set(w,h,d);
+    mesh.position.set(x,y,z);
+    parent.add(mesh);
+    return mesh;
   }
-  // Smoothly tapered dragon body from muscular neck -> slender whip-tail!
-  g.add(new THREE.Mesh(createTaperedOrganicTube(pts, 0.32 * scale, 0.03 * scale, 36, 12), bodyMat));
-
-  // Sweeping curved translucent dorsal water fins
-  for (let i = 1; i < segments - 2; i += 2) {
-    const fPts = [pts[i].clone(), pts[i].clone().add(new THREE.Vector3(0, 0.45 * scale, -0.25 * scale)), pts[i].clone().add(new THREE.Vector3(0, 0.58 * scale, -0.68 * scale))];
-    g.add(new THREE.Mesh(createTaperedOrganicTube(fPts, 0.08 * scale, 0.01 * scale, 10, 6), foamMat));
+  function whisker(parent,material,points,r) {
+    parent.add(new THREE.Mesh(createTaperedOrganicTube(points,r,0.006,14,7),material));
   }
-
-  // Smooth Curved Dragon Head + Sweeping Antler Horns + Flowing Whiskers
-  const head = new THREE.Group();
-  head.position.copy(pts[0]);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.36 * scale, 18, 14), bodyMat);
-  skull.scale.set(0.88, 0.78, 1.68);
-  skull.position.z = 0.35 * scale;
-  head.add(skull);
-
-  [-1, 1].forEach((side) => {
-    const hornPts = [
-      new THREE.Vector3(side * 0.18 * scale, 0.22 * scale, 0.05 * scale),
-      new THREE.Vector3(side * 0.36 * scale, 0.52 * scale, -0.32 * scale),
-      new THREE.Vector3(side * 0.28 * scale, 0.72 * scale, -0.82 * scale)
-    ];
-    head.add(new THREE.Mesh(createTaperedOrganicTube(hornPts, 0.065 * scale, 0.01 * scale, 12, 7), foamMat));
-    const whiskPts = [
-      new THREE.Vector3(side * 0.24 * scale, -0.02 * scale, 0.62 * scale),
-      new THREE.Vector3(side * 0.58 * scale, -0.14 * scale, 0.32 * scale),
-      new THREE.Vector3(side * 0.82 * scale, 0.12 * scale, -0.25 * scale)
-    ];
-    head.add(new THREE.Mesh(createTaperedOrganicTube(whiskPts, 0.024 * scale, 0.006 * scale, 12, 6), foamMat));
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.085 * scale, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    eye.position.set(side * 0.24 * scale, 0.1 * scale, 0.42 * scale);
-    head.add(eye);
-  });
+  part(head,sapphire,0,0,0,0.46,0.43,0.55);
+  part(head,teal,0,-0.05,0.46,0.34,0.21,0.57);
+  part(head,sapphire,0,-0.04,0.86,0.35,0.19,0.22);
+  part(lower,teal,0,0,0.42,0.31,0.1,0.49);
+  part(lower,ink,0,0.07,0.42,0.266,0.074,0.44);
+  lower.position.set(0,-0.29,0.1);
+  for (const s of [-1,1]) {
+    part(head,ink,s*0.32,0.13,0.32,0.142,0.117,0.145);
+    part(head,pearl,s*0.369,0.147,0.366,0.113,0.088,0.117);
+    part(head,ink,s*0.416,0.15,0.424,0.043,0.082,0.047);
+    part(head,ink,s*0.18,0.082,0.92,0.066,0.055,0.078);
+    part(head,horn,s*0.373,0.24,0.28,0.088,0.054,0.328).rotation.x=0.33;
+    for (let i=0;i<4;i++) {
+      const fang=new THREE.Mesh(new THREE.ConeGeometry(0.046,0.25-i*0.032,7),pearl);
+      fang.position.set(s*0.224,-0.218,0.884-i*0.136);
+      fang.rotation.x=Math.PI;
+      head.add(fang);
+      whisker(head,i%2?teal:sapphire,[v(s*0.3,0.1-i*0.1,0.14),v(s*0.61,0.28-i*0.16,-0.22),v(s*(0.76-i*0.062),0.5-i*0.2,-0.92)],0.125);
+    }
+    whisker(head,horn,[v(s*0.21,0.26,-0.04),v(s*0.39,0.58,-0.4),v(s*0.31,0.87,-1.02)],0.11);
+    whisker(head,horn,[v(s*0.36,0.53,-0.34),v(s*0.55,0.79,-0.51),v(s*0.59,0.95,-0.76)],0.064);
+    whisker(head,pearl,[v(s*0.24,-0.051,0.84),v(s*0.82,-0.26,0.77),v(s*1.06,0.13,0.03),v(s*1.32,0.1,-0.63)],0.032);
+  }
+  batchRigid(head);
+  head.add(lower);
   g.add(head);
+  // Overlapping armored rings bend about the tangent of the spine. Batch all scales on the GPU.
+  const n=26, joints=new THREE.InstancedMesh(oval,sapphire,n);
+  const plates=new THREE.InstancedMesh(oval,teal,n);
+  const fins=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,6),pearl,n/2);
+  for (const piece of [joints,plates,fins]) {
+    piece.frustumCulled=false;
+    g.add(piece);
+  }
+  const joint=new THREE.Object3D();
+  g.userData.swim = t => {
+    head.rotation.y=0.24*Math.sin(t);
+    lower.rotation.x=0.21+0.19*Math.cos(t*1.5);
+    for(let i=0;i<n;i++){
+      const u=i/n, a=t-u*8;
+      const r=0.394*(1-0.91*u);
+      const x=Math.sin(a)*Math.sin(u*2.8)*0.74, y=Math.sin(a*0.65)*u*0.62;
+      joint.position.set(x,y,-5.68*u-0.18);
+      joint.rotation.set(0.26*u*Math.cos(a),0.68*Math.cos(a)*Math.sin(u*2.8),0);
+      joint.scale.set(r,r,0.26+r*0.28);
+      joint.updateMatrix();
+      joints.setMatrixAt(i,joint.matrix);
+      joint.position.y=y-r*0.52;
+      joint.scale.set(r*0.97,r*0.61,0.19+r*0.35);
+      joint.updateMatrix();
+      plates.setMatrixAt(i,joint.matrix);
+      if (i%2===0) {
+        joint.position.y=y+r*1.24;
+        joint.scale.set(0.33*r,1.69*r,0.74*r);
+        joint.rotation.x=-0.79;
+        joint.updateMatrix();
+        fins.setMatrixAt(i/2,joint.matrix);
+      }
+    }
+    joints.instanceMatrix.needsUpdate=plates.instanceMatrix.needsUpdate=fins.instanceMatrix.needsUpdate=true;
+  };
+  g.userData.swim(0);
   return g;
+}
+
+// Use the wave's actual crest rather than placing a row of billboards across its bounding box.
+function seaSpray(group, geometry, cols, rows) {
+  const count=compactDevice?44:100;
+  const spray=new THREE.InstancedMesh(new THREE.SphereGeometry(1,7,5),
+    new THREE.MeshBasicMaterial({color:0xd6faff,transparent:true,opacity:0.8,depthWrite:false}),count);
+  spray.frustumCulled=false;
+  group.add(spray);
+  const pos=geometry.attributes.position, drop=new THREE.Object3D();
+  return t=>{
+    for (let i=0;i<count;i++) {
+      const u=(t*1.52+i*0.38197)%1;
+      const k=(cols+1)*(rows-2-i%3)+Math.floor(i*cols/count);
+      drop.position.fromBufferAttribute(pos,k);
+      drop.position.y+=3.1*u*(1-u);
+      drop.position.z+=0.8*u;
+      const r=(0.033+i%5*0.024)*Math.sin(u*Math.PI);
+      drop.scale.set(r,r*(2-u),r);
+      drop.updateMatrix();
+      spray.setMatrixAt(i,drop.matrix);
+    }
+    spray.instanceMatrix.needsUpdate=true;
+  };
 }
 
 function createSculptedFireArrow(scale = 1.0) {
@@ -767,71 +842,27 @@ function createSculptedFireArrow(scale = 1.0) {
   return g;
 }
 
-// Smooth Curved Bezier-Feathered 3D Fire Phoenix for Hỏa [Q]!
-function createSculptedFirePhoenix(scale = 1.0, fireMat = null) {
-  const g = new THREE.Group();
-  const flameGold = new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xff6a00, emissiveIntensity: 1.45, roughness: 0.2 });
-  const wingMat = fireMat || new THREE.MeshStandardMaterial({ color: 0xff451a, emissive: 0xd91f00, emissiveIntensity: 1.35, roughness: 0.22, side: THREE.DoubleSide });
-  const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff5c0 });
-
-  // Sleek streamlined bird torso + curved neck facing +Z
-  const neckCurve = [
-    new THREE.Vector3(0, -0.05 * scale, -0.95 * scale),
-    new THREE.Vector3(0, 0.08 * scale, 0.15 * scale),
-    new THREE.Vector3(0, 0.28 * scale, 1.05 * scale)
-  ];
-  g.add(new THREE.Mesh(createTaperedOrganicTube(neckCurve, 0.34 * scale, 0.18 * scale, 18, 12), flameGold));
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24 * scale, 16, 14), coreMat);
-  head.position.set(0, 0.3 * scale, 1.12 * scale);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09 * scale, 0.42 * scale, 8), flameGold);
-  beak.rotation.x = Math.PI / 2 + 0.15;
-  beak.position.set(0, 0.24 * scale, 1.44 * scale);
-  g.add(head, beak);
-
-  // Sweeping Curved Bezier Feather Wings (ZERO sharp triangular wedges!)
-  const fShape = new THREE.Shape();
-  fShape.moveTo(0, 0);
-  fShape.bezierCurveTo(0.24, 0.35, 0.18, 1.15, 0, 1.65);
-  fShape.bezierCurveTo(-0.18, 1.15, -0.14, 0.35, 0, 0);
-  const fGeo = new THREE.ShapeGeometry(fShape, 12);
-  fGeo.scale(scale, scale, scale);
-
-  const buildWing = (side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.24 * scale, 0.15 * scale, 0.25 * scale);
-    for (let f = 0; f < 6; f++) {
-      const plume = new THREE.Mesh(fGeo, f % 2 === 0 ? flameGold : wingMat);
-      plume.scale.set(0.8 + f * 0.12, 0.85 + f * 0.22, 1);
-      plume.rotation.z = -side * (Math.PI / 2 - 0.14 + f * 0.05);
-      plume.rotation.y = -side * (0.15 + f * 0.11);
-      plume.position.set(side * (0.28 + f * 0.24) * scale, 0.06 * scale, (0.3 - f * 0.24) * scale);
-      pivot.add(plume);
-    }
-    return pivot;
+// Veins use object coordinates, so bands remain continuous around beveled faces.
+function sandstone() {
+  const material=new THREE.MeshStandardMaterial({color:0x97532c,roughness:0.82,flatShading:true});
+  material.onBeforeCompile = shader => {
+    shader.vertexShader='varying vec3 vRock;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vRock=position;');
+    shader.fragmentShader='varying vec3 vRock;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float h=vRock.y*14.0+sin(vRock.x*4.0+vRock.z)*1.7+cos(vRock.z*6.)*0.65;
+      float layer=sin(h)+0.37*sin(3.1*h);
+      diffuseColor.rgb*=0.69+0.38*smoothstep(-0.42,0.38,layer);
+      diffuseColor.rgb+=vec3(0.54,0.25,0.08)*(1.0-smoothstep(0.015,0.09,abs(sin(h*0.32))));
+    `);
   };
-  const leftWing = buildWing(-1);
-  const rightWing = buildWing(1);
-  g.add(leftWing, rightWing);
-  g.userData.leftWing = leftWing;
-  g.userData.rightWing = rightWing;
-
-  // 3 Silky Undulating Tapered Tail Plumes
-  for (let t = -1; t <= 1; t++) {
-    const pts = [
-      new THREE.Vector3(t * 0.14 * scale, 0, -0.85 * scale),
-      new THREE.Vector3(t * 0.52 * scale, 0.28 * scale, -2.0 * scale),
-      new THREE.Vector3(t * 0.24 * scale, -0.22 * scale, -3.3 * scale),
-      new THREE.Vector3(t * 0.62 * scale, 0.18 * scale, -4.6 * scale)
-    ];
-    g.add(new THREE.Mesh(createTaperedOrganicTube(pts, (t === 0 ? 0.15 : 0.10) * scale, 0.015 * scale, 22, 8), t === 0 ? coreMat : wingMat));
-  }
-  return g;
+  return material;
 }
 
 // Smooth Articulated Carved-Stone & Bronze Titan Hand/Fist for Thổ [Q]!
 function createSculptedStoneFist(scale = 1.0) {
   const g = new THREE.Group();
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x946238, emissive: 0x5c3412, emissiveIntensity: 0.4, roughness: 0.72 });
+  const stoneMat = sandstone();
   const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xe6ac3e, emissive: 0x996515, emissiveIntensity: 0.62, metalness: 0.88, roughness: 0.25 });
 
   const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * scale, 0.56 * scale, 1.35 * scale, 14), stoneMat);
@@ -869,7 +900,7 @@ function createSculptedStoneFist(scale = 1.0) {
 // Smooth Chamfered Lathe Colossal Mother-Earth Warhammer for Thổ [R]!
 function createSculptedTitanWarhammer(scale = 1.0) {
   const g = new THREE.Group();
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x946238, emissive: 0x6b3f16, emissiveIntensity: 0.45, roughness: 0.64 });
+  const stoneMat = sandstone();
   const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xe6ad3e, emissive: 0xb57a1a, emissiveIntensity: 0.72, metalness: 0.9, roughness: 0.22 });
   const amberCore = new THREE.MeshPhysicalMaterial({ color: 0xffd166, emissive: 0xf59e0b, emissiveIntensity: 1.6, roughness: 0.1, clearcoat: 1.0 });
 
@@ -899,6 +930,14 @@ function createSculptedTitanWarhammer(scale = 1.0) {
     gem.scale.set(1.0, 1.25, 0.42);
     gem.position.set(0, 6.2 * scale, side * 1.32 * scale);
     g.add(gem);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(0.84*scale,0.09*scale,8,8),bronzeMat);
+    rim.rotation.y=Math.PI/2;
+    rim.position.set(side*1.92*scale,6.2*scale,0);
+    g.add(rim);
+    const inset=new THREE.Mesh(new THREE.OctahedronGeometry(0.59*scale),amberCore);
+    inset.position.copy(rim.position);
+    inset.scale.x=0.33;
+    g.add(inset);
   });
   g.add(shaft, pommel, head, centerBand);
   return g;
@@ -914,7 +953,13 @@ function castFragments(addEffect, element, idx, origin, forward) {
   const count = (compactDevice ? 16 : 36) + idx * 6;
   const mat = new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex,
     emissiveIntensity: id === 'tho' ? 0.16 : 1.15, roughness: 0.32, metalness: id === 'kim' ? 0.66 : 0.1 });
-  const geo = id === 'tho' ? new THREE.DodecahedronGeometry(1) : new THREE.OctahedronGeometry(1);
+  const geo = id === 'tho' ? new THREE.DodecahedronGeometry(1) :
+    id === 'thuy' ? new THREE.SphereGeometry(1,7,5) : new THREE.OctahedronGeometry(1);
+  if (id === 'moc') {
+    const p=geo.attributes.position;
+    for (let i=0;i<p.count;i++) p.setZ(i,p.getZ(i)+p.getY(i)**2);
+    geo.computeVertexNormals();
+  }
   const fragments = new THREE.InstancedMesh(geo, mat, count);
   fragments.position.copy(origin);
   fragments.frustumCulled = false;
@@ -928,7 +973,8 @@ function castFragments(addEffect, element, idx, origin, forward) {
     velocity.push(new THREE.Vector3(Math.sin(a)*v,1.8+(i*13%8)*0.75,Math.cos(a)*v).addScaledVector(forward,speed));
     fragments.setColorAt(i,new THREE.Color(i%3===0 ? 0xffe7ab : 0xffffff));
   }
-  const length = {kim:4.2,moc:1.8,thuy:2.5,hoa:3.1,tho:1.2}[id];
+  const length = {kim:5.2,moc:1.8,thuy:1.7,hoa:3.1,tho:1.2}[id];
+  const tangent = new THREE.Vector3(), axis = new THREE.Vector3(0,1,0);
   addEffect(fragments,1.05+idx*0.1,(dt,age,life)=>{
     for (let i=0;i<count;i++) {
       const t = Math.max(0,age-(i%6)*0.028);
@@ -939,7 +985,12 @@ function castFragments(addEffect, element, idx, origin, forward) {
       const scale = piece.position.y < -1.2 ? 0 : (id==='tho'?0.155:0.055) *
         Math.min(1,t*18) * Math.max(0,1-age/life);
       piece.scale.set(scale,scale*length,scale*(id==='moc'?0.24:0.8));
-      piece.rotation.set(i+age*4,i*1.7,age*6.5);
+      if (id==='tho' || id==='moc') piece.rotation.set(i+age*4,i*1.7,age*6.5);
+      else {
+        tangent.copy(v);
+        tangent.y -= gravity*t;
+        piece.quaternion.setFromUnitVectors(axis,tangent.normalize());
+      }
       piece.updateMatrix();
       fragments.setMatrixAt(i,piece.matrix);
     }
@@ -947,11 +998,11 @@ function castFragments(addEffect, element, idx, origin, forward) {
   });
 }
 
-export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, playerPos, playerFacing, travelDistance, groundAt }) {
+export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, playerPos, playerFacing, travelDistance, groundAt, focus }) {
   const assets = getVFXAssets();
   const fwd = new THREE.Vector3(Math.sin(playerFacing), 0, Math.cos(playerFacing));
   const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
-  const origin = playerPos.clone().add(new THREE.Vector3(0, 1.35, 0));
+  const origin = playerPos.clone().add(new THREE.Vector3(0, 1.46, 0));
 
   const addEffect = (mesh, maxAge, update) => {
     scene.add(mesh);
@@ -959,6 +1010,29 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
   };
 
   castFragments(addEffect, element, skillIdx, origin, fwd);
+
+  // Layer contact debris at the strike point, timed to the actual swing, dash or eruption.
+  const impact = (distance,delay,size,kind,offset=0) => {
+    const group=new THREE.Group();
+    group.position.copy(playerPos).addScaledVector(fwd,distance).addScaledVector(right,offset);
+    if (groundAt) group.position.y=groundAt(group.position.x,group.position.z);
+    group.position.y+=0.18;
+    const scatter=burst(group,element.colorHex,size,kind);
+    group.visible=false;
+    addEffect(group,delay+0.88,(dt,age,life)=>{
+      group.visible=age>delay;
+      if(group.visible) scatter((age-delay)/(life-delay));
+    });
+  };
+  const projectile = (mesh,life,update,width) => {
+    const root=new THREE.Group();
+    root.add(mesh);
+    const wake=trail(root,element.colorHex,width);
+    addEffect(root,life,(dt,age,ma)=>{
+      update(dt,age,ma);
+      wake(mesh.position,dt,mesh.visible?Math.min(1,(ma-age)*6):0);
+    });
+  };
 
   // Intricate glowing Arcane Magic Circle Ground Decal (Replaces flat plain RingGeometry!)
   const addRuneGround = (center, elemId, radius, maxAge, yOff = 0.08) => {
@@ -1001,13 +1075,14 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         xSlash.add(arc);
       });
       const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.starFlares.kim, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-      flare.scale.set(2.8, 2.8, 1);
+      flare.scale.set(1.12,1.12,1);
+      flare.material.opacity=0.54;
       flare.position.set(0, 0, 1.85);
       xSlash.add(flare);
 
       for (let i = 0; i < 8; i++) {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-        sp.scale.set(0.62, 0.62, 1);
+        sp.scale.set(0.14,0.14,1);
         sp.position.set(((i % 4) - 1.5) * 0.75, ((i % 2) - 0.5) * 0.95, 0.6 - i * 0.25);
         xSlash.add(sp);
       }
@@ -1048,7 +1123,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         crescent.rotation.set(0.2, 0, i % 2 === 0 ? 0.58 : -0.58);
 
         const star = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.starFlares.kim, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-        star.scale.set(2.3, 2.3, 1);
+        star.scale.set(1.2,1.2,1);
         slashEcho.add(sw, crescent, star);
         dashGroup.add(slashEcho);
       }
@@ -1066,6 +1141,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         const sideOffset = (i - 2.5) * 0.62;
         const heightOffset = 1.25 - Math.abs(i - 2.5) * 0.24;
         const sw = createSculptedSword(0.82);
+        sw.rotation.order='YXZ';
         const tailGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.glowTex, transparent: true, blending: THREE.AdditiveBlending, opacity: 0.7, depthWrite: false }));
         tailGlow.scale.set(0.85, 0.85, 1);
         sw.add(tailGlow);
@@ -1077,7 +1153,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         sw.rotateX(Math.PI / 2);
 
         const launchTime = 0.42 + i * 0.11;
-        addEffect(sw, 1.55, (dt, age, ma) => {
+        projectile(sw, 1.55, (dt, age, ma) => {
           if (age < launchTime) {
             sw.position.y = startPos.y + Math.sin(age * 8 + i) * 0.1;
             sw.rotation.z = spread * 0.35;
@@ -1087,10 +1163,11 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
             sw.rotateY(dt * 10);
             if (age > ma - 0.28) sw.scale.setScalar(Math.max(0.01, (ma - age) / 0.28));
           }
-        });
+        },0.094);
       }
     } else if (skillIdx === 3) {
       // [Q] Cự Thạch Trảm Thiên: 8m Beveled Greatsword Cleave -> Glowing Jagged Golden Energy Fissure Decal!
+      impact(6.6,0.3,3.8,'sparks');
       const cleaveGroup = new THREE.Group();
       cleaveGroup.position.copy(playerPos).addScaledVector(fwd, 1.4);
       cleaveGroup.rotation.y = playerFacing;
@@ -1117,7 +1194,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         riftGroup.add(bladeTooth);
       }
       const cleaveFlare = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.starFlares.kim, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-      cleaveFlare.scale.set(4.5, 4.5, 1);
+      cleaveFlare.scale.set(2.34,2.34,1);
       cleaveFlare.position.set(0, 1.4, 5.2);
       riftGroup.add(cleaveFlare);
       riftGroup.scale.set(1, 0.01, 0.01);
@@ -1135,7 +1212,9 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       });
     } else {
       // [R] Đỉnh Đá Mẹ Phán Quyết: Glowing Sky Rune Seal -> Colossal Beveled Motherstone Excalibur + 12 Crystal Pillars!
+      impact(5.5,0.6,6.4,'sparks');
       const impactPos = playerPos.clone().addScaledVector(fwd, 5.5);
+      if (groundAt) impactPos.y = groundAt(impactPos.x,impactPos.z);
       addRuneGround(impactPos, 'kim', 8.5, 2.4);
 
       const skySeal = new THREE.Mesh(
@@ -1171,7 +1250,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         burstGroup.add(pillar);
       }
       const ultFlare = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.starFlares.kim, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-      ultFlare.scale.set(8.5, 8.5, 1);
+      ultFlare.scale.set(4.42,4.42,1);
       ultFlare.position.y = 2.6;
       burstGroup.add(ultFlare);
       burstGroup.scale.setScalar(0.01);
@@ -1193,6 +1272,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
 
     if (skillIdx === 0) {
       // [1] Hạt Giống Nở Rộ
+      impact(7.2,0.41,2.65,'pollen');
       const landPos = playerPos.clone().addScaledVector(fwd, 7.2);
       if (groundAt) landPos.y = groundAt(landPos.x, landPos.z);
       const seedOrb = new THREE.Mesh(
@@ -1200,11 +1280,11 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         new THREE.MeshStandardMaterial({ color: 0x86efac, emissive: 0x22c55e, emissiveIntensity: 1.5 })
       );
       seedOrb.position.copy(origin);
-      addEffect(seedOrb, 0.42, (dt, age, ma) => {
+      projectile(seedOrb, 0.42, (dt, age, ma) => {
         const u = Math.min(1, age / ma);
         seedOrb.position.lerpVectors(origin, landPos, u);
         seedOrb.position.y += 4 * u * (1 - u) * 3.1;
-      });
+      },0.13);
 
       addRuneGround(landPos, 'moc', 2.8, 1.35);
       const bloomCluster = new THREE.Group();
@@ -1233,6 +1313,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       });
     } else if (skillIdx === 1) {
       // [2] Tường Gai Trường Sinh: Lush Curved Intertwined Botanical Vine & Blossom Wall (Tapered vines + dense foliage!)
+      impact(4.4,0.21,3.2,'pollen');
       const wallGroup = new THREE.Group();
       wallGroup.position.copy(playerPos).addScaledVector(fwd, 4.4);
       wallGroup.rotation.y = playerFacing;
@@ -1271,6 +1352,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
     } else if (skillIdx === 2) {
       // [3] Suối Nguồn Thanh Tẩy: Radiant Botanical Cathedral Sanctuary Dome + Healing Mist + Arcane Ground Circle!
       addRuneGround(playerPos, 'moc', 3.9, 3.6);
+      impact(0,0.43,3.9,'pollen');
       const dome = new THREE.Group();
       dome.position.copy(playerPos);
 
@@ -1318,6 +1400,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       });
     } else if (skillIdx === 3) {
       // [Q] Cánh Đồng Rễ Cổ Thụ: 6 Tapered Organic Crawling Tree Roots + Curling Coiled Snare Vines + Glowing Spores!
+      impact(9,0.63,4.7,'pollen');
       const rootField = new THREE.Group();
       rootField.position.copy(playerPos);
       rootField.rotation.y = playerFacing;
@@ -1354,8 +1437,10 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
     } else {
       // [R] Cây Thế Giới Khởi Nguyên: 15m Tapered Luminous World Tree + 8 Tapered Glowing Roots + Leaf Rain + 18 Butterflies!
       addRuneGround(playerPos, 'moc', 9.0, 3.2);
+      impact(5.6,0.52,7.4,'pollen');
       const treeGroup = new THREE.Group();
-      treeGroup.position.copy(playerPos).addScaledVector(fwd, -1.8);
+      treeGroup.position.copy(playerPos).addScaledVector(fwd, 5.6);
+      if (groundAt) treeGroup.position.y = groundAt(treeGroup.position.x,treeGroup.position.z);
 
       const barkGlow = new THREE.MeshStandardMaterial({ color: 0x6ee7b7, emissive: 0x16a34a, emissiveIntensity: 0.88, roughness: 0.34, transparent: true, opacity: 0.94 });
       const trunkPts = [
@@ -1377,6 +1462,18 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         treeGroup.add(new THREE.Mesh(createTaperedOrganicTube(rPts, 0.38, 0.04, 18, 9), barkGlow));
       }
 
+      for (let i=0;i<11;i++) {
+        const a=i*2.39996;
+        const reach=3.8+(i%3)*0.87;
+        const h=5.5+i*0.43;
+        const pts=[
+          new THREE.Vector3(0,h,0),
+          new THREE.Vector3(Math.cos(a)*1.8,h+1.2,Math.sin(a)*1.8),
+          new THREE.Vector3(Math.cos(a)*reach,10.2+i%3,Math.sin(a)*reach),
+          new THREE.Vector3(Math.cos(a+0.25)*(reach+0.82),12+i%3,Math.sin(a+0.25)*(reach+0.82))
+        ];
+        treeGroup.add(new THREE.Mesh(createTaperedOrganicTube(pts,0.42,0.045,16,8),barkGlow));
+      }
       const canopyMat = new THREE.MeshBasicMaterial({ map: assets.leafClusterTex, alphaTest: 0.25, side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
       const cardGeo = new THREE.PlaneGeometry(7.2, 7.2);
       for (let c = 0; c < 22; c++) {
@@ -1447,31 +1544,28 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         tri.lookAt(start.clone().add(fwd));
         tri.rotateX(Math.PI / 2);
         const delay = idx * 0.09;
-        addEffect(tri, 0.78, (dt, age, ma) => {
+        projectile(tri, 0.78, (dt, age, ma) => {
           if (age < delay) { tri.visible = false; return; }
           tri.visible = true;
           tri.position.addScaledVector(fwd, 23 * dt);
           tri.rotateY(dt * 11);
           if (age > ma - 0.18) tri.scale.setScalar(Math.max(0.01, (ma - age) / 0.18));
-        });
+        },0.12);
       });
     } else if (skillIdx === 1) {
       // [2] Lướt Sóng Bạch Triều: Hokusai-Style Curling S-Curve GLSL Ocean Wave Crest + Sparkling Sea-Spray Mist!
+      impact(travelDistance ?? 11,0.62,3.1,'water');
       const waveMat = createFluidWaterShader();
       const waveGroup = new THREE.Group();
       const waveArc = new THREE.Mesh(createCurlingWaveGeo(4.8, 2.8, 2.6, 22, 16), waveMat);
       waveArc.position.set(0, 0.05, 0.6);
       waveGroup.add(waveArc);
-      for (let f = 0; f < 10; f++) {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.dropletTex, transparent: true, opacity: 0.85, depthWrite: false }));
-        sp.scale.set(1.15, 1.15, 1);
-        sp.position.set(((f / 9) - 0.5) * 4.4, 2.35, 1.35);
-        waveGroup.add(sp);
-      }
+      const spray = seaSpray(waveArc,waveArc.geometry,22,16);
       waveGroup.position.copy(playerPos);
       waveGroup.rotation.y = playerFacing;
 
       addEffect(waveGroup, 0.95, (dt, age, ma) => {
+        spray(age);
         waveMat.uniforms.uTime.value = age;
         waveMat.uniforms.uOpacity.value = Math.max(0, 1 - (age / ma) * 0.6);
         waveGroup.position.copy(playerPos).addScaledVector(fwd, (travelDistance ?? 11) * Math.min(1, age / 0.81));
@@ -1480,13 +1574,12 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       });
     } else if (skillIdx === 2) {
       // [3] Thủy Long Song Quyển: TWO Smooth Tapered GLSL Water Dragons spiraling forward!
-      const waterMat = createFluidWaterShader();
       const dragonsGroup = new THREE.Group();
       dragonsGroup.position.copy(playerPos).add(new THREE.Vector3(0, 1.85, 0));
       dragonsGroup.rotation.y = playerFacing;
 
-      const d1 = createSculptedWaterDragon(1.08, 18, waterMat);
-      const d2 = createSculptedWaterDragon(1.08, 18, waterMat);
+      const d1 = createSculptedWaterDragon(1.08);
+      const d2 = createSculptedWaterDragon(1.08);
       dragonsGroup.add(d1, d2);
 
       const helixPts = [];
@@ -1501,19 +1594,24 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       dragonsGroup.add(wakeRibbon);
 
       addEffect(dragonsGroup, 1.35, (dt, age, ma) => {
-        waterMat.uniforms.uTime.value = age;
+        d1.userData.swim(age*9);
+        d2.userData.swim(age*9+Math.PI);
         const dist = age * 12.5;
         const spin = age * 6.5;
         d1.position.set(Math.cos(spin) * 1.25, Math.sin(spin) * 0.75, dist + 2.2);
         d2.position.set(Math.cos(spin + Math.PI) * 1.25, Math.sin(spin + Math.PI) * 0.75, dist + 2.2);
         wakeRibbon.position.z = Math.max(0, dist - 2.6);
         wakeRibbon.rotation.z = spin * 0.6;
-        if (age > ma - 0.3) dragonsGroup.scale.setScalar(Math.max(0.01, (ma - age) / 0.3));
+        const growth = Math.min(1, age*5, (ma-age)/0.3);
+        d1.scale.setScalar(1.08*growth);
+        d2.scale.setScalar(1.08*growth);
+        wakeRibbon.material.opacity = 0.44*growth;
       });
     } else if (skillIdx === 3) {
       // [Q] Thủy Trụ Phóng Không: Translucent Fluid GLSL Ocean Geyser Column + Splash Mist Crown!
       addRuneGround(playerPos, 'thuy', 5.2, 1.85);
       const geyserMat = createFluidWaterShader();
+      impact(0,0.1,6.3,'water');
       const geyser = new THREE.Group();
       geyser.position.copy(playerPos);
 
@@ -1547,6 +1645,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       });
     } else {
       // [R] Sóng Thần Leviathan: COLOSSAL Hokusai-Curling GLSL Tsunami Crest + Giant Tapered Sapphire Leviathan!
+      for(const x of [-6,0,6]) impact(10,0.95,6.2,'water',x);
       const tsunamiMat = createFluidWaterShader();
       const tsunami = new THREE.Group();
       tsunami.position.copy(playerPos).addScaledVector(fwd, 2.5);
@@ -1556,22 +1655,16 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       wallBody.position.set(0, 0.1, 0.5);
       tsunami.add(wallBody);
 
-      const leviathan = createSculptedWaterDragon(2.25, 20, tsunamiMat);
+      const leviathan = createSculptedWaterDragon(2.25);
       leviathan.position.set(0, 6.8, 3.6);
       leviathan.rotation.x = 0.32;
       tsunami.add(leviathan);
 
-      // Soft sea-foam cloud billow sprites along the curling 20m wave lip (replaces rigid white cylinder!)
-      for (let d = 0; d < 28; d++) {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.dropletTex, transparent: true, opacity: 0.86, depthWrite: false }));
-        sp.scale.set(d < 14 ? 2.4 : 2.8, d < 14 ? 2.0 : 2.6, 1);
-        const wx = ((d % 14) - 6.5) * 1.45;
-        sp.position.set(wx, d < 14 ? 1.1 : 8.5, d < 14 ? 3.5 : 2.6);
-        tsunami.add(sp);
-      }
-
+      const spray=seaSpray(wallBody,wallBody.geometry,32,22);
       tsunami.scale.setScalar(0.2);
       addEffect(tsunami, 2.4, (dt, age, ma) => {
+        spray(age);
+        leviathan.userData.swim(age*6);
         tsunamiMat.uniforms.uTime.value = age;
         const p = age / ma;
         const grow = p < 0.2 ? p / 0.2 : p > 0.8 ? Math.max(0.01, (1 - p) / 0.2) : 1;
@@ -1593,10 +1686,10 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       arr.position.copy(origin);
       arr.lookAt(origin.clone().add(fwd));
       arr.rotateX(Math.PI / 2);
-      addEffect(arr, 0.62, (dt) => {
+      projectile(arr, 0.62, (dt) => {
         arr.position.addScaledVector(fwd, 30 * dt);
         arr.rotateY(dt * 18);
-      });
+      },0.17);
 
       for (let r = 0; r < 6; r++) {
         const ring = new THREE.Mesh(
@@ -1624,6 +1717,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         { side: 1.8, dist: 3.4, det: 0.48 }
       ];
       bombSpots.forEach((b) => {
+        impact(b.dist,b.det,3.3,'fire',b.side);
         const bPos = playerPos.clone().addScaledVector(fwd, b.dist).addScaledVector(right, b.side);
         const bomb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 1), magmaMat);
         bomb.position.set(bPos.x, playerPos.y + 1.8, bPos.z);
@@ -1639,12 +1733,12 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         blast.add(flameCol, firePuff);
         blast.visible = false;
 
-        addEffect(bomb, b.det + 0.06, (dt, age) => {
+        projectile(bomb, b.det + 0.06, (dt, age) => {
           const u = Math.min(1, age / b.det);
           bomb.position.lerpVectors(origin, bPos, u);
           bomb.position.y += 0.45 + 4 * u * (1-u) * 0.62;
           bomb.rotation.x += dt * 8;
-        });
+        },0.21);
 
         addEffect(blast, 1.35, (dt, age, ma) => {
           if (age < b.det) return;
@@ -1658,13 +1752,17 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         });
       });
     } else if (skillIdx === 2) {
-      // [3] Tia Nắng Xuyên Không: 30m Volumetric GLSL Solar Phoenix Railbeam + Double-Helix Ribbons!
+      // A mission receiver absorbs the beam at contact. Outdoors it travels the full 32 m.
       const beamMat = createVolumetricFireShader(1.3);
       const beamGroup = new THREE.Group();
       beamGroup.position.copy(origin).addScaledVector(fwd, 0.8);
       beamGroup.rotation.y = playerFacing;
-
-      const beamLen = 30;
+      if (focus) {
+        beamGroup.position.copy(playerPos).addScaledVector(right,0.28).addScaledVector(fwd,0.61);
+        beamGroup.position.y += 1.61;
+        beamGroup.lookAt(focus);
+      }
+      const beamLen = focus ? Math.max(0.2,beamGroup.position.distanceTo(focus)) : 32;
       const coreBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, beamLen, 16), new THREE.MeshBasicMaterial({ color: 0xfff8dc }));
       coreBeam.rotation.x = Math.PI / 2;
       coreBeam.position.z = beamLen / 2;
@@ -1674,11 +1772,12 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       outerBeam.position.z = beamLen / 2;
       beamGroup.add(coreBeam, outerBeam);
 
+      const turns=focus ? 2 : 5;
       for (let h = 0; h < 2; h++) {
         const pts = [];
         for (let s = 0; s <= 32; s++) {
           const u = s / 32;
-          const a = u * Math.PI * 8 + h * Math.PI;
+          const a = u * Math.PI * 2 * turns + h * Math.PI;
           pts.push(new THREE.Vector3(Math.cos(a) * 1.05, Math.sin(a) * 1.05, u * beamLen));
         }
         beamGroup.add(new THREE.Mesh(
@@ -1692,47 +1791,21 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         beamMat.uniforms.uTime.value = age;
         const p = age / ma;
         const grow = p < 0.15 ? p / 0.15 : p > 0.78 ? Math.max(0.01, (1 - p) / 0.22) : 1;
-        beamGroup.scale.set(grow, grow, Math.min(1, p * 6.5));
+        const width = grow*(focus ? 0.26 : 0.61);
+        beamGroup.scale.set(width, width, Math.min(1,p*(focus ? 3.2 : 6.5)));
         beamGroup.rotation.z += dt * 4.5;
       });
     } else if (skillIdx === 3) {
-      // [Q] Hỏa Phượng Hoàng Giáng Thế: Smooth Curved Bezier-Feathered 3D Fire Phoenix + Swirling Flame Trail!
-      const fireMat = createVolumetricFireShader(1.1);
-      const phoenix = createSculptedFirePhoenix(1.85, fireMat);
-      phoenix.position.copy(origin).add(new THREE.Vector3(0, 1.1, 0));
-      phoenix.rotation.y = playerFacing;
-
-      addEffect(phoenix, 1.65, (dt, age, ma) => {
-        fireMat.uniforms.uTime.value = age;
-        phoenix.position.addScaledVector(fwd, 13.5 * dt);
-        phoenix.position.y = playerPos.y + 2.4 + Math.sin(age * 5.2) * 0.65;
-        const flap = Math.sin(age * 13.5) * 0.62;
-        phoenix.userData.leftWing.rotation.z = flap;
-        phoenix.userData.rightWing.rotation.z = -flap;
-        if (age > ma - 0.32) phoenix.scale.setScalar(Math.max(0.01, (ma - age) / 0.32));
-      });
-
-      for (let t = 0; t < 7; t++) {
-        const plumePos = playerPos.clone().addScaledVector(fwd, 2.2 + t * 2.5);
-        const plume = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.firePuffTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-        plume.scale.set(3.2, 3.2, 1);
-        plume.position.set(plumePos.x, playerPos.y + 1.15, plumePos.z);
-        const delay = t * 0.13;
-        plume.visible = false;
-        addEffect(plume, 1.75, (dt, age, ma) => {
-          if (age < delay) return;
-          plume.visible = true;
-          const u = (age - delay) / (ma - delay);
-          plume.scale.setScalar(2.6 + u * 1.5);
-          plume.material.opacity = Math.max(0, 0.92 * (1 - u));
-        });
-      }
+      sendPhoenix(addEffect, playerPos, playerFacing, groundAt);
     } else {
       // [R] Ngũ Hỏa Sơn Phun Trào: 5 + 1 Sculpted Volcanoes erupting Turbulent GLSL Fire Columns + 18 Magma Bombs!
-      addRuneGround(playerPos, 'hoa', 9.2, 2.7);
+      impact(8.5,0.42,9,'fire');
+      const epicenter = playerPos.clone().addScaledVector(fwd, 8.5);
+      if (groundAt) epicenter.y=groundAt(epicenter.x,epicenter.z);
+      addRuneGround(epicenter, 'hoa', 9.2, 2.7);
       const fireMat = createVolumetricFireShader(1.25);
       const volcGroup = new THREE.Group();
-      volcGroup.position.copy(playerPos);
+      volcGroup.position.copy(epicenter);
 
       const basaltMat = new THREE.MeshStandardMaterial({ color: 0x291714, emissive: 0x7a1a0a, emissiveIntensity: 0.55, roughness: 0.85 });
       const cones = [{ x: 0, z: 0, r: 2.35, h: 4.0, jetH: 11.2 }];
@@ -1786,11 +1859,12 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
   // 5. HỆ THỔ — ĐẤU SĨ ĐỊA CHẤN & PHÁO ĐÀI
   // =========================================================================
   if (id === 'tho') {
-    const canyonMat = new THREE.MeshStandardMaterial({ color: 0x946238, emissive: 0x5c3412, emissiveIntensity: 0.4, roughness: 0.78 });
+    const canyonMat = sandstone();
     const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xe6ad3e, emissive: 0xa36c16, emissiveIntensity: 0.62, metalness: 0.88, roughness: 0.26 });
 
     if (skillIdx === 0) {
       // [1] Trọng Chùy Liệt Địa: Glowing Jagged Earth Fissure Decal + Sculpted Natural Sandstone Crags!
+      for (let j=0;j<3;j++) impact(3+j*4,0.1+j*0.15,2.8,'rock');
       const fissureGroup = new THREE.Group();
       fissureGroup.position.copy(playerPos);
       fissureGroup.rotation.y = playerFacing;
@@ -1816,7 +1890,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         teeth.push({ mesh: tooth, targetY: 0, delay: i * 0.045 });
       }
       const earthFlare = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.starFlares.tho, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-      earthFlare.scale.set(4.0, 4.0, 1);
+      earthFlare.scale.set(2.08,2.08,1);
       earthFlare.position.set(0, 1.2, 4.2);
       fissureGroup.add(earthFlare);
       addEffect(fissureGroup, 1.35, (dt, age, ma) => {
@@ -1832,6 +1906,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       });
     } else if (skillIdx === 1) {
       // [2] Nhảy Búa Thiên Thạch: Rune Impact Crater + Sand Dust + 10 Spinning Boulders!
+      impact(travelDistance ?? 5.2,0.68,4.1,'rock');
       const landCenter = playerPos.clone().addScaledVector(fwd, travelDistance ?? 5.2);
       if (groundAt) landCenter.y = groundAt(landCenter.x, landCenter.z);
       addRuneGround(landCenter, 'tho', 5.2, 1.75);
@@ -1870,6 +1945,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       });
     } else if (skillIdx === 2) {
       // [3] Thành Lũy Sa Thạch: Curved Beveled Sandstone & Bronze Bastion Fortress Wall with Glowing Arcane Geo-Seals!
+      impact(4.4,0.19,4.8,'rock');
       const wall = new THREE.Group();
       wall.position.copy(playerPos).addScaledVector(fwd, 4.4);
       wall.rotation.y = playerFacing;
@@ -1895,10 +1971,22 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
           new THREE.MeshBasicMaterial({ map: assets.runes.tho, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
         );
         seal.position.set(0, h * 0.55, 0.62);
-        slab.add(block, topCrown, seal);
+        const rear = seal.clone();
+        rear.position.z=-0.62;
+        rear.rotation.y=Math.PI;
+        for(const side of [-1,1]) {
+          const guard = new THREE.Mesh(new THREE.BoxGeometry(0.085,h,0.94),bronzeMat);
+          guard.position.set(side*0.77,h/2,0);
+          slab.add(guard);
+          const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.48,0.72),canyonMat);
+          merlon.position.set(side*0.51,h+0.43,0);
+          slab.add(merlon);
+        }
+        slab.add(block, topCrown, seal, rear);
         wall.add(slab);
       }
 
+      batchRigid(wall);
       wall.scale.set(1, 0.02, 1);
       addEffect(wall, 3.2, (dt, age, ma) => {
         const p = age / ma;
@@ -1907,7 +1995,9 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       });
     } else if (skillIdx === 3) {
       // [Q] Vực Cát Lún Ốc Đảo: Swirling GLSL Amber Quicksand Vortex + 4 Smooth Sculpted Stone Titan Hands!
+      impact(7,0.74,3.9,'rock');
       const pitPos = playerPos.clone().addScaledVector(fwd, 7.0);
+      if (groundAt) pitPos.y = groundAt(pitPos.x,pitPos.z);
       const sandMat = createQuicksandShader();
       const pit = new THREE.Group();
       pit.position.copy(pitPos);
@@ -1939,7 +2029,9 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       });
     } else {
       // [R] Đất Mẹ Thái Cổ Cự Chùy: Smooth Chamfered 14m Titan Warhammer Smash -> Glowing Arcane Earth Mandala & Jagged Fissures!
+      impact(6.2,0.56,7.8,'rock');
       const smashPos = playerPos.clone().addScaledVector(fwd, 6.2);
+      if (groundAt) smashPos.y = groundAt(smashPos.x,smashPos.z);
       addRuneGround(smashPos, 'tho', 10.5, 2.8);
 
       const ultGroup = new THREE.Group();

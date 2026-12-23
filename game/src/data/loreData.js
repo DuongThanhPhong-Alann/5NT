@@ -147,7 +147,7 @@ export const ELEMENTS = {
       enName: 'Oceana Kingdom',
       direction: 'Phương Tây',
       landmark: 'Đảo Cánh Cổng (Gate Isle) & Hải Đô Biển Sâu',
-      desc: 'Oceana Kingdom ẩn mình dưới lòng đại dương bao la; du khách đặt chân lên Hòn Đảo Cánh Cổng (Gate Isle), ăn Trái Thần Kì để hô hấp và sinh hoạt tự do dưới đáy biển.'
+      desc: 'Oceana Kingdom ẩn mình dưới lòng đại dương bao la; chiến binh Thủy tự hóa người cá khi bơi. Các hệ khác cần ăn Trái Thần Kì trên Đảo Cánh Cổng.'
     },
     fashionStyle: 'Giáp vảy ánh xà cừ xanh sapphire – trắng ngọc trai, dải lụa vây cá mềm mại điểm san hô biển.',
     primaryArt: './assets/characters/03_he_thuy_nu_chien_binh.jpg',
@@ -505,7 +505,7 @@ export const CAPITAL_NPCS = [
     pos: { x: 24, z: -14 },
     getDialogue: () => [
       'Muốn đến Oceana Kingdom (Vương Quốc Đại Dương), trước tiên bạn đi qua Cổng Thủy ngay cạnh đây để tới Đảo Cánh Cổng (Gate Isle) nằm giữa đại dương bao la.',
-      'Trên đảo có mọc loại Trái Thần Kì — chỉ cần ăn vào là bạn có thể hô hấp, bơi lội và sinh hoạt tự do dưới đáy biển sâu cùng người thủy tộc!'
+      'Chiến binh hệ Thủy tự hóa người cá khi xuống nước. Bốn hệ còn lại cần ăn Trái Thần Kì ở Đảo Cánh Cổng trước khi lặn.'
     ]
   },
   {
@@ -596,7 +596,7 @@ export const KINGDOM_NPCS = {
       color: 0x38bdf8, accent: 0x0e4166, hairColor: '#67e8f9', eyeColor: '#0ea5e9', pos: { x: 0, z: -26 },
       getDialogue: (hero) => [
         `Chào mừng ${hero.name} đặt chân lên Đảo Cánh Cổng (Gate Isle) giữa đại dương bao la!`,
-        'Ngay cạnh tôi là Cây Trái Thần Kì phát sáng xanh ngọc. Hãy lại gần cây nhấn phím E để ăn Trái Thần Kì — sau đó bạn có thể tự do đi xuống & thở dưới đáy biển để khám phá Hải Đô San Hô khổng lồ của Vương Quốc Đại Dương!'
+        'Người hệ Thủy chỉ cần xuống nước là hóa người cá. Nếu thuộc hệ khác, hãy đến cây phát sáng cạnh tôi và nhấn E ăn Trái Thần Kì trước nhé.'
       ]
     },
     {
@@ -611,7 +611,7 @@ export const KINGDOM_NPCS = {
       id: 'thuy_underwater_lord', name: 'Tổng Quản Hải Đô — Thalassa', role: 'Thành Phố Dưới Đáy Biển • Oceana Abyssal',
       color: 0x2998ff, accent: 0x0b2545, hairColor: '#38bdf8', eyeColor: '#7dd3fc', pos: { x: 0, z: -230 },
       getDialogue: () => [
-        'Tuyệt vời! Hiệu lực của Trái Thần Kì đã giúp bạn bước xuống tận Hải Đô Dưới Đáy Biển của Vương Quốc Đại Dương!',
+        'Mừng bạn đến Hải Đô! Lễ phục và đuôi cá sẽ theo bạn khi bơi. Khi đặt chân lên bờ, bạn sẽ trở lại hình dáng cũ.',
         'Xung quanh bạn là các trang trại nuôi ngọc trai khổng lồ, vườn tảo biển, khu chợ thương nghiệp san hô và cung điện thủy tộc — tất cả đều vận hành nhịp nhàng giữa làn nước xanh thẳm!'
       ]
     },

@@ -1,3 +1,5 @@
+import { EMBER_QUESTS } from './emberQuests.js';
+
 // Speakers matching an element are resolved at runtime, including the player's chosen name.
 export const FIRE_QUESTS = [
   {
@@ -148,12 +150,13 @@ export const FIRE_QUESTS = [
     lines: [
       ['kim', 'Cánh trái đã vỡ! Sơn Cương, giữ vòm hầm thêm chút nữa!'],
       ['tho', 'Có người bước ra rồi. Ta đỡ được ông ấy!'],
-      ['Người gác lò', 'Viêm Phong, đừng đuổi theo bóng dơi. Đá Lửa vẫn ở trong bệ đá sau lưng nó.']
+      ['Người gác lò', 'Viêm Phong, đừng đuổi theo bóng dơi. Bệ đã rỗng. Ta đã gửi hơi ấm của viên đá vào năm bếp làng. Soi đáy bệ, các con sẽ thấy đường đi.']
     ]
   },
+  ...EMBER_QUESTS,
   {
-    title: 'Trái tim Ngũ Hỏa Sơn', region: 'hoa', at: [0, -204], prop: 'stone',
-    action: 'Nhận Thái Dương Viêm Tinh', hint: 'Lấy Viên Đá Lửa từ bệ dưới chân núi chính.',
+    title: 'Trái tim Ngũ Hỏa Sơn', region: 'hoa', at: [0, -222], prop: 'stone',
+    action: 'Nhận Thái Dương Viêm Tinh', hint: 'Năm đốm lửa đã hợp nhất. Nhận Viên Đá Hỏa từ bệ đá phía bắc.',
     lines: [
       ['hoa', 'Ta đã nghĩ viên đá phải nóng đến bỏng tay. Hóa ra nó chỉ ấm như bàn tay em gái ta.'],
       ['Người gác lò', 'Mỗi nhà trong làng đã góp một hòn than để giữ nó sống. Bây giờ hãy mang nó về xưởng của Vulcan.']
