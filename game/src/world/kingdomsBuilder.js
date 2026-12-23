@@ -67,15 +67,20 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       // Flat scenic beachfront pad on Gate Isle for Oceana Pearl-Shell Hero Villa at (40, 8)!
       const dVilla = Math.hypot(x - houseSpot.x, z - houseSpot.z);
       if (dVilla < 18) return 2.4;
-      // Gate Isle centered around (0, 0) radius ~115m above ocean (y = 0..4), descending via crystal slope to Underwater Seafloor (y = -18) at z < -125!
+      // Gate Isle falls through a broad continental slope into the 165m abyssal basin.
       const distIsle = Math.hypot(x, z - 5);
       if (distIsle < 95) return Math.max(0.2, (1 - distIsle / 95) * 3.8);
       if (distIsle < 140) {
         const t = (distIsle - 95) / 45;
         return 0.2 * (1 - t) - 16.5 * t;
       }
-      // Vast Underwater Coral Seabed at y = -16.5 with gentle reefs!
-      return -16.5 + Math.sin(x * 0.015) * Math.cos(z * 0.015) * 2.2;
+      if (distIsle < 310) {
+        const t = (distIsle - 140) / 170;
+        const easedSlope = t * t * (3 - 2 * t);
+        return -16.5 - easedSlope * 148.5;
+      }
+      // Layered abyssal plains at ten times the former seabed depth.
+      return -165 + Math.sin(x * 0.015) * Math.cos(z * 0.015) * 2.2 + Math.sin((x + z) * 0.009) * 1.1;
     }
 
     // Keep central arrival & village zone smooth while outer terrain rises dramatically!
@@ -214,11 +219,12 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     Math.hypot(x-houseSpot.x,z-houseSpot.z) < r+17 ||
     vSpots.some(v => Math.hypot(x-v.x,z-v.z) < r+12) ||
     colliders.some(c => Math.hypot(x-c.x,z-c.z) < c.r+r+1) ||
-    (kingdomId === 'thuy' && Math.hypot(x,z+295) < r+33);
+    (kingdomId === 'thuy' && Math.hypot(x,z+295) < r+72);
   const market = { kim:[120,40], moc:[140,45], thuy:[-85,-205], hoa:[140,50], tho:[150,55] }[kingdomId];
   const fields = { kim:[-185,145], moc:[-185,130], hoa:[-180,135], tho:[-180,145] }[kingdomId];
   const inDistrict = (x,z,r) =>
     (Math.abs(x-market[0]) < r+30 && Math.abs(z-market[1]) < r+18) ||
+    (kingdomId === 'thuy' && Math.abs(x+280) < r+37 && Math.abs(z+375) < r+26) ||
     (fields && Math.abs(x-fields[0]) < r+97 && z > fields[1]-72-r && z < fields[1]+(kingdomId==='moc'?108:72)+r);
 
   const buildTribalSettlements = ({ wallHex, accentHex, winHex, roofHex, roofDark, useDomeRoof = false, clusters = [] }) => {
@@ -605,12 +611,37 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     });
     poiMarkers.push({ x: 12, z: -14, color: '#38bdf8', label: 'Cây Trái Thần Kì' });
 
+    // Five extra edible aqua-fruit trees sit just inside Gate Isle's shoreline.
+    const beachFruitSites = [[0, -82], [-78, -8], [-72, 50], [-6, 84], [65, -48]];
+    beachFruitSites.forEach(([fx, fz], i) => {
+      const fy = getHeight(fx, fz);
+      const tree = buildRealisticTree({ scale: 1.34, tint: 'aqua', withPlanter: false, seed: 14 + i });
+      tree.position.set(fx, fy, fz);
+      colliders.push({ x: fx, z: fz, r: 0.7, top: fy + 5.2 });
+      for (let f = 0; f < 6; f++) {
+        const a = (f / 6) * Math.PI * 2;
+        const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 14), fruitMat);
+        fruit.position.set(Math.cos(a) * 2.4, 4.35 + (f % 2) * 0.45, Math.sin(a) * 2.4);
+        tree.add(fruit);
+        animatedObjects.push({ type: 'float', mesh: fruit, baseY: fruit.position.y, phase: f + i });
+      }
+      root.add(tree);
+      interactables.push({
+        id: `miracle_fruit_tree_beach_${i + 1}`,
+        label: 'Ăn Trái Thần Kì · Hóa người cá khi bơi',
+        pos: new THREE.Vector3(fx, fy, fz),
+        radius: 6.8,
+        type: 'miracle_fruit'
+      });
+      poiMarkers.push({ x: fx, z: fz, color: '#38bdf8', label: `Cây Trái Thần Kì Ven Biển ${i + 1}` });
+    });
+
     // ILLUMINATED PEARL-CORAL SEABED HIGHWAY: Guides player clearly from Gate Isle straight into Hải Đô Biển Sâu!
     const pearlGlowMat = new THREE.MeshStandardMaterial({ color: 0xe0f9ff, emissive: 0x38bdf8, emissiveIntensity: 1.5, roughness: 0.15 });
     const coralArchMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0369a1, emissiveIntensity: 0.45, roughness: 0.3 });
     const sandRoadMat = new THREE.MeshStandardMaterial({ color: 0xe8f4f8, emissive: 0x1e6b8a, emissiveIntensity: 0.25, roughness: 0.72 });
 
-    for (let s = 0; s < 14; s++) {
+    for (let s = 0; s < 24; s++) {
       const rz = -55 - s * 17.5;
       const ry = getHeight(0, rz);
       // Glowing pearl-sand paving tiles along seabed path
@@ -633,20 +664,20 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       });
     }
 
-    // 22 VOLUMETRIC UNDERWATER SUNLIGHT GOD-RAYS streaming diagonally from the crystal surface down to the seafloor!
+    // Long shafts of sunlight reach from the surface into the deep basin.
     const godRayMat = new THREE.MeshBasicMaterial({
       color: 0xa5f3fc,
       transparent: true,
-      opacity: 0.085,
+      opacity: 0.052,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    for (let g = 0; g < 22; g++) {
-      const gx = (rand() - 0.5) * 340;
-      const gz = -135 - rand() * 260;
-      const ray = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 6.8, 18.5, 12, 1, true), godRayMat);
-      ray.position.set(gx, -8.5, gz);
+    for (let g = 0; g < 34; g++) {
+      const gx = (rand() - 0.5) * 520;
+      const gz = -110 - rand() * 520;
+      const ray = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 7.5, 128, 10, 1, true), godRayMat);
+      ray.position.set(gx, -69, gz);
       ray.rotation.z = 0.16;
       ray.rotation.x = 0.08;
       root.add(ray);
@@ -657,12 +688,17 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       wallHex: '#e4eff5', accentHex: '#255273', winHex: '#7dd3fc', roofHex: '#1f6ba6', roofDark: '#124269', useDomeRoof: true,
       clusters: [
         { name: 'Làng Ngư Nghiệp Đảo Cánh Cổng', cx: 52, cz: 26, minR: 12, maxR: 48, count: 22 },
-        { name: 'Hải Đô Dưới Đáy Biển (Oceana)', cx: 0, cz: -255, minR: 32, maxR: 130, count: 55 },
-        { name: 'Chợ Ngọc Trai & Hải Sản Biển Sâu', cx: -115, cz: -210, minR: 18, maxR: 75, count: 28 },
-        { name: 'Trang Trại Tảo & Ngọc Trai Biển', cx: 135, cz: -230, minR: 20, maxR: 85, count: 26 }
+        { name: 'Hải Đô Dưới Đáy Biển', cx: 0, cz: -255, minR: 32, maxR: 130, count: 76 },
+        { name: 'Chợ Ngọc Trai & Hải Sản Biển Sâu', cx: -115, cz: -210, minR: 18, maxR: 75, count: 38 },
+        { name: 'Trang Trại Tảo & Ngọc Trai Biển', cx: 135, cz: -230, minR: 20, maxR: 85, count: 36 },
+        { name: 'Khu Vòm Sứa Lam', cx: 185, cz: -350, minR: 24, maxR: 68, count: 42 },
+        { name: 'Cảng Tàu Đắm', cx: -185, cz: -410, minR: 22, maxR: 70, count: 38 },
+        { name: 'Tháp Đèn Vực Thẳm', cx: 280, cz: -405, minR: 24, maxR: 72, count: 32 }
       ]
     });
     buildBazaarDistrict(...market, 18, [0x2998ff, 0x38bdf8, 0xf472b6, 0x7dd3fc]);
+    buildBazaarDistrict(-280, -375, 24, [0x38bdf8, 0xa78bfa, 0x2dd4bf, 0xf472b6]);
+    poiMarkers.push({ x: -280, z: -375, color: '#7dd3fc', label: 'Chợ Rạn Vực Thẳm' });
 
     // 24 Floating Fishing Sailboats around Gate Isle!
     const boatHullGeo = new THREE.BoxGeometry(3.2, 1.1, 7.6);
@@ -692,37 +728,102 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const pearlMarble = new THREE.MeshStandardMaterial({ color: 0xe6f6ff, roughness: 0.28, metalness: 0.18 });
     const seaGold = new THREE.MeshStandardMaterial({ color: 0xecc45c, roughness: 0.22, metalness: 0.88 });
 
-    const spBase = new THREE.Mesh(new THREE.CylinderGeometry(28, 32, 3.2, 32), pearlMarble);
+    const spBase = new THREE.Mesh(new THREE.CylinderGeometry(48, 53, 4.2, 48), pearlMarble);
     spBase.position.y = 1.6;
     seaPalace.add(spBase);
-    for (let p = 0; p < 8; p++) {
-      const a = (p / 8) * Math.PI * 2;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 20, 14), pearlMarble);
-      col.position.set(Math.cos(a) * 22, 13, Math.sin(a) * 22);
-      seaPalace.add(col);
+    for (const [radius, tube, y] of [[35, 0.42, 4.05], [49, 0.62, 4.2], [59, 0.38, 15.8]]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 10, 72), seaGold);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = y;
+      seaPalace.add(ring);
+    }
+    for (let p = 0; p < 16; p++) {
+      const a = (p / 16) * Math.PI * 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 31, 14), pearlMarble);
+      col.position.set(Math.cos(a) * 38, 19.5, Math.sin(a) * 38);
+      const capital = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.65, 1.8, 12), seaGold);
+      capital.position.set(Math.cos(a) * 38, 35.2, Math.sin(a) * 38);
+      seaPalace.add(col, capital);
+    }
+    for (let p = 0; p < 20; p++) {
+      const a = (p / 20) * Math.PI * 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 1.15, 16, 12), pearlMarble);
+      col.position.set(Math.cos(a) * 56, 8, Math.sin(a) * 56);
+      const finial = new THREE.Mesh(new THREE.ConeGeometry(2.15, 5.5, 8), seaGold);
+      finial.position.set(Math.cos(a) * 56, 19, Math.sin(a) * 56);
+      seaPalace.add(col, finial);
     }
     const spDome = new THREE.Mesh(
-      new THREE.SphereGeometry(22.5, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      new THREE.SphereGeometry(36, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.5),
       new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, roughness: 0.16, metalness: 0.25, transparent: true, opacity: 0.78 })
     );
-    spDome.position.y = 22.5;
+    spDome.position.y = 31;
     seaPalace.add(spDome);
-    const spCrown = new THREE.Mesh(new THREE.TorusGeometry(22.6, 0.55, 10, 48), seaGold);
+    const spCrown = new THREE.Mesh(new THREE.TorusGeometry(36.2, 0.85, 12, 64), seaGold);
     spCrown.rotation.x = Math.PI / 2;
-    spCrown.position.y = 22.6;
-    const spPearl = new THREE.Mesh(new THREE.SphereGeometry(5.5, 24, 24), pearlGlowMat);
-    spPearl.position.y = 12.5;
+    spCrown.position.y = 31;
+    const spPearl = new THREE.Mesh(new THREE.SphereGeometry(8, 28, 24), pearlGlowMat);
+    spPearl.position.y = 18.5;
     seaPalace.add(spCrown, spPearl);
+    for (let p = 0; p < 12; p++) {
+      const a = (p / 12) * Math.PI * 2;
+      const turret = new THREE.Mesh(new THREE.ConeGeometry(3.1, 15, 10), seaGold);
+      turret.position.set(Math.cos(a) * 45, 25, Math.sin(a) * 45);
+      const lantern = new THREE.Mesh(new THREE.SphereGeometry(1.45, 12, 10), pearlGlowMat);
+      lantern.position.set(Math.cos(a) * 45, 33, Math.sin(a) * 45);
+      seaPalace.add(turret, lantern);
+    }
     root.add(seaPalace);
     poiMarkers.push({ x: 0, z: -295, color: '#2998ff', label: 'Cung Điện Hải Vương (Hải Đô)' });
 
-    // Glowing Underwater Coral Spires
+    // Sunken sea-temple ruins on the abyssal plain, with a broken colonnade and fallen lintels.
+    const ruinX = -315;
+    const ruinZ = -465;
+    const ruinY = getHeight(ruinX, ruinZ);
+    const ruinStone = new THREE.MeshStandardMaterial({ color: 0x66838b, roughness: 0.84, metalness: 0.12 });
+    const ruinGold = new THREE.MeshStandardMaterial({ color: 0xb89b62, roughness: 0.58, metalness: 0.5 });
+    const ruinBase = new THREE.Mesh(new THREE.CylinderGeometry(34, 37, 0.45, 40), ruinStone);
+    ruinBase.position.set(ruinX, ruinY + 0.2, ruinZ);
+    root.add(ruinBase);
+    for (let p = 0; p < 18; p++) {
+      const a = (p / 18) * Math.PI * 2;
+      const h = 7 + ((p * 7) % 11);
+      const px = ruinX + Math.cos(a) * 27;
+      const pz = ruinZ + Math.sin(a) * 27;
+      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.45, h, 10), ruinStone);
+      const columnBaseY = ruinY + 0.45;
+      column.position.set(px, columnBaseY + h / 2, pz);
+      column.rotation.z = Math.cos(a) * (p % 4 === 0 ? 0.18 : 0.045);
+      column.rotation.x = Math.sin(a) * (p % 5 === 0 ? 0.14 : 0.045);
+      const capital = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.1, 3.6), ruinGold);
+      capital.position.set(px, columnBaseY + h, pz);
+      root.add(column);
+      if (p % 3 !== 0) root.add(capital);
+      colliders.push({ x: px, z: pz, r: 1.7, top: columnBaseY + h + 1 });
+    }
+    for (let side = 0; side < 4; side++) {
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(15, 1.4, 2.2), ruinStone);
+      const a = side * Math.PI / 2;
+      lintel.position.set(ruinX + Math.cos(a) * 27, ruinY + 13, ruinZ + Math.sin(a) * 27);
+      lintel.rotation.y = -a;
+      lintel.rotation.z = side % 2 ? 0.08 : -0.05;
+      root.add(lintel);
+    }
+    const relicBase = new THREE.Mesh(new THREE.CylinderGeometry(7, 9, 3, 12), ruinGold);
+    relicBase.position.set(ruinX, ruinY + 1.95, ruinZ);
+    const relic = new THREE.Mesh(new THREE.ConeGeometry(4.8, 13, 8), pearlGlowMat);
+    relic.position.set(ruinX, ruinY + 9.5, ruinZ);
+    root.add(relicBase, relic);
+    poiMarkers.push({ x: ruinX, z: ruinZ, color: '#6ee7e0', label: 'Tàn Tích Đền Triều Cổ' });
+
+    // Dense gardens of branching, table and fan coral make the seabed read as a living reef city.
     const coralGeo = new THREE.ConeGeometry(2.6, 14, 10);
     const coralMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x164e63, emissiveIntensity: 0.28, roughness: 0.5 });
-    const coralIM = new THREE.InstancedMesh(coralGeo, coralMat, 180);
+    const coralCount = compactDevice ? 250 : 620;
+    const coralIM = new THREE.InstancedMesh(coralGeo, coralMat, coralCount);
     const coralPalette = [0xf472b6, 0x38bdf8, 0x2dd4bf, 0xa78bfa, 0xfb7185];
     coralIM.count = 0;
-    for (let c = 0; c < 180; c++) {
+    for (let c = 0; c < coralCount; c++) {
       let cx = (rand() - 0.5) * 780;
       const cz = -155 - rand() * 520;
       if (Math.abs(cx) < 16) cx += cx >= 0 ? 18 : -18; // keep pearl highway clear!
@@ -737,9 +838,57 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     root.add(coralIM);
 
-    // 45 Smooth Sculpted Bioluminescent Fish & Manta Schools swimming gracefully around Hải Đô!
+    const tableCount = compactDevice ? 100 : 260;
+    const tableTrunks = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.7, 1.15, 1, 9), coralMat, tableCount
+    );
+    const tableCaps = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 12, 8), coralMat, tableCount
+    );
+    tableTrunks.count = tableCaps.count = 0;
+    for (let c = 0; c < tableCount; c++) {
+      const cx = (rand() - 0.5) * 820;
+      const cz = -175 - rand() * 570;
+      if (Math.abs(cx) < 19 || occupied(cx, cz, 8) || inDistrict(cx, cz, 8)) continue;
+      const cy = getHeight(cx, cz);
+      const stemH = 3.5 + rand() * 6;
+      const capW = 3.2 + rand() * 4.5;
+      dummy.position.set(cx, cy + stemH / 2, cz);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      dummy.scale.set(1, stemH, 1);
+      dummy.updateMatrix();
+      tableTrunks.setMatrixAt(tableTrunks.count, dummy.matrix);
+      tableTrunks.setColorAt(tableTrunks.count++, tmpColor.setHex(coralPalette[c % coralPalette.length]));
+      dummy.position.set(cx, cy + stemH + 0.25, cz);
+      dummy.scale.set(capW, 1.1 + rand() * 1.2, capW);
+      dummy.updateMatrix();
+      tableCaps.setMatrixAt(tableCaps.count, dummy.matrix);
+      tableCaps.setColorAt(tableCaps.count++, tmpColor.setHex(coralPalette[(c + 2) % coralPalette.length]));
+    }
+    root.add(tableTrunks, tableCaps);
+
+    const fanCount = compactDevice ? 90 : 230;
+    const fanMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x164e63, emissiveIntensity: 0.2, roughness: 0.56, side: THREE.DoubleSide });
+    const fanIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, 3, 4), fanMat, fanCount);
+    fanIM.count = 0;
+    for (let c = 0; c < fanCount; c++) {
+      const cx = (rand() - 0.5) * 850;
+      const cz = -180 - rand() * 560;
+      if (Math.abs(cx) < 18 || occupied(cx, cz, 7) || inDistrict(cx, cz, 7)) continue;
+      const cy = getHeight(cx, cz);
+      dummy.position.set(cx, cy + 5.5, cz);
+      dummy.rotation.set((rand() - 0.5) * 0.24, rand() * Math.PI, (rand() - 0.5) * 0.16);
+      dummy.scale.set(5 + rand() * 7, 7 + rand() * 11, 1);
+      dummy.updateMatrix();
+      fanIM.setMatrixAt(fanIM.count, dummy.matrix);
+      fanIM.setColorAt(fanIM.count++, tmpColor.setHex(coralPalette[(c + 1) % coralPalette.length]));
+    }
+    root.add(fanIM);
+
+    // More fish schools occupy the full depth range between the city and abyssal gardens.
     const fishColors = [0x7dd3fc, 0xf472b6, 0xfde047, 0x5eead4];
-    for (let f = 0; f < 45; f++) {
+    const fishCount = compactDevice ? 30 : 90;
+    for (let f = 0; f < fishCount; f++) {
       const fg = new THREE.Group();
       const fMat = new THREE.MeshStandardMaterial({ color: fishColors[f % 4], emissive: fishColors[f % 4], emissiveIntensity: 0.65, roughness: 0.25 });
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), fMat);
@@ -750,12 +899,14 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       tail.position.z = -0.95;
       fg.add(body, tail);
       root.add(fg);
+      const fishX = (rand() - 0.5) * 260;
+      const fishZ = -230 - rand() * 400;
       swimmingFish.push({
         mesh: fg,
-        cx: (rand() - 0.5) * 260,
-        cz: -235 + (rand() - 0.5) * 220,
-        r: 18 + rand() * 55,
-        y: -12.5 + rand() * 9.5,
+        cx: fishX,
+        cz: fishZ,
+        r: 10 + rand() * 16,
+        y: getHeight(fishX, fishZ) + 30 + rand() * 35,
         phase: rand() * Math.PI * 2,
         speed: 0.38 + rand() * 0.45
       });

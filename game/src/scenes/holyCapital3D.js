@@ -1045,7 +1045,7 @@ export class HolyCapital3DScene {
         this.physics.mergeLocal(vp.physics, vp.offset.x, vp.offset.y, vp.offset.z);
       }
       for (const c of this.activeKingdom.colliders) {
-        this.physics.addCylinder(c.x, c.z, c.r, -30, c.top ?? 120);
+        this.physics.addCylinder(c.x, c.z, c.r, -220, c.top ?? 120);
       }
     }
   }
@@ -3918,9 +3918,13 @@ export class HolyCapital3DScene {
     } else {
       const el = ELEMENTS[this.currentRegion];
       if (this.currentRegion === 'thuy') {
-        distName = this.playerPos.y < -2.0
-          ? 'Hải Đô Dưới Đáy Biển • Oceana Abyssal'
-          : 'Đảo Cánh Cổng & Làng Ngư Nghiệp • Gate Isle';
+        const palaceDistance = Math.hypot(this.playerPos.x, this.playerPos.z + 295);
+        const ruinsDistance = Math.hypot(this.playerPos.x + 315, this.playerPos.z + 465);
+        if (palaceDistance < 105) distName = 'Cung Điện Hải Vương • Hải Đô';
+        else if (ruinsDistance < 95) distName = 'Tàn Tích Đền Triều Cổ • Vực Thẳm';
+        else if (this.playerPos.y < -140) distName = 'Đồng Bằng Vực Thẳm • Oceana Abyssal';
+        else if (this.playerPos.y < -2.0) distName = 'Hải Đô Dưới Đáy Biển • Oceana Abyssal';
+        else distName = 'Đảo Cánh Cổng & Làng Ngư Nghiệp • Gate Isle';
       } else {
         distName = `${el.kingdom.shortName} • ${el.kingdom.enName}`;
       }
