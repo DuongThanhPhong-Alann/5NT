@@ -2883,45 +2883,51 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
   // --- 7. ROAMING KINGDOM RESIDENTS ---
   const thuyRoutes = kingdomId === 'thuy' ? [
-    { x: 46, z: 20, r: 31, count: 40 },
-    { x: 0, z: -92, r: 52, count: 16 },
-    { x: 0, z: -250, r: 68, count: 28 },
-    { x: -115, z: -210, r: 39, count: 28 },
-    { x: 135, z: -230, r: 44, count: 28 },
-    { x: 185, z: -350, r: 36, count: 24 },
-    { x: -185, z: -410, r: 40, count: 24 },
-    { x: 280, z: -405, r: 42, count: 12 }
+    { x: 46, z: 20, r: 31, count: compactDevice ? 12 : 40 },
+    { x: 0, z: -92, r: 52, count: compactDevice ? 4 : 16 },
+    { x: 0, z: -250, r: 68, count: compactDevice ? 5 : 28 },
+    { x: -115, z: -210, r: 39, count: compactDevice ? 4 : 28 },
+    { x: 135, z: -230, r: 44, count: compactDevice ? 4 : 28 },
+    { x: 185, z: -350, r: 36, count: compactDevice ? 3 : 24 },
+    { x: -185, z: -410, r: 40, count: compactDevice ? 2 : 24 },
+    { x: 280, z: -405, r: 42, count: compactDevice ? 2 : 12 }
   ] : [];
-  const residentCount = kingdomId === 'thuy' || kingdomId === 'moc' ? 200 : kingdomId === 'kim' || kingdomId === 'hoa' || kingdomId === 'tho' ? 100 : 30;
+  // Residents are individual 3D characters. Building the full population during a
+  // teleport can stall the transition, especially on phones with tighter WebGL memory.
+  const densePopulationKingdom = kingdomId === 'thuy' || kingdomId === 'moc';
+  const desktopResidentCount = densePopulationKingdom
+    ? 200
+    : kingdomId === 'hoa' || kingdomId === 'tho' ? 40 : kingdomId === 'kim' ? 100 : 30;
+  const residentCount = compactDevice ? (densePopulationKingdom ? 36 : 24) : desktopResidentCount;
   const kimResidentRoutes = [
-    { x: -1200, z: -1900, r: 150, count: 25 },
-    { x: 1370, z: -1030, r: 145, count: 20 },
-    { x: 0, z: 250, r: 170, count: 20 },
-    { x: -1550, z: 950, r: 155, count: 20 },
-    { x: 1500, z: 1500, r: 145, count: 15 }
+    { x: -1200, z: -1900, r: 150, count: compactDevice ? 5 : 25 },
+    { x: 1370, z: -1030, r: 145, count: compactDevice ? 5 : 20 },
+    { x: 0, z: 250, r: 170, count: compactDevice ? 5 : 20 },
+    { x: -1550, z: 950, r: 155, count: compactDevice ? 5 : 20 },
+    { x: 1500, z: 1500, r: 145, count: compactDevice ? 4 : 15 }
   ];
   const hoaResidentRoutes = [
-    { x: 0, z: -1550, r: 1200, count: 6 },
-    { x: 1620, z: -820, r: 1000, count: 6 },
-    { x: -1580, z: -820, r: 1000, count: 6 },
-    { x: -1510, z: 1280, r: 980, count: 6 },
-    { x: 1530, z: 1290, r: 960, count: 6 },
-    { x: 1230, z: 50, r: 145, count: 20 },
-    { x: 0, z: 180, r: 160, count: 20 },
-    { x: -1900, z: 480, r: 145, count: 15 },
-    { x: 1980, z: 1830, r: 140, count: 15 }
+    { x: 0, z: -1550, r: 1200, count: compactDevice ? 3 : 4 },
+    { x: 1620, z: -820, r: 1000, count: compactDevice ? 3 : 4 },
+    { x: -1580, z: -820, r: 1000, count: compactDevice ? 3 : 4 },
+    { x: -1510, z: 1280, r: 980, count: compactDevice ? 3 : 4 },
+    { x: 1530, z: 1290, r: 960, count: compactDevice ? 3 : 4 },
+    { x: 1230, z: 50, r: 145, count: compactDevice ? 3 : 5 },
+    { x: 0, z: 180, r: 160, count: compactDevice ? 3 : 5 },
+    { x: -1900, z: 480, r: 145, count: compactDevice ? 2 : 5 },
+    { x: 1980, z: 1830, r: 140, count: compactDevice ? 1 : 5 }
   ];
   const thoResidentRoutes = [
-    { x: -1750, z: 1450, r: 550, count: 8 },
-    { x: 1480, z: 850, r: 550, count: 15 },
-    { x: -1400, z: -600, r: 600, count: 25 },
-    { x: 1650, z: -1450, r: 500, count: 12 },
-    { x: 0, z: 0, r: 720, count: 40 }
+    { x: -1750, z: 1450, r: 550, count: compactDevice ? 4 : 8 },
+    { x: 1480, z: 850, r: 550, count: compactDevice ? 4 : 8 },
+    { x: -1400, z: -600, r: 600, count: compactDevice ? 6 : 8 },
+    { x: 1650, z: -1450, r: 500, count: compactDevice ? 4 : 8 },
+    { x: 0, z: 0, r: 720, count: compactDevice ? 6 : 8 }
   ];
   const mocResidentRoutes = [
-    { x: -1550, z: -1500, r: 250, count: 30 },
-    { x: -80, z: -250, r: 430, count: 84 },
-    { x: 1320, z: -1250, r: 410, count: 86 }
+    { x: -1550, z: -1500, r: 250, count: compactDevice ? 8 : 30 },
+    { x: -80, z: -250, r: 430, count: compactDevice ? 16 : 84 },
+    { x: 1320, z: -1250, r: 410, count: compactDevice ? 12 : 86 }
   ];
   for (let v = 0; v < residentCount; v++) {
     const of = getElementOutfit(kingdomId, v % 10);
