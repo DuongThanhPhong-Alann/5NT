@@ -181,11 +181,12 @@ export function buildDetailedAnimeCharacter({
   elementStoneTex = null,
   showStone = false,
   separateClothes = false,
+  merfolk = false,
   elementHexStr = '#f5c542'
 }) {
   const group = new THREE.Group();
   if (!isHero) {
-    return buildCitizen({ primaryColor, accentColor, trimColor, hairColor, skinTone, isFemale, headgear, silhouette });
+    return buildCitizen({ primaryColor, accentColor, trimColor, hairColor, skinTone, isFemale, headgear, silhouette, merfolk });
   }
   const useOutline = isHero;
 

@@ -9,8 +9,19 @@ const colors = {
   tho: [0x492277,0xb373dd,0xffd9a1]
 };
 
+const tailPalettes = [
+  [0x075985, 0x22d3ee, 0xfff7d0],
+  [0x831843, 0xfb7185, 0xffedd5],
+  [0x4c1d95, 0xa78bfa, 0xe0f2fe],
+  [0x065f46, 0x5eead4, 0xf0fdfa],
+  [0x854d0e, 0xfacc15, 0xfffbeb],
+  [0x164e63, 0x67e8f9, 0xf5d0fe]
+];
+let scaleTexture;
+
 // One seamless repeat, two staggered rows. The scallop edges catch light as the tail flexes.
 function scales() {
+  if (scaleTexture) return scaleTexture;
   const tile = document.createElement('canvas');
   tile.width=64;
   tile.height=96;
@@ -36,11 +47,14 @@ function scales() {
   const tex = new THREE.CanvasTexture(tile);
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   tex.colorSpace=THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  scaleTexture = tex;
   return tex;
 }
 
-export function buildMerfolk(elementId, female) {
-  const [deep, reef, pearl] = colors[elementId];
+export function buildMerfolk(elementId, female, style = 0, lightweight = false) {
+  const [deep, reef, pearl] = style === 0 ? colors[elementId] : tailPalettes[(style - 1) % tailPalettes.length];
+  const finStyle = style % 4;
   const group = new THREE.Group();
   group.name='merfolk';
   const trim=new THREE.MeshStandardMaterial({color:0xffdb84,metalness:0.62,roughness:0.27});
@@ -61,22 +75,32 @@ export function buildMerfolk(elementId, female) {
     ring.scale.y=0.8;
   }
   const shell = new THREE.SphereGeometry(1,12,8);
-  for (const side of [-1,1]) {
-    // Overlapping shell gorget, shoulder fins and a string of pearls across the back.
-    for (let i=0;i<6;i++) {
-      const a=side*(i+0.5)*0.23;
-      const fan=piece(shell,i%2?nacre:trim,Math.sin(a)*chest,1.57+0.06*Math.abs(a),chest*0.69*Math.cos(a));
-      fan.scale.set(0.044,0.137,0.036);
-      fan.rotation.z=-a*0.65;
-      piece(shell,nacre,Math.sin(a)*chest,1.43+0.17*Math.abs(a),-chest*0.79*Math.cos(a)).scale.setScalar(0.029);
+  if (lightweight) {
+    for (const side of [-1, 1]) {
+      const shellScale = piece(shell, nacre, side * 0.18, 1.61, chest * 0.66);
+      shellScale.scale.set(0.12, 0.095, 0.055);
+      const fin = piece(shell, enamel, side * 0.27, 1.54, -0.11);
+      fin.scale.set(0.045, 0.07, 0.18);
+      fin.rotation.set(0.42, -side * 0.52, 0);
     }
-    for(let i=0;i<4;i++) {
-      const fin=piece(shell,i%2?enamel:nacre,side*(0.235+i*0.041),1.665-i*0.024,-0.085-i*0.046);
-      fin.scale.set(0.062,0.053,0.22-i*0.016);
-      fin.rotation.set(0.45,-side*0.57,0);
+  } else {
+    for (const side of [-1,1]) {
+      // Overlapping shell gorget, shoulder fins and a string of pearls across the back.
+      for (let i=0;i<6;i++) {
+        const a=side*(i+0.5)*0.23;
+        const fan=piece(shell,i%2?nacre:trim,Math.sin(a)*chest,1.57+0.06*Math.abs(a),chest*0.69*Math.cos(a));
+        fan.scale.set(0.044,0.137,0.036);
+        fan.rotation.z=-a*0.65;
+        piece(shell,nacre,Math.sin(a)*chest,1.43+0.17*Math.abs(a),-chest*0.79*Math.cos(a)).scale.setScalar(0.029);
+      }
+      for(let i=0;i<4;i++) {
+        const fin=piece(shell,i%2?enamel:nacre,side*(0.235+i*0.041),1.665-i*0.024,-0.085-i*0.046);
+        fin.scale.set(0.062,0.053,0.22-i*0.016);
+        fin.rotation.set(0.45,-side*0.57,0);
+      }
     }
+    for(const side of [-1,1]) piece(new THREE.OctahedronGeometry(0.096,1),nacre,0,1.47,side*chest*0.82).scale.set(0.8,1.4,0.42);
   }
-  for(const side of [-1,1]) piece(new THREE.OctahedronGeometry(0.096,1),nacre,0,1.47,side*chest*0.82).scale.set(0.8,1.4,0.42);
   batchRigid(group);
 
   // Parametric spine continues through the fork. Both fans share its phase and surface normals.
@@ -103,8 +127,9 @@ export function buildMerfolk(elementId, female) {
   });
   for(const s of [-1,1]) {
     strip(16,16,(u,v)=>{
-      const span=0.21+v*0.67;
-      const spread=u*(0.14+0.56*v)+0.098*Math.sin(Math.PI*u);
+      const span=0.19+v*[0.55,0.78,0.48,0.68][finStyle];
+      const fanCurve=[0.085,0.14,0.045,0.11][finStyle];
+      const spread=u*(0.14+[0.48,0.64,0.4,0.57][finStyle]*v)+fanCurve*Math.sin(Math.PI*u);
       bind.push([1.65+u*span, s*(spread+v*0.047),0.057*Math.sin(v*14)*u+0.14*u*u]);
       uv.push(0.45,0.36);
       gradient.copy(dark).lerp(bright,0.46+0.46*u).lerp(tip,Math.pow(v,9)+0.26*Math.sin(v*25)**8);

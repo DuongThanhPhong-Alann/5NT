@@ -147,7 +147,7 @@ export const ELEMENTS = {
       enName: 'Oceana Kingdom',
       direction: 'Phương Tây',
       landmark: 'Đảo Cánh Cổng (Gate Isle) & Hải Đô Biển Sâu',
-      desc: 'Oceana Kingdom ẩn mình dưới lòng đại dương bao la; chiến binh Thủy tự hóa người cá khi bơi. Các hệ khác cần ăn Trái Thần Kì trên Đảo Cánh Cổng.'
+      desc: 'Oceana Kingdom trải dài từ Đảo Cánh Cổng đến thành phố san hô dưới đáy biển. Mọi người tự hóa người cá khi lặn và trở lại dáng người khi lên bờ.'
     },
     fashionStyle: 'Giáp vảy ánh xà cừ xanh sapphire – trắng ngọc trai, dải lụa vây cá mềm mại điểm san hô biển.',
     primaryArt: './assets/characters/03_he_thuy_nu_chien_binh.jpg',
@@ -203,7 +203,7 @@ export const ELEMENTS = {
       enName: 'Ignis Caldera',
       direction: 'Phương Nam',
       landmark: 'Ngũ Hỏa Sơn (Five Volcanoes Ring)',
-      desc: 'Ignis Caldera nằm dưới chân cụm năm ngọn núi lửa vây quanh một ngọn núi lửa trung tâm hùng vĩ; cư dân mang dòng máu điều khiển ngọn lửa bất khuất.'
+      desc: 'Ignis Caldera là vương quốc của năm núi lửa khổng lồ: Hỏa Sơn Đệ Nhất, Xích Diệm Sơn, Hắc Nham Sơn, Tử Viêm Sơn và Bạch Diệm Sơn.'
     },
     fashionStyle: 'Giáp hắc diện thạch bất đối xứng màu đỏ thẫm – than đen – vàng nóng chảy, áo choàng viền tàn lửa.',
     primaryArt: './assets/characters/04_he_hoa_nam_cung_thu.jpg',
@@ -220,7 +220,7 @@ export const ELEMENTS = {
       { key: '2', type: 'phoenixBackflip', name: 'Phượng Vũ Hậu Nhảy', cooldown: 3.0, desc: 'Nhào lộn bật lùi 7m né đòn đồng thời rải 3 quả cầu dung nham nổ cháy rực phía trước.' },
       { key: '3', type: 'solarRailbeam', name: 'Tia Nắng Xuyên Không', cooldown: 5.2, desc: 'Giương cung phóng chùm tia Phượng Hoàng mặt trời dài 32m quấn dải lửa kép xuyên phá.' },
       { key: 'Q', type: 'phoenixSwoop', name: 'Hỏa Phượng Hoàng Giáng Thế', cooldown: 7.0, desc: 'Triệu hồi Chim Phượng Hoàng Lửa 3D vỗ cánh khổng lồ bay sà 22m thiêu rụi mặt đất.' },
-      { key: 'R', type: 'fiveVolcanoes', name: 'Ngũ Hỏa Sơn Phun Trào', cooldown: 12.0, desc: 'Dựng 5 ngọn núi lửa vây quanh 1 núi trung tâm bắn 18 quả bom dung nham parabol rực trời.' }
+      { key: 'R', type: 'fiveVolcanoes', name: 'Ngũ Hỏa Sơn Phun Trào', cooldown: 12.0, desc: 'Kích hoạt 5 miệng núi lửa đồng loạt, bắn 18 quả bom dung nham parabol rực trời.' }
     ]
   },
   tho: {
@@ -258,8 +258,8 @@ export const ELEMENTS = {
       shortName: 'Vương Quốc Thổ',
       enName: 'Terrasand Oasis',
       direction: 'Tây Nam',
-      landmark: 'Chuỗi Ốc Đảo Hoàng Kim (Golden Oases)',
-      desc: 'Terrasand Oasis trải dài giữa sa mạc mênh mông nhưng quây quần quanh các ốc đảo trù phú, nơi người dân chăn nuôi, giao thương nhộn nhịp và tôn thờ Đất Mẹ.'
+      landmark: 'Cung Điện Thổ Hoàng & Ngũ Đại Phân Khu',
+      desc: 'Terrasand Oasis trải dài qua Đại Sa Mạc, Đại Hẻm Núi, Đồng Bằng Đất Mẹ, Cao Nguyên Địa Tầng và Thành Phố Thổ Hoàng; dòng sông từ cao nguyên chảy qua thành phố tới chuỗi ốc đảo.'
     },
     fashionStyle: 'Trang phục du mục sa mạc nâu đất – vàng cát phối giáp đồng cổ và khăn thắt lưng xanh ngọc ốc đảo.',
     primaryArt: './assets/characters/05_he_tho_nam_dau_si.jpg',
@@ -505,7 +505,7 @@ export const CAPITAL_NPCS = [
     pos: { x: 24, z: -14 },
     getDialogue: () => [
       'Muốn đến Oceana Kingdom (Vương Quốc Đại Dương), trước tiên bạn đi qua Cổng Thủy ngay cạnh đây để tới Đảo Cánh Cổng (Gate Isle) nằm giữa đại dương bao la.',
-      'Chiến binh hệ Thủy tự hóa người cá khi xuống nước. Bốn hệ còn lại cần ăn Trái Thần Kì ở Đảo Cánh Cổng trước khi lặn.'
+      'Bất cứ ai đến Oceana cũng có thể tự do lên bờ và lặn xuống. Khi chạm làn nước sâu, đuôi cá sẽ tự hiện ra; khi lên bờ, đôi chân trở lại.'
     ]
   },
   {
@@ -596,7 +596,7 @@ export const KINGDOM_NPCS = {
       color: 0x38bdf8, accent: 0x0e4166, hairColor: '#67e8f9', eyeColor: '#0ea5e9', pos: { x: 0, z: -26 },
       getDialogue: (hero) => [
         `Chào mừng ${hero.name} đặt chân lên Đảo Cánh Cổng (Gate Isle) giữa đại dương bao la!`,
-        'Người hệ Thủy chỉ cần xuống nước là hóa người cá. Nếu thuộc hệ khác, hãy đến cây phát sáng cạnh tôi và nhấn E ăn Trái Thần Kì trước nhé.'
+        'Ở vương quốc này, mọi người đều tự do đi giữa đảo và biển sâu. Cứ xuống nước là đuôi cá tự hiện ra, rồi biến mất khi bạn lên bờ.'
       ]
     },
     {
@@ -628,7 +628,7 @@ export const KINGDOM_NPCS = {
       id: 'hoa_commander', name: 'Hỏa Soái Ngũ Sơn — Ignatius', role: 'Tộc Hỏa • Ngũ Hỏa Sơn (Ignis Caldera)',
       color: 0xff4733, accent: 0x2b0e0b, hairColor: '#991b1b', eyeColor: '#ff6a1a', pos: { x: 0, z: -52 },
       getDialogue: (hero) => [
-        `Chào mừng chiến binh ${hero.name} tới Vương Quốc Hỏa — Ignis Caldera! Trước mắt ngươi là cụm 5 ngọn núi lửa vây quanh 1 ngọn trung tâm phun trào bất diệt.`,
+        `Chào mừng chiến binh ${hero.name} tới Vương Quốc Hỏa — Ignis Caldera! Trước mắt ngươi là năm núi lửa lớn, với Hỏa Sơn Đệ Nhất làm trung tâm quyền lực.`,
         'Người dân chúng tôi sinh ra đã có khả năng điều khiển ngọn lửa để rèn đúc, sưởi ấm và bảo vệ vương quốc. Hãy cảnh giác với 🦇 Người – Dơi đang ẩn nấp trên bầu trời đêm vùng núi lửa!'
       ]
     },
@@ -660,7 +660,7 @@ export const KINGDOM_NPCS = {
       id: 'tho_chieftain', name: 'Tộc Trưởng Đất Mẹ — Zarif', role: 'Tộc Thổ • Đại Ốc Đảo Hoàng Kim (Terrasand Oasis)',
       color: 0xc68346, accent: 0x0d9488, hairColor: '#3f2818', eyeColor: '#d97706', pos: { x: 0, z: -48 },
       getDialogue: (hero) => [
-        `Bình an của Đất Mẹ ở cùng ${hero.name}! Chào mừng tới Vương Quốc Thổ — Terrasand Oasis.`,
+        `Bình an của Đất Mẹ ở cùng ${hero.name}! Chào mừng tới Vương Quốc Thổ — nơi dòng sông từ Cao Nguyên Địa Tầng chảy qua thành phố, đồng bằng, hẻm núi rồi tới Đại Sa Mạc.`,
         'Tuy sống giữa sa mạc bao la nhưng nhờ các ốc đảo trù phú, người dân chúng tôi chăn nuôi đàn gia súc đông đúc, trồng chà là và mở mạng lưới giao thương lớn nhất lục địa. Nhưng 🐺 Nữ Nhân – Yêu Thú đang xua bầy quái thú lửa tập kích các ốc đảo ngoài rìa!'
       ]
     },
@@ -668,7 +668,7 @@ export const KINGDOM_NPCS = {
       id: 'tho_herder', name: 'Người Chăn Nuôi Sa Mạc — Farid', role: 'Trang Trại Chăn Nuôi & Nông Nghiệp Ốc Đảo',
       color: 0xd99b52, accent: 0x115e59, hairColor: '#452b17', eyeColor: '#b45309', pos: { x: -165, z: 95 },
       getDialogue: () => [
-        'Nhìn đàn gia súc béo tốt và những ruộng chà là, lúa mạch xanh rì quanh hồ ốc đảo kìa! Chúng tôi đào kênh dẫn nước ngầm từ hồ ra tưới mát cả vùng nông nghiệp rộng lớn.',
+        'Nhìn đồng cỏ và vườn chà là dọc dòng sông kìa! Nước từ cao nguyên nuôi các ốc đảo và cả vùng nông nghiệp rộng lớn.',
         'Sữa, len và thịt khô của Terrasand Oasis nuôi sống các đoàn thương nhân băng qua sa mạc hàng tháng trời!'
       ]
     },

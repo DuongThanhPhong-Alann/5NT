@@ -1798,7 +1798,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
     } else if (skillIdx === 3) {
       sendPhoenix(addEffect, playerPos, playerFacing, groundAt);
     } else {
-      // [R] Ngũ Hỏa Sơn Phun Trào: 5 + 1 Sculpted Volcanoes erupting Turbulent GLSL Fire Columns + 18 Magma Bombs!
+      // [R] Ngũ Hỏa Sơn Phun Trào: five sculpted volcanoes erupt with fire columns and 18 magma bombs.
       impact(8.5,0.42,9,'fire');
       const epicenter = playerPos.clone().addScaledVector(fwd, 8.5);
       if (groundAt) epicenter.y=groundAt(epicenter.x,epicenter.z);
@@ -1809,8 +1809,8 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
 
       const basaltMat = new THREE.MeshStandardMaterial({ color: 0x291714, emissive: 0x7a1a0a, emissiveIntensity: 0.55, roughness: 0.85 });
       const cones = [{ x: 0, z: 0, r: 2.35, h: 4.0, jetH: 11.2 }];
-      for (let v = 0; v < 5; v++) {
-        const a = (v / 5) * Math.PI * 2;
+      for (let v = 0; v < 4; v++) {
+        const a = (v / 4) * Math.PI * 2;
         cones.push({ x: Math.cos(a) * 6.0, z: Math.sin(a) * 6.0, r: 1.65, h: 2.8, jetH: 7.5 });
       }
       cones.forEach((c, ci) => {

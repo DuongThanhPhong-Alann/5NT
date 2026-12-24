@@ -912,7 +912,7 @@ export class HolyCapital3DScene {
     this.scene.add(this.ambientPetals);
   }
 
-  get canDive() { return this.hero?.elementId === 'thuy' || this.ateMiracleFruit; }
+  get canDive() { return this.currentRegion === 'thuy' || this.hero?.elementId === 'thuy' || this.ateMiracleFruit; }
 
   _updateMerfolk(dt, moving) {
     const rig = this.playerRig;
@@ -1683,8 +1683,7 @@ export class HolyCapital3DScene {
           this._renderQuestUI();
         }
         if (regionId === 'thuy') {
-          this._showToast(this.canDive ? 'Bơi về phía bắc để hóa người cá và đến Hải Đô.' :
-            'Ăn Trái Thần Kì ở cây xanh bên phải cổng (E) để hóa người cá khi xuống nước.');
+          this._showToast('Đi theo lối cát ngọc xuống biển. Khi vào nước, bạn sẽ tự biến thành người cá.');
         } else if (!spot) {
           this._showToast(`✨ Đã dịch chuyển đến ${ELEMENTS[regionId].kingdom.name} (Gồm Tư Dinh Nguyên Tố 4 tầng của bạn)!`);
         }
@@ -1910,8 +1909,8 @@ export class HolyCapital3DScene {
           kim: ['Làng Đá', 'Khai khoáng vàng', 'Ruộng bậc thang', 'Thương nghiệp đá'],
           moc: ['Làng Tán Cây', 'Nông nghiệp thảo nguyên', 'Thương nghiệp thảo mộc', 'Ngư nghiệp sông'],
           thuy: ['Đảo Cánh Cổng', 'Trái Thần Kì', 'Làng Ngư Nghiệp', 'Hải Đô Dưới Đáy Biển'],
-          hoa: ['5 Núi Lửa + 1 Trung Tâm', 'Lò Rèn Thương Nghiệp', 'Nông nghiệp đất bazan', 'Thị trấn Hỏa Sơn'],
-          tho: ['3 Ốc Đảo Xanh', 'Chăn nuôi gia súc', 'Đại Chợ Thương Đoàn', 'Ngư nghiệp hồ ốc đảo']
+          hoa: ['5 Núi Lửa Chính', 'Lò Rèn Thương Nghiệp', 'Nông nghiệp đất bazan', 'Thị trấn Hỏa Sơn'],
+          tho: ['5 Phân Khu Đất Mẹ', 'Cung Điện Thổ Hoàng', 'Sông Xuyên Ốc Đảo', '15 Loài Muông Thú']
         };
         return {
           id,
@@ -2175,8 +2174,7 @@ export class HolyCapital3DScene {
     const fraction = this.physics.sweepFraction(this.playerPos, dx, dz, (x, z, y) => {
       const r = Math.hypot(x, z);
       if (this.currentRegion !== 'capital') {
-        return r > this.activeKingdom.boundaryRadius ||
-          (this.currentRegion === 'thuy' && !this.canDive && this.activeKingdom.getHeight(x,z)<-2.4);
+        return r > this.activeKingdom.boundaryRadius;
       }
       const axis = Math.min(Math.abs(x),Math.abs(z));
       return r > 2245 || (r>913 && r<927 && axis>15 && y<26) ||
@@ -2277,7 +2275,7 @@ export class HolyCapital3DScene {
 
   _triggerInteract(item) {
     if (this.campaign.busy || this.travelling || this.dialogueQueue) return;
-    if (item.type === 'miracle_fruit' && this.canDive) return;
+    if (item.type === 'miracle_fruit' && this.ateMiracleFruit) return;
     if (item.type === 'fire_story') return this.campaign.interact(item);
     soundEngine.playUIClick();
     if (item.type === 'npc') {
@@ -2417,11 +2415,11 @@ export class HolyCapital3DScene {
         'Cây Trái Thần Kì (Miracle Aqua-Fruit)',
         'Bảo Vật Của Đảo Cánh Cổng — Oceana Kingdom',
         [
-          'Từ nay khi xuống nước, đôi chân sẽ hóa thành đuôi cá và bạn sẽ khoác lễ phục Hải Đô. Khi lên bờ, bạn sẽ mặc lại trang phục cũ.',
-          'Hãy đi về phía Bắc rời khỏi bãi cát Đảo Cánh Cổng để tiến thẳng xuống Hải Đô Dưới Đáy Biển (Oceana Abyssal) thăm chợ ngọc trai và rạn san hô!'
+          'Ở Oceana, mọi người đều tự hóa người cá khi lặn xuống và trở lại hình dáng cũ khi lên bờ. Phép của quả thần kì còn giúp bạn giữ khả năng lặn khi rời vương quốc.',
+          'Hãy theo lối cát ngọc về phía Bắc để đến Hải Đô Dưới Đáy Biển (Oceana Abyssal), thăm cung điện và những rạn san hô!'
         ]
       );
-      this._showToast('🫧 Đã ăn Trái Thần Kì! Bạn có thể đi thẳng xuống đáy đại dương!');
+      this._showToast('🫧 Phép lặn đã theo bạn ra ngoài Vương Quốc Đại Dương.');
     }
   }
 
@@ -3523,6 +3521,9 @@ export class HolyCapital3DScene {
       const kd = this.activeKingdom;
       for (const ao of kd.animatedObjects) {
         if (ao.type === 'portal') ao.mat.uniforms.uTime.value = t;
+        else if (ao.type === 'merfolk') ao.merfolk.swim(dt, false);
+        else if (ao.type === 'wind') ao.windTime.value += dt * 1.35;
+        else if (ao.type === 'lava') ao.mat.emissiveIntensity = ao.base + Math.sin(t * 2.1 + ao.phase) * ao.amplitude;
         else if (ao.type === 'float') {
           ao.mesh.position.y = ao.baseY + Math.sin(t * 2.2 + ao.phase) * 0.45;
           ao.mesh.rotation.y += dt * 0.8;
@@ -3544,18 +3545,30 @@ export class HolyCapital3DScene {
       for (const v of kd.villagers) {
         v.walkT += dt * 6.5;
         const a = v.phase + t * v.speed;
-        const vx = Math.cos(a) * v.r;
+        const vx = (v.centerX || 0) + Math.cos(a) * v.r;
         const vz = v.centerZ + Math.sin(a) * v.r;
-        const vy = kd.getHeight(vx, vz);
+        const groundY = kd.getHeight(vx, vz);
+        const underwater = this.currentRegion === 'thuy' && groundY < -0.55;
+        const vy = groundY + (underwater ? 1.15 : 0);
         v.rig.group.position.set(vx, vy, vz);
         v.rig.group.visible = this.playerPos.distanceToSquared(v.rig.group.position) < (this.isPhone ? 2500 : 10000);
+        if (v.merfolk) {
+          v.merfolk.group.visible = underwater;
+          v.rig.leftLeg.visible = v.rig.rightLeg.visible = !underwater;
+          if (underwater && v.rig.group.visible) v.merfolk.swim(dt, true);
+        }
         const dir = v.speed >= 0 ? 1 : -1;
         v.rig.group.rotation.y = Math.atan2(-Math.sin(a) * dir, Math.cos(a) * dir);
         const sw = Math.sin(v.walkT) * 0.42;
-        v.rig.leftLeg.rotation.x = sw;
-        v.rig.rightLeg.rotation.x = -sw;
-        v.rig.leftArm.rotation.x = -sw * 0.6;
-        v.rig.rightArm.rotation.x = sw * 0.6;
+        if (!underwater) {
+          v.rig.leftLeg.rotation.x = sw;
+          v.rig.rightLeg.rotation.x = -sw;
+          v.rig.leftArm.rotation.x = -sw * 0.6;
+          v.rig.rightArm.rotation.x = sw * 0.6;
+        } else {
+          v.rig.leftArm.rotation.x = -0.16 + Math.sin(v.walkT * 0.65) * 0.12;
+          v.rig.rightArm.rotation.x = -0.16 - Math.sin(v.walkT * 0.65) * 0.12;
+        }
       }
     }
   }
@@ -3638,16 +3651,15 @@ export class HolyCapital3DScene {
       }
       if (this.activeKingdom) {
         if (distFromCenter > this.activeKingdom.boundaryRadius) return true;
-        if (this.currentRegion === 'thuy' && !this.canDive && !this.isFlying) {
-          const nextY = this.activeKingdom.getHeight(nx, nz);
-          if (nextY < -2.4 && this.activeKingdom.getHeight(this.playerPos.x,this.playerPos.z) >= -2.4) {
-            this._showToast('🌊 Hãy ăn Trái Thần Kì (phím E ở cây xanh phát sáng trên Đảo Cánh Cổng) để thở dưới đáy đại dương!');
-            return true;
-          }
-        }
       }
       return false;
     };
+
+    const oceanRegion = this.currentRegion === 'thuy' && this.canDive && !this.isFlying;
+    const currentSeaBed = oceanRegion ? this._getGroundHeight(this.playerPos.x, this.playerPos.z) : 0;
+    const nextSeaBed = oceanRegion ? this._getGroundHeight(this.playerPos.x + dx, this.playerPos.z + dz) : 0;
+    const oceanTransition = oceanRegion && !this.isSitting &&
+      (currentSeaBed < -0.25 || nextSeaBed < -0.25 || (this.isSwimming && this.playerPos.y < -0.2));
 
     if (this.isSitting && this.seatInfo) {
       this.playerPos.copy(this.seatInfo.pos);
@@ -3665,6 +3677,14 @@ export class HolyCapital3DScene {
       if (landed) this._toggleFlight();
       this.isGrounded = landed;
       this.isSwimming = false;
+    } else if (oceanTransition) {
+      this.physics.flyAndCollide(this.playerPos, dx, 0, dz,
+        (x, z) => this._getGroundHeight(x, z), extraBlockCheck);
+      const seabed = this._getGroundHeight(this.playerPos.x, this.playerPos.z);
+      const targetY = seabed < -0.25 ? Math.min(-0.85, seabed + 1.35) : Math.max(0, seabed);
+      this.playerPos.y += THREE.MathUtils.clamp(targetY - this.playerPos.y, -4.6 * dt, 4.6 * dt);
+      this.playerVelY = 0;
+      this.isGrounded = seabed >= -0.25 && Math.abs(targetY - this.playerPos.y) < 0.04;
     } else {
       // TRUE 3D MULTI-FLOOR GRAVITY, STAIR CLIMBING, SOLID WALL SLIDING & CEILING COLLISION!
       const physRes = this.physics.moveAndCollide({
@@ -3684,12 +3704,8 @@ export class HolyCapital3DScene {
     // Use actual terrain under the character so dry cellars and canal bridges stay dry.
     const waterBed = this._getGroundHeight(this.playerPos.x, this.playerPos.z);
     const inCanal = this.currentRegion === 'capital' && waterBed < 0 && this.playerPos.y < -0.25;
-    const inSea = this.currentRegion === 'thuy' && waterBed < -0.55 && this.playerPos.y < -0.55;
-    if (inSea && !this.canDive && this.playerPos.y < -2.4) {
-      this.playerPos.y = -2.4;
-      this.playerVelY = 0;
-      this.isGrounded = false;
-    }
+    const inSea = this.currentRegion === 'thuy' && !this.isFlying && this.playerPos.y < 0.15 &&
+      (waterBed < -0.25 || (oceanTransition && this.playerPos.y < -0.2));
     this.isSwimming = !this.isSitting && (inCanal || inSea);
     if (this.isSwimming) this.wingGroup.visible = false;
     if (inCanal && !this.isFlying && this.playerPos.y < -0.95) {
@@ -4061,7 +4077,7 @@ export class HolyCapital3DScene {
     let best = null;
     let bestDist = Infinity;
     for (const item of this.interactables) {
-      if (item.type === 'miracle_fruit' && this.canDive) continue;
+      if (item.type === 'miracle_fruit' && this.ateMiracleFruit) continue;
       const d = Math.hypot(this.playerPos.x - item.pos.x, this.playerPos.z - item.pos.z);
       const dy = Math.abs(this.playerPos.y - (item.pos.y || 0));
       if (dy > 3.2) continue;

@@ -77,7 +77,7 @@ export function mantleTexture(base, accent, trim, motif) {
 
 // Five independently articulated pieces per passer-by. Color is baked into the vertices,
 // so a whole crowd needs no full-size facial, hair or brocade texture per outfit.
-export function buildCitizen({ primaryColor, accentColor, trimColor, hairColor, isFemale, skinTone, headgear, silhouette }) {
+export function buildCitizen({ primaryColor, accentColor, trimColor, hairColor, isFemale, skinTone, headgear, silhouette, merfolk = false }) {
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 });
   function part(pieces) {
@@ -95,10 +95,10 @@ export function buildCitizen({ primaryColor, accentColor, trimColor, hairColor, 
   }
   const ball = (x,y,z) => new THREE.SphereGeometry(1, 10, 8).scale(x,y,z);
   const tube = (a,b,h) => new THREE.CylinderGeometry(a,b,h,10);
-  const robe = isFemale || silhouette === 'flowing_robe';
+  const robe = !merfolk && (isFemale || silhouette === 'flowing_robe');
   const body = [
     [tube(0.25,0.16,0.52), primaryColor,0,1.36,0],
-    [tube(0.18,0.31,robe ? 0.72 : 0.39), primaryColor,0,robe ? 0.79 : 0.955,0],
+    [tube(0.18,0.31,merfolk ? 0.22 : robe ? 0.72 : 0.39), primaryColor,0,merfolk ? 1.06 : robe ? 0.79 : 0.955,0],
     [tube(0.20,0.2,0.09),trimColor,0,1.14,0],
     [ball(0.28,0.095,0.24),accentColor,0,1.59,0],
     [tube(0.08,0.09,0.2),skinTone,0,1.7,0],
