@@ -291,7 +291,7 @@ export function buildSettlements(ctx) {
           dz = height(x, z - 5) - height(x, z + 5);
         if (Math.hypot(dx, dz) > 4.8) continue;
         const rot = Math.hypot(dx, dz) > 1.2 ? Math.atan2(dx, dz) : Math.atan2(ax - x, az - z);
-        home = { x, y, z, w, h, d, rot, district, style: homes.length };
+        home = { x, y, z, w, h, d, r, rot, district, style: homes.length };
         homes.push(home);
         colliders.push({ x, z, r, top: y + 2 * h + 8 });
         dwelling(builder, id, home);

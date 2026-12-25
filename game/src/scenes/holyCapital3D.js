@@ -1,3 +1,6 @@
+import { expandedHome, nearestHome, residenceStop } from '../world/expandedHome.js';
+import { neighbourhood, moveNeighbours } from '../world/promenade.js';
+import { butterfly, fairyDust } from '../world/butterfly.js';
 import { FLIGHT_LIMIT } from '../world/realmLayout.js';
 import { buildMerfolk, waterForm } from '../world/merfolk.js';
 import { FireCampaign } from './fireCampaign.js';
@@ -279,6 +282,10 @@ export class HolyCapital3DScene {
     this.hudGoldTxt = document.getElementById('hud-gold-txt');
     this.btnMobileFly = document.getElementById('btn-mobile-fly');
     this.btnMobileDash = document.getElementById('btn-mobile-dash');
+    this.btnExitHome = document.getElementById('btn-exit-home');
+    this.btnExitHome.addEventListener('click', () => this._exitHome());
+    this.altitudeTouches = new Map();
+    this.btnMobileDown = document.getElementById('btn-mobile-down');
     this.btnMobileJump = document.getElementById('btn-mobile-jump');
     this.btnToggleQuest = document.getElementById('btn-toggle-quest');
     this.questBoxEl = document.getElementById('quest-box');
@@ -545,6 +552,7 @@ export class HolyCapital3DScene {
     const city = buildSprawlingCapitalCity({ waterShaderMat: canalWaterMat, lowDetail: this.isPhone });
     cap.add(city.cityGroup);
     this.colliders.push(...city.colliders);
+    this.capitalHomes = city.homes;
     this.barges = city.barges;
     this.citizens = city.citizens;
     this.capitalWindmills = city.windmills || [];
@@ -760,6 +768,7 @@ export class HolyCapital3DScene {
         isFemale: of.isFemale,
         isHero: true
       });
+      rig.wings = butterfly(rig.group, 'light', .89);
       rig.group.position.copy(ry.pos);
       rig.group.rotation.y = 0; // Face South toward throne visitors
       rig.group.add(contactShadow(1.65, 1.15));
@@ -860,6 +869,7 @@ export class HolyCapital3DScene {
         isFemale: npc.id === 'ocean_envoy',
         isHero: true
       });
+      if (npcOutfit.isLightTribe) rig.wings = butterfly(rig.group, 'light', .79);
       rig.group.position.set(npc.pos.x, 0, npc.pos.z);
       rig.group.lookAt(0, 0, 5);
 
@@ -885,6 +895,7 @@ export class HolyCapital3DScene {
     });
 
     // Save baseline capital lists & populate initial 3D physics world!
+    this.capitalNeighbours = neighbourhood(cap, 'capital', null, this.isPhone);
     this.capitalInteractables = this.interactables.slice();
     this.capitalColliders = this.colliders.slice();
     this._rebuildPhysicsForCurrentRegion();
@@ -960,8 +971,9 @@ export class HolyCapital3DScene {
 
     // Attach Sculpted 3D PBR Signature Weapon to right hand
     const weaponMesh = buildDetailedWeapon3D(el, { fireStone: this.campaign.forged });
-    weaponMesh.position.set(0, -0.60, 0.14);
-    weaponMesh.rotation.set(el.id === 'kim' ? 1.88 : 0.46, 0.18, -0.32);
+    weaponMesh.position.set(.012, -.627, .041);
+    weaponMesh.rotation.set(el.id === 'kim' ? 1.47 : 0.39, 0.09, el.id === 'kim' ? -.81 : -.51);
+    weaponMesh.scale.setScalar(el.id === 'kim' ? 1.21 : 1.08);
     this.playerRig.weapon = weaponMesh;
     this.playerRig.fireStone = weaponMesh.getObjectByName('thai-duong-viem-tinh');
     this.playerRig.rightArm.add(weaponMesh);
@@ -978,34 +990,11 @@ export class HolyCapital3DScene {
     this.footShadow ??= contactShadow(1.96, 1.42, 0.72);
     this.scene.add(this.footShadow);
 
-    // Sculpted Glowing Elemental Energy Wings (Item 13: Activated smoothly in Flight Mode 'V'!)
-    const wingGroup = new THREE.Group();
-    wingGroup.position.set(0, 1.42, -0.22);
-    const wingShape = new THREE.Shape();
-    wingShape.moveTo(0, 0);
-    wingShape.bezierCurveTo(0.45, 0.55, 1.35, 0.85, 1.95, 0.45);
-    wingShape.bezierCurveTo(1.55, 0.12, 1.35, -0.18, 1.55, -0.45);
-    wingShape.bezierCurveTo(0.95, -0.35, 0.42, -0.52, 0, -0.25);
-    const wingGeo = new THREE.ShapeGeometry(wingShape, 12);
-    const wingMat = new THREE.MeshBasicMaterial({
-      color: el.colorHex,
-      transparent: true,
-      opacity: 0.78,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const wingR = new THREE.Mesh(wingGeo, wingMat);
-    wingR.position.x = 0.12;
-    const wingL = new THREE.Mesh(wingGeo, wingMat);
-    wingL.position.x = -0.12;
-    wingL.scale.x = -1;
-    wingGroup.add(wingL, wingR);
-    wingGroup.visible = this.isFlying;
-    this.wingGroup = wingGroup;
-    this.wingL = wingL;
-    this.wingR = wingR;
-    this.playerRig.group.add(wingGroup);
+    this.wings = butterfly(this.playerRig.group, (of.isLightTribe || of.id?.startsWith('royal_')) ? 'light' : el.id);
+    this.wingGroup = this.wings.group;
+    this.wingGroup.visible = this.isFlying;
+    this.dust ??= fairyDust(this.scene, this.isPhone ? 180 : 360);
+    this.dust.update(0, null);
 
     this.playerRig.group.position.copy(this.playerPos);
     if (this.teleportLock && this.teleportLevitation > 0) {
@@ -1047,6 +1036,7 @@ export class HolyCapital3DScene {
   }
 
   _getGroundHeight(x, z) {
+    if (this.interior) return 0;
     if (this.currentRegion !== 'capital' && this.activeKingdom) {
       return this.activeKingdom.getHeight(x, z);
     }
@@ -1110,6 +1100,7 @@ export class HolyCapital3DScene {
       this.keys[key] = true;
 
       if (key === 'escape') {
+        if (this.interior && !this.dialogueQueue && [this.worldMapModal,this.codexModal,this.wardrobeModal].every(el=>el.classList.contains('hidden'))) this._exitHome();
         this._closeCodex();
         this._closeWorldMap();
         this._closeWardrobe();
@@ -1164,6 +1155,7 @@ export class HolyCapital3DScene {
       }
 
       if (key === 'e') {
+        if (e.repeat) return;
         if (this.isSitting) {
           this._standUpFromSeat();
         } else if (this.nearestInteractable) {
@@ -1180,6 +1172,7 @@ export class HolyCapital3DScene {
       } else if (key === 'r' || key === '5') {
         this._castSkill(4);
       } else if (key === ' ') {
+        if (this.isFlying || this.isSwimming) e.preventDefault();
         if (this.isSitting) {
           this._standUpFromSeat();
         } else if (this.isGrounded && !this.isFlying && !this.isSwimming) {
@@ -1310,29 +1303,44 @@ export class HolyCapital3DScene {
         this.joystickBase.classList.remove('active');
       };
 
-      this.joystickZone.addEventListener('pointerdown', (e) => {
+      const startStick = (id, point) => {
         if (!this.running || this.joyPointerId !== null) return;
-        e.stopPropagation();
-        this.joyPointerId = e.pointerId;
-        this.joystickZone.setPointerCapture?.(e.pointerId);
+        this.joyPointerId = id;
         const rect = this.joystickBase.getBoundingClientRect();
         this.joyOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
         this.joystickBase.classList.add('active');
-        updateStick(e.clientX, e.clientY);
+        updateStick(point.clientX, point.clientY);
+      };
+      this.joystickZone.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        startStick(e.pointerId, e);
+        if (this.joyPointerId === e.pointerId) this.joystickZone.setPointerCapture?.(e.pointerId);
       });
       this.joystickZone.addEventListener('pointermove', (e) => {
         if (e.pointerId !== this.joyPointerId) return;
         e.stopPropagation();
         updateStick(e.clientX, e.clientY);
       });
-      this.joystickZone.addEventListener('pointerup', (e) => {
-        if (e.pointerId !== this.joyPointerId) return;
-        resetStick();
-      });
-      this.joystickZone.addEventListener('pointercancel', (e) => {
-        if (e.pointerId !== this.joyPointerId) return;
-        resetStick();
-      });
+      for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        this.joystickZone.addEventListener(name, e => {
+          if (e.pointerId === this.joyPointerId) resetStick();
+        });
+      }
+      // Some mobile views send TouchEvents without PointerEvents. Only claim
+      // the stick if a matching pointer has not already claimed it.
+      this.joystickZone.addEventListener('touchstart', e => {
+        const point = e.changedTouches[0];
+        if (point) startStick('t' + point.identifier, point);
+      }, {passive:true});
+      for (const name of ['touchmove', 'touchend', 'touchcancel']) {
+        this.joystickZone.addEventListener(name, e => {
+          for (const point of e.changedTouches) {
+            if (this.joyPointerId !== 't' + point.identifier) continue;
+            if (name === 'touchmove') updateStick(point.clientX, point.clientY);
+            else resetStick();
+          }
+        }, {passive:true});
+      }
     }
 
     // Tappable Interact Prompt (Touch-Friendly E Button!)
@@ -1347,14 +1355,36 @@ export class HolyCapital3DScene {
       soundEngine.playUIClick();
       this._toggleFlight();
     });
+    for (const [button, sign] of [[this.btnMobileJump, 1], [this.btnMobileDown, -1]]) {
+      if (!button) continue;
+      button.addEventListener('pointerdown', e => {
+        if (!this.running || (!this.isFlying && !this.isSwimming)) return;
+        e.preventDefault();
+        button.setPointerCapture?.(e.pointerId);
+        this.altitudeTouches.set(e.pointerId, sign);
+        if (this.isFlying) soundEngine.playWingFlapSFX();
+      });
+      for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        button.addEventListener(name, e => this.altitudeTouches.delete(e.pointerId));
+      }
+      button.addEventListener('touchstart', e => {
+        if (!this.running || (!this.isFlying && !(this.isSwimming && this.canDive))) return;
+        e.preventDefault();
+        if ([...this.altitudeTouches.values()].includes(sign)) return;
+        for (const point of e.changedTouches) this.altitudeTouches.set('t' + point.identifier, sign);
+        if (this.isFlying) soundEngine.playWingFlapSFX();
+      }, {passive:false});
+      for (const name of ['touchend', 'touchcancel']) {
+        button.addEventListener(name, e => {
+          for (const point of e.changedTouches) this.altitudeTouches.delete('t' + point.identifier);
+        });
+      }
+      button.addEventListener('contextmenu', e => e.preventDefault());
+    }
     this.btnMobileJump?.addEventListener('click', () => {
-      if (!this.running) return;
-      if (this.isSitting) {
-        this._standUpFromSeat();
-      } else if (this.isFlying) {
-        this.playerPos.y = Math.min(this.activeKingdom ? FLIGHT_LIMIT : 180, this.playerPos.y + 4.5);
-        soundEngine.playWingFlapSFX();
-      } else if (this.isGrounded) {
+      if (!this.running || this.isFlying || this.isSwimming) return;
+      if (this.isSitting) this._standUpFromSeat();
+      else if (this.isGrounded) {
         this.playerVelY = 8.4;
         this.isGrounded = false;
         soundEngine.playUIClick();
@@ -1444,13 +1474,29 @@ export class HolyCapital3DScene {
     const txt = this.btnSpeedStride.querySelector('.pill-txt');
     const shortTxt = this.btnSpeedStride.querySelector('.pill-short');
     if (txt) txt.textContent = this.speedStride ? ' Lướt (F): Bật' : ' Lướt (F)';
-    if (shortTxt) shortTxt.textContent = this.speedStride ? ' 55m/s' : ' Lướt';
+    if (shortTxt) shortTxt.textContent = this.speedStride ? ' Bật' : ' Lướt';
     this.btnSpeedStride.classList.toggle('active-mode', this.speedStride);
     this.btnMobileDash?.classList.toggle('active-mode', this.speedStride);
-    this._showToast(this.speedStride ? '⚡ Đã bật Lướt Nhanh Nguyên Tố (55 m/s) để khám phá đại bản đồ!' : 'Đã về tốc độ chạy thường.');
+    this._showToast(this.speedStride ? 'Đã bật lướt nhanh • Chạy 55 m/s, bay 144 m/s' : 'Đã tắt lướt nhanh');
+  }
+
+  _syncFlightControls() {
+    const mode = this.isFlying ? 'fly' : this.isSwimming && this.canDive ? 'swim' : 'walk';
+    if (mode === this.mobileMode) return;
+    this.mobileMode = mode;
+    this.altitudeTouches.clear();
+    this.btnFlyToggle?.classList.toggle('active-mode', this.isFlying);
+    this.btnMobileFly?.classList.toggle('active-mode', this.isFlying);
+    if (this.btnMobileJump) {
+      this.btnMobileJump.querySelector('span').textContent = this.isFlying ? 'Bay lên' : mode === 'swim' ? 'Nổi lên' : 'Nhảy';
+      this.btnMobileFly.querySelector('span').textContent = this.isFlying ? 'Đáp' : 'Bay';
+      this.btnMobileDown.hidden = mode === 'walk';
+      this.btnMobileDown.querySelector('span').textContent = this.isFlying ? 'Hạ thấp' : 'Lặn';
+    }
   }
 
   _toggleFlight() {
+    if (this.interior) return this._showToast('Hãy ra ngoài để bay.');
     if (this.campaign.busy && !this.isFlying) return;
     if (this.isSitting) this._standUpFromSeat();
     this.isFlying = !this.isFlying;
@@ -1461,13 +1507,12 @@ export class HolyCapital3DScene {
       this.isGrounded = false;
       this.isSwimming = false;
       soundEngine.playWingFlapSFX();
-      this._showToast('🪽 Đã kích hoạt Bay Nguyên Tố! Nhấn Space bay lên, Ctrl/X hạ xuống, V để hạ cánh.');
+      this._showToast(this.btnMobileJump?.offsetWidth ? 'Giữ Bay lên hoặc Hạ thấp để chỉnh độ cao. Chạm Đáp để hạ cánh.' : '🪽 Đã kích hoạt Bay Nguyên Tố! Nhấn Space bay lên, Ctrl/X hạ xuống, V để hạ cánh.');
     } else {
       this._showToast('Đã tắt chế độ Bay — hạ cánh theo trọng lực tự nhiên!');
     }
     if (this.wingGroup) this.wingGroup.visible = this.isFlying;
-    this.btnFlyToggle?.classList.toggle('active-mode', this.isFlying);
-    this.btnMobileFly?.classList.toggle('active-mode', this.isFlying);
+    this._syncFlightControls();
   }
 
   _toggleCameraMode(forceMode = null) {
@@ -1538,6 +1583,7 @@ export class HolyCapital3DScene {
   }
 
   _updateZoneStreaming() {
+    if (this.interior) return;
     const { x, z } = this.playerPos;
     if (this.currentRegion !== 'capital') {
       for (const zone of this.activeKingdom?.zones || []) {
@@ -1583,6 +1629,7 @@ export class HolyCapital3DScene {
       console.warn(`Unknown travel destination: ${regionId}`);
       return;
     }
+    this._exitHome();
     if (this.currentRegion === regionId && this.running && !spot) {
       this._closeWorldMap();
       this._closeWardrobe();
@@ -1680,6 +1727,7 @@ export class HolyCapital3DScene {
           return;
         }
         this.scene.add(this.activeKingdom.root);
+        this.activeKingdom.neighbours = neighbourhood(this.activeKingdom.root, regionId, this.activeKingdom.villagers, this.isPhone);
         this.interactables = this.activeKingdom.interactables;
         this.colliders = this.activeKingdom.colliders;
         this.activeDoors = this.activeKingdom.heroHouseDoors || [];
@@ -1752,15 +1800,18 @@ export class HolyCapital3DScene {
   }
 
   _placePlayerAtSpot(spot) {
+    this._exitHome();
     this.playerVelY = 0;
     this.skillMove = null;
     this.isSitting = this.isSwimming = false;
     this.isGrounded = true;
     this.introPanTimer = 0;
     // camYaw = 0 places camera SOUTH (+Z) of hero looking NORTH (-Z) straight into buildings & gates!
-    if (this.activeKingdom && spot.startsWith('site-')) {
+    if (this.activeKingdom && (spot === 'nearby-home' || spot.startsWith('site-'))) {
       this.bannerEl.classList.add('hidden');
-      const point=this.activeKingdom.waypoints[Number(spot.slice(5))];
+      const point = spot === 'nearby-home'
+        ? residenceStop(this.activeKingdom, this.physics, this.playerPos)
+        : this.activeKingdom.waypoints[Number(spot.slice(5))];
       if(!point) return;
       this.isFlying=!!point.fly;
       this.isGrounded=!point.fly;
@@ -1978,6 +2029,7 @@ export class HolyCapital3DScene {
     this.worldMapBody.innerHTML = `
       ${localStops.length ? `<div class="wm-quick-strip wm-local">
         <strong>Đi trong vương quốc</strong>
+        <button class="wm-quick-btn" data-quick-region="${this.currentRegion}" data-quick-spot="nearby-home">Nhà dân gần nhất</button>
         ${localStops.map((point,i)=>`<button class="wm-quick-btn" data-quick-region="${this.currentRegion}" data-quick-spot="site-${i}">${point.label}</button>`).join('')}
       </div>` : ''}
       <div class="wm-quick-strip">
@@ -2025,6 +2077,7 @@ export class HolyCapital3DScene {
 
   _saveProgress(send = true) {
     if (!this.running || this.travelling || !this.progress || !this.hero) return;
+    const outside = this.interior?.outside;
     const h = this.hero;
     const flags = Number(this.questState.talkedHerald) + 2 * Number(this.questState.inspectedAltar) +
       4 * Number(this.questState.resonatedPortal);
@@ -2033,8 +2086,8 @@ export class HolyCapital3DScene {
       stage: this.campaign.stage, replay: this.campaign.replay,
       elementId: h.elementId, name: h.name, alt: !!h.useAltGender, weaponTier: h.weaponTier,
       outfit: this.selectedOutfit?.id || '', region: this.currentRegion,
-      position: this.playerPos.toArray().map(v => Math.round(v * 1000) / 1000),
-      facing: this.playerFacing, flying: this.isFlying, fruit: this.ateMiracleFruit,
+      position: (outside?.pos ?? this.playerPos).toArray().map(v => Math.round(v * 1000) / 1000),
+      facing: outside?.facing ?? this.playerFacing, flying: outside?.flying ?? this.isFlying, fruit: this.ateMiracleFruit,
       inventory: { ...this.inventory }, storageVault: { ...this.storageVault },
       playerGold: this.playerGold, magicResearchLv: this.magicResearchLv
     }, send);
@@ -2156,6 +2209,7 @@ export class HolyCapital3DScene {
   }
 
   _resetInput() {
+    this.altitudeTouches.clear();
     this.keys = {};
     this.joyVec = { x: 0, z: 0 };
     this.joySprint = false;
@@ -2169,6 +2223,7 @@ export class HolyCapital3DScene {
   }
 
   stop() {
+    this._exitHome();
     this._saveProgress();
     clearInterval(this.autosaveTimer);
     clearTimeout(this.travelTimer);
@@ -2261,7 +2316,7 @@ export class HolyCapital3DScene {
     this.skillAnimType = animByType[sk.type] || 'slash';
     soundEngine.playSkillSFX(el.id, idx === 4 ? 3 : idx >= 2 ? 2 : 1);
 
-    const questCast = this.campaign.aimSkill(idx); // Align before capturing the spell direction.
+    const questCast = !this.interior && this.campaign.aimSkill(idx); // Align before capturing the spell direction.
     const castOrigin = this.playerPos.clone();
     const fwd = new THREE.Vector3(Math.sin(this.playerFacing), 0, Math.cos(this.playerFacing));
 
@@ -2293,8 +2348,9 @@ export class HolyCapital3DScene {
     if (idx >= 3) {
       const phoenix = sk.type === 'phoenixSwoop';
       const ultimate = idx === 4;
-      this.castView = {age:0, duration:phoenix ? 2.52 : ultimate ? 2.65 : 1.6,
-        pull:ultimate ? 6.4 : phoenix ? 3.6 : 1.85, lift:ultimate ? 2.4 : phoenix ? 1.25 : 0.4,
+      const guardian = idx === 3 && ['kim','moc','tho'].includes(el.id);
+      this.castView = {age:0, duration:guardian ? 2.8 : phoenix ? 2.52 : ultimate ? 2.65 : 1.6,
+        pull:guardian ? (this.camera.aspect < .82 ? 6 : 1.6) : ultimate ? 6.4 : phoenix ? 3.6 : 1.85, lift:guardian ? 1.3 : ultimate ? 2.4 : phoenix ? 1.25 : 0.4,
         bank:phoenix && !this.campaign.inReach ? -0.32 : 0};
     }
     if (idx === 4) this.cameraShake = 0.45;
@@ -2314,7 +2370,7 @@ export class HolyCapital3DScene {
 
     // Casting a spell near the Central Crystal Astral Orb in the Plaza channels a FULL dramatic Anime Magic Beam FIRST,
     // and upon striking the Orb projects the Floating 3D Holographic World Map directly above the Plaza Pillar!
-    if (!questCast && this.currentRegion === 'capital' && Math.hypot(this.playerPos.x, this.playerPos.z) < 28 && !this.orbBeamInProgress && !this.teleportLock) {
+    if (!this.interior && !questCast && this.currentRegion === 'capital' && Math.hypot(this.playerPos.x, this.playerPos.z) < 28 && !this.orbBeamInProgress && !this.teleportLock) {
       this._fireBeamToAstralOrb(el.id, false, 1.65, () => {
         if (this.running && this.currentRegion === 'capital') {
           this._openPlazaHoloMap();
@@ -2330,9 +2386,97 @@ export class HolyCapital3DScene {
     }
   }
 
+  _enterHome(entry) {
+    if (this.interior || this.teleportLock || this.campaign.busy) return;
+    const room = expandedHome(this.currentRegion, entry);
+    room.outside = {
+      pos: this.playerPos.clone(), facing: this.playerFacing, flying: this.isFlying,
+      swimming: this.isSwimming, grounded: this.isGrounded, swimLift: this.swimLift,
+      yaw: this.camYaw, pitch: this.camPitch, distance: this.camDist,
+      physics: this.physics, interactions: this.interactables, door: entry.door,
+      hidden: [], fog: this.scene.fog
+    };
+    this._resetThreshold();
+    this.interior = room;
+    this.scene.fog = null;
+    for (const obj of this.scene.children) {
+      if (!obj.visible || obj.isLight || obj === this.playerRig.group || obj === this.footShadow) continue;
+      obj.visible = false;
+      room.outside.hidden.push(obj);
+    }
+    this.scene.add(room.root);
+    this.physics = room.physics;
+    this.interactables = room.items;
+    this.playerPos.set(0, 0, room.halfD - 6.5);
+    this.isFlying = this.isSwimming = false;
+    this.isGrounded = true;
+    this.playerFacing = Math.PI;
+    this.camYaw = 0;
+    this.camPitch = .085;
+    this.camDist = 5.8;
+    this.btnExitHome.classList.remove('hidden');
+    this.roomBadgeEl.classList.add('hidden');
+    this._syncFlightControls();
+    this._snapCameraImmediate();
+    soundEngine.playDoorSFX(true);
+  }
+
+  _resetThreshold() {
+    this._resetInput();
+    this.nearestInteractable = null;
+    this.interactPromptEl.classList.add('hidden');
+    this.introPanTimer = this.playerVelY = 0;
+    this.seatInfo = this.skillMove = this.castView = null;
+    this.isSitting = false;
+    this.dust.update(0, null);
+    this.bannerEl.classList.add('hidden');
+    for (const fx of this.vfxEffects) releaseObject(fx.mesh);
+    this.vfxEffects.length = 0;
+  }
+
+  _exitHome(inner = false) {
+    if (!this.interior) return;
+    const { outside, root } = this.interior;
+    this.interior = null;
+    this._resetThreshold();
+    releaseObject(root);
+    this.scene.fog = outside.fog;
+    for (const obj of outside.hidden) obj.visible = true;
+    this.physics = outside.physics;
+    this.interactables = outside.interactions;
+    this.camYaw = outside.yaw;
+    this.camPitch = outside.pitch;
+    this.camDist = outside.distance;
+    this.playerFacing = outside.facing;
+    this.isFlying = outside.flying;
+    this.isSwimming = outside.swimming;
+    this.isGrounded = outside.grounded;
+    this.swimLift = outside.swimLift;
+    this.playerPos.copy(outside.pos);
+    if (inner && outside.door) {
+      const p = outside.door.pos;
+      const z = p.z - 1.65;
+      if (!this.physics.collidesHorizontal(p.x, z, p.y)) {
+        this.playerPos.set(p.x, p.y, z);
+        this.isFlying = this.isSwimming = false;
+        this.isGrounded = true;
+        this.camYaw = 0;
+        this.camDist = 4.8;
+        this.playerFacing = Math.PI;
+      }
+    }
+    this.btnExitHome.classList.add('hidden');
+    this._syncFlightControls();
+    this._updateZoneStreaming();
+    this._snapCameraImmediate();
+    soundEngine.playDoorSFX(false);
+  }
+
   _triggerInteract(item) {
     if (this.campaign.busy || this.travelling || this.dialogueQueue) return;
     if (item.type === 'miracle_fruit' && this.ateMiracleFruit) return;
+    if (item.type === 'home') return this._enterHome(item);
+    if (item.type === 'leave_home' || item.type === 'original_home') return this._exitHome(item.type === 'original_home');
     if (item.type === 'fire_story') return this.campaign.interact(item);
     soundEngine.playUIClick();
     if (item.type === 'npc') {
@@ -3335,11 +3479,11 @@ export class HolyCapital3DScene {
       stone.rotation.y = t*1.4;
       stone.scale.setScalar(0.238 + 0.016*Math.sin(t*4.6) + Math.max(0,this.attackAnim || 0)*0.08);
     }
-    this._updateWorldAnimations(dt, t);
+    if (!this.interior) this._updateWorldAnimations(dt, t);
     this._updatePlayer(dt, t);
     this._updateCamera(dt);
     this._updateVFX(dt);
-    this.campaign.tick(t, dt);
+    if (!this.interior) this.campaign.tick(t, dt);
     this._updateInteractables();
     this._updateCooldownUI(dt);
     this._drawMinimap();
@@ -3353,6 +3497,9 @@ export class HolyCapital3DScene {
 
   _updateWorldAnimations(dt, t) {
     this.skyMat.uniforms.uTime.value = t;
+    if (this.currentRegion === 'capital') {
+      for (const rig of this.npcRigs) if (rig.group.visible) rig.wings?.beat(dt, false, true);
+    }
 
     // 1. Live 24h Day/Night Cycle, Seasons, Weather Particles & Volumetric Sunbeams (Items 11 & 17!)
     if (this.envSystem) {
@@ -3491,6 +3638,8 @@ export class HolyCapital3DScene {
       b.mesh.rotation.y = b.angle + Math.PI / 2;
     }
 
+    moveNeighbours(this.activeKingdom?.neighbours || this.capitalNeighbours, this, dt, t);
+
     // 56 Multi-Tribe Citizens following REAL HOUR-BASED DAILY LIFE SCHEDULES (Item 12: Work, Shop, Study, Eat, Festival, Rest!)
     const hr = this.envSystem ? this.envSystem.worldHour : 10.0;
     const isNightRest = hr >= 21.5 || hr < 6.0;
@@ -3607,6 +3756,7 @@ export class HolyCapital3DScene {
         f.tail.rotation[f.vertical?'x':'y']=.47*Math.sin(t*3.2+f.phase-.5);
       }
       for (const v of kd.villagers) {
+        if (v.local) continue;
         v.walkT += dt * 6.5;
         const a = v.phase + t * v.speed;
         const vx = (v.centerX || 0) + Math.cos(a) * v.r;
@@ -3615,7 +3765,7 @@ export class HolyCapital3DScene {
         const depth=v.seaStyle?THREE.MathUtils.smoothstep(-groundY,.12,2.45):0;
         const vy=groundY+depth*(1.18+.12*Math.sin(t*2+v.phase));
         v.rig.group.position.set(vx,vy,vz);
-        v.rig.group.visible=this.playerPos.distanceToSquared(v.rig.group.position)<(this.isPhone?2500:10000);
+        v.rig.group.visible=this.playerPos.distanceToSquared(v.rig.group.position)<(this.isPhone?6400:22500);
         if(!v.rig.group.visible) continue;
         if(depth>0 && !v.merfolk){
           v.merfolk=buildMerfolk('thuy',v.female,v.seaStyle,true);
@@ -3665,9 +3815,13 @@ export class HolyCapital3DScene {
       this._standUpFromSeat();
     }
 
+    this._syncFlightControls();
+    let liftAxis = Number(!!this.keys[' ']) - Number(!!(this.keys.x || this.keys.control));
+    for (const sign of this.altitudeTouches.values()) liftAxis += sign;
+    liftAxis = modalOpen || this.teleportLock || this.campaign.busy ? 0 : Math.sign(liftAxis);
     const sprinting = this.keys['shift'] || this.speedStride || this.joySprint;
     const baseSpeed = this.isFlying
-      ? (sprinting ? 48.0 : 28.0)
+      ? (sprinting ? 144 : 84)
       : this.isSwimming
         ? (sprinting ? 11.5 : 7.2)
         : this.speedStride
@@ -3706,6 +3860,7 @@ export class HolyCapital3DScene {
       if (move.elapsed >= move.duration) this.skillMove = null;
     }
     const extraBlockCheck = (nx, nz, footY) => {
+      if (this.interior) return Math.abs(nx) > this.interior.halfW || Math.abs(nz) > this.interior.halfD;
       const distFromCenter = Math.hypot(nx, nz);
       if (this.currentRegion === 'capital') {
         // City Wall solid up to y=26m (can walk cleanly through all 4 Monumental City Gates at |x|<15 or |z|<15, or fly over!)
@@ -3718,7 +3873,7 @@ export class HolyCapital3DScene {
       return false;
     };
 
-    const oceanRegion = this.currentRegion === 'thuy' && this.canDive && !this.isFlying;
+    const oceanRegion = !this.interior && this.currentRegion === 'thuy' && this.canDive && !this.isFlying;
     const currentSeaBed = oceanRegion ? this._getGroundHeight(this.playerPos.x, this.playerPos.z) : 0;
     const nextSeaBed = oceanRegion ? this._getGroundHeight(this.playerPos.x + dx, this.playerPos.z + dz) : 0;
     const oceanTransition = oceanRegion && !this.isSitting &&
@@ -3731,12 +3886,13 @@ export class HolyCapital3DScene {
       this.isGrounded = true;
       this.isSwimming = false;
     } else if (this.isFlying) {
+      // Carry the camera through the actual swept displacement, even when flying backwards.
+      const before = this.playerPos.clone();
       // ITEM 13: ELEMENTAL FLIGHT WITH 3D ALTITUDE & SOLID BUILDING COLLISION!
-      let vy = 0;
-      if (this.keys[' ']) vy += 18.0;
-      if (this.keys['x'] || this.keys['control']) vy -= 18.0;
+      const vy = liftAxis * 54;
       const landed = this.physics.flyAndCollide(this.playerPos, dx, vy * dt, dz,
         (x, z) => this._getGroundHeight(x, z), extraBlockCheck, this.activeKingdom ? FLIGHT_LIMIT : 190);
+      if (!this.introPanTimer) this.camera.position.sub(before).add(this.playerPos);
       if (landed) this._toggleFlight();
       this.isGrounded = landed;
       this.isSwimming = false;
@@ -3744,7 +3900,7 @@ export class HolyCapital3DScene {
       this.physics.flyAndCollide(this.playerPos, dx, 0, dz,
         (x, z) => this._getGroundHeight(x, z), extraBlockCheck);
       const seabed = this._getGroundHeight(this.playerPos.x, this.playerPos.z);
-      const lift=(this.keys[' ']?1:0)-(this.keys.control||this.keys.x?1:0);
+      const lift=liftAxis;
       this.swimLift=THREE.MathUtils.clamp((this.swimLift||0)+lift*dt*7,0,Math.max(0,-seabed-4));
       const targetY=seabed+(3.15+this.swimLift)*THREE.MathUtils.smoothstep(-seabed,1.15,5);
       this.playerPos.y += THREE.MathUtils.clamp(targetY - this.playerPos.y, -4.6 * dt, 4.6 * dt);
@@ -3795,14 +3951,14 @@ export class HolyCapital3DScene {
       if (this.roomBadgeEl) {
         if (room) {
           this.roomBadgeEl.innerHTML = `<strong>${room.building}</strong> • ${room.floor} — ${room.room}`;
-          this.roomBadgeEl.classList.remove('hidden');
+          this.roomBadgeEl.classList.toggle('hidden', !!this.interior);
         } else {
           this.roomBadgeEl.classList.add('hidden');
         }
       }
     }
 
-    if (this.currentRegion === 'thuy') {
+    if (!this.interior && this.currentRegion === 'thuy') {
       const underwater = inSea && this.playerPos.y < -0.8;
       if (underwater && this.canDive) {
         this.scene.fog.color.setHex(0x2fb3d9);
@@ -3842,14 +3998,10 @@ export class HolyCapital3DScene {
       this.playerRig.leftLeg.rotation.x = 0.25 + Math.sin(t * 3.5) * 0.1;
       this.playerRig.rightLeg.rotation.x = 0.40 - Math.sin(t * 3.5) * 0.1;
       this.playerRig.leftArm.rotation.x = -0.35;
-      this.playerRig.leftArm.rotation.z = 0.45;
-      this.playerRig.rightArm.rotation.z = -0.45;
-      if (this.wingGroup && this.wingL && this.wingR) {
-        this.wingGroup.visible = true;
-        const flap = Math.sin(t * (moving ? 9.5 : 5.2)) * 0.48;
-        this.wingL.rotation.y = -0.35 + flap;
-        this.wingR.rotation.y = 0.35 - flap;
-      }
+      this.playerRig.leftArm.rotation.z = -.32;
+      this.playerRig.rightArm.rotation.x = -.25;
+      this.playerRig.rightArm.rotation.z = .32;
+      this.wings.beat(dt, moving);
     } else if (this.isSwimming) {
       // Natural Breaststroke / Freestyle Swimming Animation!
       const stroke = t * (moving ? 6.5 : 2.8);
@@ -3943,7 +4095,7 @@ export class HolyCapital3DScene {
         this.playerRig.rightArm.rotation.z = Math.cos(p * Math.PI) * 0.75;
       }
     } else {
-      if (!this.isSwimming && !this.isSitting) {
+      if (!this.isSwimming && !this.isSitting && !this.isFlying) {
         this.playerRig.rightArm.rotation.x = swing * 0.4 - 0.14;
         this.playerRig.rightArm.rotation.z = 0.14;
       }
@@ -3965,6 +4117,9 @@ export class HolyCapital3DScene {
     if (this.playerRig.ponytailPivot) {
       this.playerRig.ponytailPivot.rotation.x = moving ? 0.25 + Math.abs(Math.sin(this.walkCycle)) * 0.22 : Math.sin(t * 2.0) * 0.05;
     }
+
+    this.wingGroup.visible = this.isFlying && !this.isSwimming;
+    this.dust.update(dt, this.wingGroup.visible && this.cameraMode === 'third' ? this.wings : null);
 
     // Real vertex-waving cloth cape animation!
     const cape = this.playerRig.cape;
@@ -3994,7 +4149,8 @@ export class HolyCapital3DScene {
 
     // Update live District / Kingdom Zone Name HUD!
     let distName = '';
-    if (this.currentRegion === 'capital') {
+    if (this.interior) distName = room?.building || 'Đại sảnh';
+    else if (this.currentRegion === 'capital') {
       distName = getCapitalDistrictName(this.playerPos.x, this.playerPos.z);
     } else {
       const el = ELEMENTS[this.currentRegion];
@@ -4036,6 +4192,7 @@ export class HolyCapital3DScene {
     const strength = cast ? Math.min(1, cast.age*5, (cast.duration-cast.age)*3) : 0;
     let yaw = this.camYaw, pitch = this.camPitch;
     let distance = this.camDist;
+    if (this.isFlying) distance = Math.max(distance, 1.7 + 4.85 / this.camera.aspect);
     if (this.holoMap?.active && this.currentRegion === 'capital') {
       lookTarget.lerp(new THREE.Vector3(0,9.2,0),0.56);
     } else if (this.isSwimming && this.canDive) {
@@ -4044,7 +4201,7 @@ export class HolyCapital3DScene {
       distance = Math.max(distance,6.8);
       pitch += .13*blend;
       yaw += .055*blend;
-    } else if (this.campaign.inReach && !this.isFlying) {
+    } else if (!this.interior && this.campaign.inReach && !this.isFlying) {
       // Frame both actors without changing the player's movement axes.
       const pos = this.campaign.target.pos;
       const angle = Math.atan2(this.playerPos.x-pos.x,this.playerPos.z-pos.z);
@@ -4182,7 +4339,17 @@ export class HolyCapital3DScene {
         bestDist = d;
       }
     }
-    const questTarget = this.campaign.target;
+    if (!this.interior) {
+      if (best?.homeTitle && this.playerPos.z >= best.pos.z - .1) {
+        best = {type:'home', label:'Vào ' + best.homeTitle, title:best.homeTitle,
+          variant: Math.abs(Math.floor(best.pos.x)), villa:best.villa, door:best};
+      }
+      if (!best) {
+        best = nearestHome(this.activeKingdom?.homes || this.capitalHomes, this.currentRegion,
+          this.playerPos, (x,z) => this._getGroundHeight(x,z));
+      }
+    }
+    const questTarget = !this.interior && this.campaign.target;
     if (questTarget && !this.travelling && this.playerPos.distanceTo(questTarget.pos) <= questTarget.radius) {
       best = questTarget;
     }
@@ -4219,6 +4386,21 @@ export class HolyCapital3DScene {
     ctx.arc(mid, mid, mid - 2, 0, Math.PI * 2);
     ctx.fill();
 
+    if (this.interior) {
+      const {halfW, halfD, items} = this.interior;
+      const scale = 59 / halfW;
+      ctx.strokeStyle = '#e2be72';
+      ctx.strokeRect(mid-59, mid-halfD*scale,118,halfD*2*scale);
+      for (const {type, pos} of items) {
+        ctx.fillStyle = type==='leave_home' ? '#5dfbd8' : '#ffdb98';
+        ctx.fillRect(mid+pos.x*scale-3,mid+pos.z*scale-3,6,6);
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(mid+this.playerPos.x*scale,mid+this.playerPos.z*scale,4,0,Math.PI*2);
+      ctx.fill();
+      return;
+    }
     if (this.currentRegion === 'capital') {
       // Dynamic Zoom Minimap for 100x Grand Capital (R = 1,650m!): zoom in near Plaza/Districts, zoom out for Outer Farms!
       const playerR = Math.hypot(this.playerPos.x, this.playerPos.z);

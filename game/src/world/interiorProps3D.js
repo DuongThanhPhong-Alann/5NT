@@ -626,6 +626,7 @@ export function buildWalkableVillageHouse3D({ theme = 'kim', title = 'Nhà Dân 
     id: `village_door_${theme}_${Math.floor(Math.random() * 9999)}`,
     label: `🚪 Mở / Đóng Cửa (${title})`
   });
+  frontDoor.interactable.homeTitle = title;
   house.add(frontDoor.group);
   doors.push(frontDoor.doorRef);
   interactablesLocal.push(frontDoor.interactable);

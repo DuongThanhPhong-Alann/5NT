@@ -397,6 +397,8 @@ export function buildHeroHouse({ theme = 'capital', ownerName = 'Người Đư�
     phys, id: `front_door_${theme}`,
     label: `🚪 Mở / Đóng Cửa Chính (${cfg.buildingName})`
   });
+  frontDoor.interactable.homeTitle = cfg.buildingName;
+  frontDoor.interactable.villa = true;
   house.add(frontDoor.group);
   doors.push(frontDoor.doorRef);
   interactablesLocal.push(frontDoor.interactable);

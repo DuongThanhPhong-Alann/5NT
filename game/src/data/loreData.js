@@ -51,7 +51,7 @@ export const ELEMENTS = {
       { key: '1', type: 'crossSlash', name: 'Hoàng Kim Thập Tự Trảm', cooldown: 0.65, desc: 'Vung Kiếm Đá chém 2 đường sáng chữ X vàng – hắc diện thạch xé gió lao tới.' },
       { key: '2', type: 'blinkDash', name: 'Thuấn Bộ Kiếm Ảnh', cooldown: 2.8, desc: 'Lướt biến ảnh 10m về phía trước, để lại 3 tàn ảnh kiếm quang vàng chém cắt dọc đường.' },
       { key: '3', type: 'flyingSwords', name: 'Thạch Kiếm Luân Hồi', cooldown: 4.6, desc: 'Triệu hồi 6 phi kiếm đá-vàng xếp cánh quạt sau lưng rồi phóng liên thanh xuyên phá phía trước.' },
-      { key: 'Q', type: 'colossalCleave', name: 'Cự Thạch Trảm Thiên', cooldown: 6.8, desc: 'Ngưng tụ Cự Kiếm Đá 8m bổ thẳng từ trên cao xuống xé toạc khe kim quang dài 12m.' },
+      { key: 'Q', type: 'colossalCleave', name: 'Bạch Hổ Trảm', cooldown: 6.8, desc: 'Triệu hồi Bạch Hổ vồ tới cùng Cự Kiếm Đá 8m bổ thẳng từ trên cao xuống xé toạc khe kim quang dài 12m.' },
       { key: 'R', type: 'motherstoneJudgment', name: 'Đỉnh Đá Mẹ Phán Quyết', cooldown: 11.5, desc: 'Mở thiên ấn vàng giáng Thần Kiếm Đỉnh Đá Mẹ khổng lồ 16m kèm 12 trụ tinh thể bùng nổ.' }
     ]
   },
@@ -107,7 +107,7 @@ export const ELEMENTS = {
       { key: '1', type: 'bloomSeed', name: 'Hạt Giống Nở Rộ', cooldown: 0.75, desc: 'Phóng hạt sáng vòng cung chạm đất nở bung khóm hoa gai lục bảo tỏa phấn chữa lành.' },
       { key: '2', type: 'thornWall', name: 'Tường Gai Trường Sinh', cooldown: 3.4, desc: 'Dựng hàng rào dây leo sống & hoa gai 3D rộng 8m uốn lượn chặn ngang trước mặt.' },
       { key: '3', type: 'healingSanctuary', name: 'Suối Nguồn Thanh Tẩy', cooldown: 5.5, desc: 'Tạo Vòm Thánh Đường Hoa Sen cùng suối phấn hoa vàng-lục hồi phục và thanh tẩy Hắc Ám.' },
-      { key: 'Q', type: 'ancientRoots', name: 'Cánh Đồng Rễ Cổ Thụ', cooldown: 7.0, desc: 'Phóng 6 nhánh rễ đại thụ 3D bò lan 14m, trồi tua dây leo xoắn trói chặt kẻ địch.' },
+      { key: 'Q', type: 'ancientRoots', name: 'Hươu Thần Cổ Thụ', cooldown: 7.0, desc: 'Hươu thần băng qua rừng, gọi 6 nhánh rễ đại thụ 3D bò lan 14m, trồi tua dây leo xoắn trói chặt kẻ địch.' },
       { key: 'R', type: 'worldTreeGenesis', name: 'Cây Thế Giới Khởi Nguyên', cooldown: 12.0, desc: 'Dựng Cây Thế Giới cao 15m bộ rễ tỏa sáng rộng 14m rải mưa lá lục bảo và 18 linh điệp.' }
     ]
   },
@@ -275,7 +275,7 @@ export const ELEMENTS = {
       { key: '1', type: 'fissureSmash', name: 'Trọng Chùy Liệt Địa', cooldown: 0.85, desc: 'Nện búa xé toạc vết nứt địa chấn phát sáng dài 13m cùng hai hàng răng đá sa thạch.' },
       { key: '2', type: 'meteorLeapSlam', name: 'Nhảy Búa Thiên Thạch', cooldown: 3.5, desc: 'Bật nhảy vọt 9m lên cao rồi giáng búa tạo hố nứt địa chấn hất văng 10 tảng đá lớn.' },
       { key: '3', type: 'sandstoneBastion', name: 'Thành Lũy Sa Thạch', cooldown: 5.5, desc: 'Dựng Bức Tường Pháo Đài Cự Thạch Đồng Cổ vòng cung rộng 9m khắc phù văn đất mẹ.' },
-      { key: 'Q', type: 'quicksandFists', name: 'Vực Cát Lún Ốc Đảo', cooldown: 7.2, desc: 'Mở vực xoáy cát hổ phách rộng 10m phía trước triệu hồi 4 Bàn Tay Đá Khổng Lồ nghiền nát.' },
+      { key: 'Q', type: 'quicksandFists', name: 'Thần Quy Cát Lún', cooldown: 7.2, desc: 'Rùa thần trồi lên, mở vực xoáy cát hổ phách rộng 10m phía trước triệu hồi 4 Bàn Tay Đá Khổng Lồ nghiền nát.' },
       { key: 'R', type: 'titanHammerDrop', name: 'Đất Mẹ Thái Cổ Cự Chùy', cooldown: 12.5, desc: 'Triệu hồi Thần Chùy Khổng Lồ 14m từ hư không bổ nát mặt đất tạo khe nứt vàng & mưa đá.' }
     ]
   }

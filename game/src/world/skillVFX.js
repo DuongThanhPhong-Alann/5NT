@@ -1,3 +1,4 @@
+import { summonGuardian } from './spiritGuardians.js';
 import { sendPhoenix } from './firePhoenix.js';
 import { burst, trail } from './magicEffects.js';
 import { batchRigid, compactDevice, paintedCanvas } from '../graphics/sceneTools.js';
@@ -1009,6 +1010,9 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
     vfxEffects.push({ mesh, age: 0, maxAge, update });
   };
 
+  if (skillIdx === 3 && ['kim', 'moc', 'tho'].includes(element.id)) {
+    summonGuardian(addEffect, element.id, playerPos, playerFacing, groundAt);
+  }
   castFragments(addEffect, element, skillIdx, origin, fwd);
 
   // Layer contact debris at the strike point, timed to the actual swing, dash or eruption.
@@ -1404,6 +1408,8 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       const rootField = new THREE.Group();
       rootField.position.copy(playerPos);
       rootField.rotation.y = playerFacing;
+      const newLeaf = new THREE.MeshStandardMaterial({color:0x96df49,emissive:0x295316,roughness:.46});
+      const blade = new THREE.SphereGeometry(1,9,6).scale(.117,.34,.045).translate(0,.27,0);
 
       for (let r = 0; r < 6; r++) {
         const spread = ((r - 2.5) / 2.5) * 1.18;
@@ -1413,7 +1419,18 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
           const wiggle = Math.sin(s * 0.75 + r * 1.3) * 0.65;
           pts.push(new THREE.Vector3(Math.sin(spread) * d + Math.cos(spread) * wiggle, 0.12 + Math.abs(Math.sin(s * 0.65 + r)) * 0.68, Math.cos(spread) * d - Math.sin(spread) * wiggle));
         }
-        rootField.add(new THREE.Mesh(createTaperedOrganicTube(pts, 0.24, 0.08, 32, 9), vineMat));
+        rootField.add(new THREE.Mesh(createTaperedOrganicTube(pts, 0.182, 0.048, 32, 9), vineMat));
+        for(let j=1;j<pts.length;j+=2) {
+          const node=pts[j];
+          for (const side of [-1,1]) {
+            const leaf=new THREE.Mesh(blade,side>0?newLeaf:vineMat);
+            leaf.position.copy(node);
+            leaf.rotation.order='YXZ';
+            leaf.rotation.y=spread+j*.45;
+            leaf.rotation.z=side*(.66+.38*Math.cos(j+r));
+            rootField.add(leaf);
+          }
+        }
 
         const endPt = pts[pts.length - 1];
         const snarePts = [];
@@ -1428,6 +1445,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         tipFlower.position.set(endPt.x, 0.08, endPt.z);
         rootField.add(tipFlower);
       }
+      batchRigid(rootField);
       rootField.scale.setScalar(0.05);
       addEffect(rootField, 2.3, (dt, age, ma) => {
         const p = age / ma;
@@ -1670,7 +1688,13 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         const grow = p < 0.2 ? p / 0.2 : p > 0.8 ? Math.max(0.01, (1 - p) / 0.2) : 1;
         tsunami.scale.setScalar(grow);
         tsunami.position.addScaledVector(fwd, 7.2 * dt);
-        leviathan.position.y = 6.8 + Math.sin(age * 5.0) * 0.65;
+        // Curl the dragon across the leading face of the wave before it dives.
+        const turn = THREE.MathUtils.smoothstep(p, .48, .92);
+        leviathan.rotation.order = 'YXZ';
+        leviathan.rotation.y = -2.34 + turn*2.18;
+        leviathan.rotation.x = .21 + turn*.4;
+        leviathan.position.set(-4.65+turn*6.2, 6.9+Math.sin(age*4.4)*.6, -1.65+turn*6);
+
       });
     }
     return;

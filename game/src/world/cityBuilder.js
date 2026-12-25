@@ -1002,7 +1002,7 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
     });
   });
 
-  return { cityGroup, createFarms, colliders, barges, citizens, windmills, districtInteractables, streamingZones, harvestableCrops, doors, walkablePhysicsList };
+  return { cityGroup, homes: housePositions.map(({x,z,w,d}, style) => ({x,z,style,r:Math.max(w,d)*.52})), createFarms, colliders, barges, citizens, windmills, districtInteractables, streamingZones, harvestableCrops, doors, walkablePhysicsList };
 }
 
 export function getCapitalDistrictName(x, z) {

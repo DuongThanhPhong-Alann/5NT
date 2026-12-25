@@ -1,3 +1,4 @@
+import { ornamentWeapon } from './weaponOrnaments.js';
 import { batchRigid, compactDevice } from '../graphics/sceneTools.js';
 import { buildCitizen, makeJewel, mantleTexture } from './characterDetails.js';
 import * as THREE from 'three';
@@ -929,6 +930,7 @@ export function buildDetailedWeapon3D(element, { fireStone = true } = {}) {
     metalness: 0.82
   });
 
+  ornamentWeapon(g, element.weaponClass, goldMat, gemMat, fireStone);
   if (element.weaponClass === 'sword') {
     // 1. KIM THẠCH VƯƠNG THẦN KIẾM — Forged Damascus Rune Greatsword + Sweeping Winged Crossguard + Orbiting Runestones!
     const gripProfile = [
