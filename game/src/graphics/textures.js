@@ -706,28 +706,30 @@ export function createRoofTileTexture(baseHex = '#9e4738', darkHex = '#733024') 
  * Features multi-layered luminous anime iris, winged eyelashes, lower lashes, rosy anime blush hatch strokes,
  * refined nose bridge highlight, and soft glossy lips!
  */
-export function createAnimeFaceTexture({ skinTone = '#fde4cf', eyeColor = '#f5b82e', hairColor = '#e4e8f0' }) {
-  const { canvas: c, ctx } = paintedCanvas(1024, 1024, 512);
+export function createAnimeFaceTexture({ isFemale = false, crowd = false, skinTone = '#fde4cf', eyeColor = '#f5b82e', hairColor = '#e4e8f0' }) {
+  const size = crowd ? 256 : 1024;
+  const { canvas: c, ctx } = paintedCanvas(size, size, 512);
+  ctx.scale(size / 1024, size / 1024);
 
   // Smooth warm luminous anime skin base with subtle forehead/chin depth shading
   const skinGrad = ctx.createLinearGradient(0, 260, 0, 780);
   skinGrad.addColorStop(0, skinTone);
   skinGrad.addColorStop(0.7, skinTone);
-  skinGrad.addColorStop(1, '#ecc0a8');
+  skinGrad.addColorStop(1, '#' + new THREE.Color(skinTone).multiplyScalar(.73).getHexString());
   ctx.fillStyle = skinGrad;
   ctx.fillRect(0, 0, 1024, 1024);
 
   // Soft warm cheekbone blush + subtle anime diagonal blush highlights
   [412, 612].forEach((bx) => {
     const bg = ctx.createRadialGradient(bx, 608, 6, bx, 608, 56);
-    bg.addColorStop(0, 'rgba(255, 118, 128, 0.34)');
+    bg.addColorStop(0, 'rgba(255, 118, 128, 0.18)');
     bg.addColorStop(1, 'rgba(255, 118, 128, 0)');
     ctx.fillStyle = bg;
     ctx.beginPath();
     ctx.ellipse(bx, 608, 36, 52, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(255, 110, 125, 0.24)';
+    ctx.strokeStyle = 'rgba(255, 110, 125, 0.09)';
     ctx.lineWidth = 3;
     for (let h = -1; h <= 1; h++) {
       ctx.beginPath();
@@ -741,6 +743,10 @@ export function createAnimeFaceTexture({ skinTone = '#fde4cf', eyeColor = '#f5b8
   [444, 580].forEach((ex, idx) => {
     const dir = idx === 0 ? -1 : 1;
 
+    ctx.save();
+    ctx.translate(ex, 531);
+    ctx.transform(1.02, dir * (isFemale ? -.11 : -.27), 0, isFemale ? .76 : .56, 0, 0);
+    ctx.translate(-ex,-534);
     // Soft lavender-peach upper eyelid ambient shadow
     ctx.fillStyle = 'rgba(130, 74, 78, 0.20)';
     ctx.beginPath();
@@ -838,9 +844,10 @@ export function createAnimeFaceTexture({ skinTone = '#fde4cf', eyeColor = '#f5b8
     ctx.strokeStyle = hairColor === '#e4e8f0' ? '#707486' : hairColor;
     ctx.lineWidth = 7.2;
     ctx.beginPath();
-    ctx.moveTo(ex - 27, 428 - dir * 6);
-    ctx.quadraticCurveTo(ex, 412, ex + 27, 428 + dir * 6);
+    ctx.moveTo(ex - 32, 421 + dir * 13);
+    ctx.quadraticCurveTo(ex, 392, ex + 32, 421 - dir * 13);
     ctx.stroke();
+    ctx.restore();
   });
 
   // Refined anime nose highlight + delicate side shadow
@@ -856,18 +863,18 @@ export function createAnimeFaceTexture({ skinTone = '#fde4cf', eyeColor = '#f5b8
   // Soft anime lip smile with rosy lower lip shadow & tiny specular shine
   ctx.fillStyle = 'rgba(218, 118, 118, 0.34)';
   ctx.beginPath();
-  ctx.ellipse(512, 656, 17, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(512, 682, 17, 10, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#9c4a46';
   ctx.lineWidth = 5.5;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(492, 648);
-  ctx.quadraticCurveTo(512, 664, 532, 648);
+  ctx.moveTo(490, 674);
+  ctx.quadraticCurveTo(512, isFemale ? 686 : 677, 534, 674);
   ctx.stroke();
   ctx.fillStyle = 'rgba(255, 245, 245, 0.65)';
   ctx.beginPath();
-  ctx.ellipse(512, 659, 6, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(512, 685, 6, 3.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const tex = new THREE.CanvasTexture(c);

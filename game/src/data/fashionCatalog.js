@@ -81,11 +81,11 @@ export const ELEMENT_OUTFITS = {
  * EXCLUSIVE MYTHIC PROTAGONIST REGALIA (Distinct Hero-Only Outfits surpassing common tribal styles!)
  */
 export const HERO_EXCLUSIVE_OUTFITS = {
-  kim: { id: 'hero_kim', name: '★ Chiến Giáp Độc Quyền: Kim Thạch Kiếm Thánh', primary: 0xf5c542, accent: 0x1f1c18, cape: 0x23201b, trim: 0xffe082, motif: 'geometric', silhouette: 'royal_regalia', shoulder: 'pauldron', headgear: 'stone_crown' },
-  moc: { id: 'hero_moc', name: '★ Thánh Y Độc Quyền: Hiền Giả Thế Giới Thụ', primary: 0x2ecc71, accent: 0x113620, cape: 0x1f7a44, trim: 0xecfccb, motif: 'botanical', silhouette: 'petal_dress', shoulder: 'vine_mantle', headgear: 'leaf_wreath' },
-  thuy: { id: 'hero_thuy', name: '★ Thần Phục Độc Quyền: Hải Vương Leviathan', primary: 0x2998ff, accent: 0x0c243d, cape: 0x0284c7, trim: 0xe0f2fe, motif: 'wave', silhouette: 'flowing_robe', shoulder: 'coral_shawl', headgear: 'pearl_tiara' },
-  hoa: { id: 'hero_hoa', name: '★ Chiến Y Độc Quyền: Phượng Hoàng Ngũ Hỏa', primary: 0xff4733, accent: 0x210d0b, cape: 0xb91c1c, trim: 0xffd166, motif: 'flame', silhouette: 'haori', shoulder: 'flame_collar', headgear: 'phoenix_plume' },
-  tho: { id: 'hero_tho', name: '★ Thần Giáp Độc Quyền: Đất Mẹ Thái Cổ', primary: 0xc68346, accent: 0x38200f, cape: 0x0f766e, trim: 0xf5c542, motif: 'tribal', silhouette: 'nomad_poncho', shoulder: 'pauldron', headgear: 'turban' }
+  kim: { id: 'hero_kim', name: '★ Chiến Giáp Độc Quyền: Kim Thạch Kiếm Thánh', primary: 0xeee4d0, accent: 0x393039, cape: 0x322633, trim: 0xe8ba70, motif: 'geometric', silhouette: 'royal_regalia', shoulder: 'pauldron', headgear: 'stone_crown' },
+  moc: { id: 'hero_moc', name: '★ Thánh Y Độc Quyền: Hiền Giả Thế Giới Thụ', primary: 0x38b987, accent: 0x103934, cape: 0x106457, trim: 0xecfccb, motif: 'botanical', silhouette: 'petal_dress', shoulder: 'vine_mantle', headgear: 'leaf_wreath' },
+  thuy: { id: 'hero_thuy', name: '★ Thần Phục Độc Quyền: Hải Vương Leviathan', primary: 0x438fd9, accent: 0x102749, cape: 0x22539a, trim: 0xe0f2fe, motif: 'wave', silhouette: 'flowing_robe', shoulder: 'coral_shawl', headgear: 'pearl_tiara' },
+  hoa: { id: 'hero_hoa', name: '★ Chiến Y Độc Quyền: Phượng Hoàng Ngũ Hỏa', primary: 0xe33536, accent: 0x391b2c, cape: 0x9d1537, trim: 0xffd166, motif: 'flame', silhouette: 'haori', shoulder: 'flame_collar', headgear: 'phoenix_plume' },
+  tho: { id: 'hero_tho', name: '★ Thần Giáp Độc Quyền: Đất Mẹ Thái Cổ', primary: 0xcf743d, accent: 0x473036, cape: 0x175a59, trim: 0xf4bb72, motif: 'tribal', silhouette: 'nomad_poncho', shoulder: 'pauldron', headgear: 'turban' }
 };
 
 /**

@@ -1,3 +1,4 @@
+import { heroWings } from '../world/regaliaWings.js';
 import { expandedHome, nearestHome, residenceStop } from '../world/expandedHome.js';
 import { neighbourhood, moveNeighbours } from '../world/promenade.js';
 import { butterfly, fairyDust } from '../world/butterfly.js';
@@ -931,7 +932,7 @@ export class HolyCapital3DScene {
     const rig = this.playerRig;
     const active = this.canDive && this.isSwimming;
     if (active && !rig.merfolk) {
-      rig.merfolk = buildMerfolk(this.hero.elementId, this.hero.gender === 'Nữ');
+      rig.merfolk = buildMerfolk(this.hero.elementId, this.hero.gender === 'Nữ', 0, false, this.selectedOutfit ? rig.seaPalette : null);
       rig.group.add(rig.merfolk.group);
     }
     if(rig.merfolk) {
@@ -971,9 +972,9 @@ export class HolyCapital3DScene {
 
     // Attach Sculpted 3D PBR Signature Weapon to right hand
     const weaponMesh = buildDetailedWeapon3D(el, { fireStone: this.campaign.forged });
-    weaponMesh.position.set(.012, -.627, .041);
-    weaponMesh.rotation.set(el.id === 'kim' ? 1.47 : 0.39, 0.09, el.id === 'kim' ? -.81 : -.51);
-    weaponMesh.scale.setScalar(el.id === 'kim' ? 1.21 : 1.08);
+    weaponMesh.position.fromArray(this.playerRig.rightArm.userData.grip);
+    weaponMesh.rotation.set(el.id === 'kim' ? 1.82 : 0.39, 0.09, el.id === 'kim' ? -.78 : -.51);
+    weaponMesh.scale.setScalar({ kim: .82, moc: .72, thuy: .72, hoa: .82, tho: .74 }[el.id] ?? 1);
     this.playerRig.weapon = weaponMesh;
     this.playerRig.fireStone = weaponMesh.getObjectByName('thai-duong-viem-tinh');
     this.playerRig.rightArm.add(weaponMesh);
@@ -990,7 +991,7 @@ export class HolyCapital3DScene {
     this.footShadow ??= contactShadow(1.96, 1.42, 0.72);
     this.scene.add(this.footShadow);
 
-    this.wings = butterfly(this.playerRig.group, (of.isLightTribe || of.id?.startsWith('royal_')) ? 'light' : el.id);
+    this.wings = heroWings(this.playerRig.group, (of.isLightTribe || of.id?.startsWith('royal_')) ? 'light' : el.id);
     this.wingGroup = this.wings.group;
     this.wingGroup.visible = this.isFlying;
     this.dust ??= fairyDust(this.scene, this.isPhone ? 180 : 360);
@@ -3768,7 +3769,7 @@ export class HolyCapital3DScene {
         v.rig.group.visible=this.playerPos.distanceToSquared(v.rig.group.position)<(this.isPhone?6400:22500);
         if(!v.rig.group.visible) continue;
         if(depth>0 && !v.merfolk){
-          v.merfolk=buildMerfolk('thuy',v.female,v.seaStyle,true);
+          v.merfolk=buildMerfolk('thuy', v.female, v.seaStyle, true, v.rig.seaPalette);
           v.rig.group.add(v.merfolk.group);
         }
         const blend=v.merfolk?waterForm(v.rig,v.merfolk,depth,dt,true):0;
@@ -3998,9 +3999,9 @@ export class HolyCapital3DScene {
       this.playerRig.leftLeg.rotation.x = 0.25 + Math.sin(t * 3.5) * 0.1;
       this.playerRig.rightLeg.rotation.x = 0.40 - Math.sin(t * 3.5) * 0.1;
       this.playerRig.leftArm.rotation.x = -0.35;
-      this.playerRig.leftArm.rotation.z = -.32;
+      this.playerRig.leftArm.rotation.z = -.43;
       this.playerRig.rightArm.rotation.x = -.25;
-      this.playerRig.rightArm.rotation.z = .32;
+      this.playerRig.rightArm.rotation.z = .43;
       this.wings.beat(dt, moving);
     } else if (this.isSwimming) {
       // Natural Breaststroke / Freestyle Swimming Animation!
@@ -4011,13 +4012,13 @@ export class HolyCapital3DScene {
       this.playerRig.rightLeg.rotation.x = -Math.sin(stroke * 1.4) * 0.48;
       this.playerRig.leftArm.rotation.x = -1.3 + Math.sin(stroke) * 0.65;
       this.playerRig.rightArm.rotation.x = -1.3 - Math.sin(stroke) * 0.65;
-      this.playerRig.leftArm.rotation.z = 0.45 + Math.cos(stroke) * 0.35;
-      this.playerRig.rightArm.rotation.z = -0.45 - Math.cos(stroke) * 0.35;
+      this.playerRig.leftArm.rotation.z = -0.52 - Math.cos(stroke) * 0.31;
+      this.playerRig.rightArm.rotation.z = 0.52 + Math.cos(stroke) * 0.31;
     } else {
       this.playerRig.leftLeg.rotation.x = swing;
       this.playerRig.rightLeg.rotation.x = -swing;
       this.playerRig.leftArm.rotation.x = -swing * 0.72;
-      this.playerRig.leftArm.rotation.z = 0;
+      this.playerRig.leftArm.rotation.z = -.112;
       this.playerRig.rightArm.rotation.z = 0;
     }
 

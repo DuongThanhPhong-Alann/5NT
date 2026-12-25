@@ -1,3 +1,4 @@
+import { verifyLocals } from './characters.browser.js';
 import { ELEMENTS } from '../src/data/loreData.js';
 // Run from a fresh capital session with the Vite dev server (see kingdoms.browser.js).
 import { nearestHome } from '../src/world/expandedHome.js';
@@ -82,7 +83,9 @@ function verifyGuardians(w) {
       w._updateVFX(0.9);
       const beast = title ? w.vfxEffects.find((f) => f.mesh.name === title) : w.vfxEffects.at(-1);
       check(beast && beast.mesh.visible && beast.mesh.children.length, id + ' summon');
-      check(w.playerRig.weapon.children.length > 0, id + ' weapon');
+      const { weapon, rightArm } = w.playerRig;
+      check(weapon.children.length > 0 && weapon.parent === rightArm, id + ' weapon');
+      check(weapon.position.equals(weapon.position.clone().fromArray(rightArm.userData.grip)), id + ' grip');
       check(w.wingGroup.name === 'butterfly-' + id, id + ' wings');
       beast.mesh.updateMatrixWorld(true);
       const prev = beast.mesh.children[0].matrixWorld.clone();
@@ -180,6 +183,7 @@ export async function testHomesFlight(w) {
     w._updateWorldAnimations(0.016, 1);
     const k = w.activeKingdom;
     const visible = k.neighbours.filter((a) => a.rig.group.visible);
+    verifyLocals(visible);
     const flyers = visible.filter((a) => a.wings).length;
     check(flyers > 0 && visible.length > flyers, 'Missing flying/walking locals ' + id);
     document.getElementById('btn-world-map').click();

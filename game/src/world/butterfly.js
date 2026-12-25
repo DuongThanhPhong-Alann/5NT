@@ -160,7 +160,7 @@ function lobe(id, lower) {
       // The swallowtails have a longer trailing filament. The white and blue
       // morphs spread wider, with rounded lower lobes.
       const tip = lower ? Math.max(0, 0.38 - v) : u * u * v;
-      const stretch = { moc: 1.18, hoa: 1.37, kim: 0.4 }[id] || 0;
+      const stretch = { moc: .26, hoa: .33, kim: .16 }[id] || 0;
       const sweep = { hoa: 0.36, moc: 0.14, thuy: -0.08, light: -0.21, violet: 0.21 }[id] || 0;
       a.setXYZ(
         i,
@@ -191,7 +191,7 @@ export function butterfly(parent, id, scale = 1) {
   if (!palettes[id]) id = 'light';
   const group = new THREE.Group();
   group.name = 'butterfly-' + id;
-  group.position.set(0, 1.39, -0.235);
+  group.position.set(0, 1.60, -0.205);
   group.scale.setScalar(scale);
   const pairs = [-1, 1].map((sign) => {
     const pivot = new THREE.Group();
@@ -200,6 +200,12 @@ export function butterfly(parent, id, scale = 1) {
     const upper = lobe(id, false),
       lower = lobe(id, true);
     lower.position.z = 0.028;
+    // Leave a clear channel below the shoulder for forearms in rear view.
+    if (scale < 1) {
+      lower.scale.set(1.11, .535, .90);
+      lower.position.y = .031;
+      upper.scale.set(.96, .88, .94);
+    }
     pivot.add(lower, upper);
     group.add(pivot);
     return { pivot, lower, upper, sign };
@@ -212,7 +218,7 @@ export function butterfly(parent, id, scale = 1) {
       pivot.rotation.y = sign * ((rest ? 0.63 : 0.21) + Math.sin(phase) * (rest ? 0.09 : 0.42));
       upper.rotation.z = 0.045 + 0.075 * Math.cos(phase);
       lower.rotation.y = 0.16 * Math.sin(phase - 0.94);
-      lower.rotation.z = 0.045 + 0.067 * Math.cos(phase - 0.68);
+      lower.rotation.z = (scale < 1 ? .215 : .045) + 0.067 * Math.cos(phase - 0.68);
     }
   }
   beat(0);
@@ -274,7 +280,8 @@ export function fairyDust(scene, capacity = 300) {
       for (let j = 0; j < 2; j++) {
         const tip = wings.pairs[j].upper;
         // Sample the deformed upper surface so the stream starts on the scales.
-        now.fromBufferAttribute(tip.geometry.attributes.position, 28);
+        if (wings.pairs[j].tip) now.copy(wings.pairs[j].tip);
+        else now.fromBufferAttribute(tip.geometry.attributes.position, 28);
         tip.localToWorld(now);
         if (!ready || now.distanceToSquared(last[j]) > 225) {
           life.array.fill(0);

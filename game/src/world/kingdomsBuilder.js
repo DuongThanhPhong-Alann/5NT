@@ -1,3 +1,4 @@
+import { copyResident } from './costume.js';
 import { weatherSurfaces } from './surfaces.js';
 import { buildReef, tidalCourt, islandSprings } from './oceanLife.js';
 import { decorateSummit, geodes, cascade, riverChannel } from './landmarks.js';
@@ -2103,14 +2104,14 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       isFemale
     };
     const rig = underwater
-      ? buildDetailedAnimeCharacter({ ...characterOptions, isHero: false, merfolk: true })
+      ? buildDetailedAnimeCharacter({ ...characterOptions, isHero: false })
       : buildStoryCharacter(characterOptions);
     const npcY = ny + (underwater ? 1.15 : 0);
     if (underwater) {
-      const merfolk = buildMerfolk('thuy', isFemale, npc.id.includes('merchant') ? 2 : 4, true);
+      const merfolk = buildMerfolk('thuy', isFemale, npc.id.includes('merchant') ? 2 : 4, true, rig.seaPalette);
       merfolk.group.visible=true;
       rig.group.add(merfolk.group);
-      rig.leftLeg.visible = rig.rightLeg.visible = false;
+      rig.landOutfit.visible = rig.leftLeg.visible = rig.rightLeg.visible = false;
       animatedObjects.push({ type: 'merfolk', merfolk });
     }
     rig.group.position.set(npc.pos.x, npcY, npc.pos.z);
@@ -2222,7 +2223,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   ];
   for (let v = 0; v < residentCount; v++) {
     const of = getElementOutfit(kingdomId, v % 10);
-    const rig = buildDetailedAnimeCharacter({
+    const rig = v >= 10 ? copyResident(villagers[v % 10].rig) : buildDetailedAnimeCharacter({
       primaryColor: of.primary,
       accentColor: of.accent,
       capeColor: of.cape,
@@ -2235,8 +2236,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       shoulder: of.shoulder,
       headgear: of.headgear,
       isFemale: of.isFemale,
-      isHero: false,
-      merfolk: kingdomId === 'thuy'
+      isHero: false
     });
     const routes={kim:kimResidentRoutes,moc:mocResidentRoutes,tho:thoResidentRoutes,hoa:hoaResidentRoutes,thuy:thuyRoutes}[kingdomId];
     let index=v;

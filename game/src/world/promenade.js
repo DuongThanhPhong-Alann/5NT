@@ -24,6 +24,9 @@ export function neighbourhood(root, realm, villagers, compact) {
         accentColor: of.accent,
         trimColor: of.trim,
         hairColor: of.hair,
+        eyeColor: of.eye,
+        shoulder: of.shoulder,
+        motif: of.motif,
         isFemale: i % 2 === 1,
         isHero: false,
         skinTone: '#fce1cc',
@@ -38,7 +41,7 @@ export function neighbourhood(root, realm, villagers, compact) {
         : i === 2
           ? { thuy: 'mint', hoa: 'rose', kim: 'violet', moc: 'mint', tho: 'rose' }[realm]
           : realm;
-    const wings = i < flying ? butterfly(rig.group, palette, 0.86) : null;
+    const wings = i < flying ? butterfly(rig.group, palette, 0.66 + 0.026 * i) : null;
     if (!wings) rig.group.add(contactShadow(1.45, 1.1));
     rig.group.visible = false;
     rig.group.rotation.order = 'YXZ';
@@ -114,11 +117,14 @@ export function moveNeighbours(actors, world, dt, t) {
     const stride = Math.sin(t * 6.4 + index) * 0.42;
     rig.leftLeg.rotation.x = wings ? 0.22 : stride;
     rig.rightLeg.rotation.x = wings ? 0.37 : -stride;
-    rig.leftArm.rotation.x = wings ? -0.22 : -stride * 0.62;
-    rig.rightArm.rotation.x = wings ? -0.22 : stride * 0.62;
+    rig.leftArm.rotation.x = wings ? 0.20 : -stride * 0.62;
+    rig.rightArm.rotation.x = wings ? 0.20 : stride * 0.62;
     if (wings) {
-      rig.leftArm.rotation.z = -0.42;
-      rig.rightArm.rotation.z = 0.42;
+      const sweep = Math.sin(a * 2 + t * 2.6) * 0.084;
+      rig.leftArm.rotation.z = -0.61 - sweep;
+      rig.rightArm.rotation.z = 0.61 + sweep;
+      rig.leftArm.rotation.x += sweep;
+      rig.rightArm.rotation.x -= sweep;
       wings.beat(dt * (0.9 + index * 0.065), true);
       actor.dust.update(dt, wings);
     }

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintedCanvas } from '../graphics/sceneTools.js';
 import { createGlowSpriteTexture } from '../graphics/textures.js';
 
@@ -73,57 +72,4 @@ export function mantleTexture(base, accent, trim, motif) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
-}
-
-// Five independently articulated pieces per passer-by. Color is baked into the vertices,
-// so a whole crowd needs no full-size facial, hair or brocade texture per outfit.
-export function buildCitizen({ primaryColor, accentColor, trimColor, hairColor, isFemale, skinTone, headgear, silhouette, merfolk = false }) {
-  const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 });
-  function part(pieces) {
-    const geo = mergeGeometries(pieces.map(([shape, tint, x, y, z]) => {
-      const colors = new Float32Array(shape.attributes.position.count * 3);
-      const color = new THREE.Color(tint);
-      for (let i = 0; i < colors.length; i += 3) color.toArray(colors, i);
-      shape.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      return shape.translate(x, y, z);
-    }));
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = true;
-    group.add(mesh);
-    return mesh;
-  }
-  const ball = (x,y,z) => new THREE.SphereGeometry(1, 10, 8).scale(x,y,z);
-  const tube = (a,b,h) => new THREE.CylinderGeometry(a,b,h,10);
-  const robe = !merfolk && (isFemale || silhouette === 'flowing_robe');
-  const body = [
-    [tube(0.25,0.16,0.52), primaryColor,0,1.36,0],
-    [tube(0.18,0.31,merfolk ? 0.22 : robe ? 0.72 : 0.39), primaryColor,0,merfolk ? 1.06 : robe ? 0.79 : 0.955,0],
-    [tube(0.20,0.2,0.09),trimColor,0,1.14,0],
-    [ball(0.28,0.095,0.24),accentColor,0,1.59,0],
-    [tube(0.08,0.09,0.2),skinTone,0,1.7,0],
-    [ball(0.19,0.22,0.19),skinTone,0,1.89,0],
-    [ball(0.216,0.154,0.213),hairColor,0,2.02,-0.03],
-    [ball(0.195,robe?0.34:0.19,0.126),hairColor,0,1.84,-0.124]
-  ];
-  for (const sign of [-1,1]) {
-    body.push([ball(0.021,0.035,0.012),0x38263b,0.07*sign,1.88,0.177]);
-    body.push([ball(0.056,0.14,0.071),hairColor,0.17*sign,1.92,0.07]);
-  }
-  if (['wide_hat','scholar_cap','turban'].includes(headgear)) body.push([tube(0.18,0.38,0.16),accentColor,0,2.15,0]);
-  else body.push([tube(0.21,0.22,0.042),trimColor,0,2.024,-0.028]);
-  part(body);
-  function limb(sign, arm) {
-    const mesh = part(arm ? [
-      [tube(0.084,0.062,0.53),primaryColor,0,-0.23,0],
-      [tube(0.078,0.076,0.065),trimColor,0,-0.49,0],
-      [ball(0.06,0.09,0.06),skinTone,0,-0.56,0]
-    ] : [
-      [tube(0.09,0.063,0.86),accentColor,0,-0.44,0],
-      [ball(0.087,0.083,0.14),0x362638,0,-0.85,0.035]
-    ]);
-    mesh.position.set(sign * (arm ? 0.274 : 0.115), arm ? 1.56 : 0.93, 0);
-    return mesh;
-  }
-  return { group, leftArm: limb(-1,true), rightArm: limb(1,true), leftLeg: limb(-1,false), rightLeg: limb(1,false) };
 }

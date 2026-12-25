@@ -121,12 +121,13 @@ function buildHeroWithWeapon(el, pose = 'idle') {
     shoulder: outfit.shoulder,
     headgear: outfit.headgear,
     showStone: true,
+    separateClothes: true,
     skinTone: el.skinTone,
     isFemale,
     elementHexStr: el.color
   });
   const weapon = buildDetailedWeapon3D(el);
-  weapon.position.set(0, -0.62, 0.06);
+  weapon.position.fromArray(rig.rightArm.userData.grip);
   weapon.rotation.set(el.id === 'kim' ? 1.88 : 0.46, 0.18, -0.32);
   rig.rightArm.add(weapon);
 
