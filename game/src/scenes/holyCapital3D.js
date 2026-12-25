@@ -1583,6 +1583,10 @@ export class HolyCapital3DScene {
    */
   travelToRegion(regionId, spot = null, restore = null) {
     if (this.travelling) return;
+    if (regionId !== 'capital' && !ELEMENTS[regionId]) {
+      console.warn(`Unknown travel destination: ${regionId}`);
+      return;
+    }
     if (this.currentRegion === regionId && this.running && !spot) {
       this._closeWorldMap();
       this._closeWardrobe();
@@ -1642,11 +1646,39 @@ export class HolyCapital3DScene {
         else this._showLocationBanner('THÁNH ĐÔ NGUYÊN TỐ', 'LUMINARIA SANCTUM • 100× Đại Đô Thị • 7 Phân Khu');
       } else {
         this.capitalRoot.visible = false;
-        this.activeKingdom = buildElementalKingdom(regionId, {
-          waterShaderMat: this.sharedWaterMat,
-          createPortalVortexShader,
-          ownerName: this.hero?.name || 'Người Được Chọn'
-        });
+        try {
+          this.activeKingdom = buildElementalKingdom(regionId, {
+            waterShaderMat: this.sharedWaterMat,
+            createPortalVortexShader,
+            ownerName: this.hero?.name || 'Người Được Chọn'
+          });
+        } catch (error) {
+          console.error(`Could not load kingdom "${regionId}"`, error);
+          this.activeKingdom = null;
+          this.currentRegion = 'capital';
+          this.capitalRoot.visible = true;
+          this.interactables = this.capitalInteractables.slice();
+          this.colliders = this.capitalColliders.slice();
+          this.activeDoors = this.capitalDoors.slice();
+          this._rebuildPhysicsForCurrentRegion();
+          this.playerPos.set(0, 0, 19);
+          this.playerVelY = 0;
+          this.isGrounded = true;
+          this.isFlying = false;
+          this.isSitting = false;
+          this.isSwimming = false;
+          if (this.wingGroup) this.wingGroup.visible = false;
+          this.playerFacing = Math.PI;
+          this.camYaw = 0;
+          soundEngine.startAmbience('capital');
+          this.travelling = false;
+          this.campaign.refresh();
+          this._updateZoneStreaming(true);
+          this._snapCameraImmediate();
+          this._showToast('Could not load that kingdom. Returned to the capital; try again.');
+          setTimeout(() => this.curtainEl.classList.remove('active'), 160);
+          return;
+        }
         this.scene.add(this.activeKingdom.root);
         this.interactables = this.activeKingdom.interactables;
         this.colliders = this.activeKingdom.colliders;

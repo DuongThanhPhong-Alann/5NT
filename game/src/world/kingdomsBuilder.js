@@ -31,6 +31,7 @@ import { plantRows } from './fieldCrops.js';
  * - Terrasand Oasis (Tho — five ancient districts, a river, desert oases and the Earth Crown Palace)
  */
 export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalVortexShader, ownerName = 'Người Được Chọn' }) {
+  const compactScene = compactDevice || kingdomId === 'hoa' || kingdomId === 'tho';
   const root = new THREE.Group();
   const zones = [];
   const colliders = [];
@@ -290,7 +291,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
   // --- 2. BUILD THE VERTEX-COLORED TERRAIN MESH ---
   const terrainSize = kingdomId === 'moc' || kingdomId === 'kim' || kingdomId === 'hoa' || kingdomId === 'tho' ? 7000 : 2200;
-  const segs = kingdomId === 'moc' || kingdomId === 'kim' || kingdomId === 'hoa' || kingdomId === 'tho' ? (compactDevice ? 240 : 360) : (compactDevice ? 128 : 200);
+  const segs = kingdomId === 'moc' || kingdomId === 'kim' || kingdomId === 'hoa' || kingdomId === 'tho' ? (compactScene ? 240 : 360) : (compactScene ? 128 : 200);
   const tGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
   tGeo.rotateX(-Math.PI / 2);
   const pos = tGeo.attributes.position;
@@ -399,7 +400,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   const grain = terrainGrain(kingdomId);
   const terrainMesh = new THREE.Mesh(
     tGeo,
-    new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, bumpMap: compactDevice ? null : grain, bumpScale: 0.08, roughness: 0.91 })
+    new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, bumpMap: compactScene ? null : grain, bumpScale: 0.08, roughness: 0.91 })
   );
   cutVillaStairwell(terrainMesh.material, houseSpot.x, houseSpot.z);
   terrainMesh.receiveShadow = true;
@@ -1146,7 +1147,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     poiMarkers.push({ x: summitX, z: summitZ, color: '#e2bd62', label: 'Cung Điện Hoàng Kim — Thất Tháp' });
 
     const stairMat = new THREE.MeshStandardMaterial({ color: 0x8b8d89, roughness: 0.92, metalness: 0.08 });
-    const stairCount = compactDevice ? 48 : 86;
+    const stairCount = compactScene ? 48 : 86;
     for (let i = 0; i < stairCount; i++) {
       const t = i / (stairCount - 1), a = -Math.PI * 0.7 + t * Math.PI * 5.2, radius = 550 - t * 365;
       const x = Math.cos(a) * radius, z = summitZ + Math.sin(a) * radius;
@@ -1167,7 +1168,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
     const kimRiverPoints = [[260,-2420],[650,-1900],[880,-1300],[960,-760],[620,-310],[180,170],[-360,600],[-680,1130],[-410,1740],[250,2280]];
     const kimRiver = new THREE.CatmullRomCurve3(kimRiverPoints.map(([x,z]) => new THREE.Vector3(x,getHeight(x,z)+0.85,z)),false,'centripetal');
-    const waterSections = compactDevice ? 300 : 540;
+    const waterSections = compactScene ? 300 : 540;
     const waterVertices = new Float32Array((waterSections + 1) * 2 * 3), waterIndices = [];
     for (let i = 0; i <= waterSections; i++) {
       const u = i / waterSections, p = kimRiver.getPoint(u), tangent = kimRiver.getTangent(u).normalize();
@@ -1259,7 +1260,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
         root.add(ledge);
       }
     });
-    const crystalCount = compactDevice ? 420 : 980;
+    const crystalCount = compactScene ? 420 : 980;
     const crystalIM = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1,1),new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x9ac7e0, emissiveIntensity: 0.34, roughness: 0.18, metalness: 0.26 }),crystalCount);
     for (let i = 0; i < crystalCount; i++) {
       const oreDistrict = i % 3 === 0, cx = oreDistrict ? 1500 : 1320, cz = oreDistrict ? 1550 : -1030;
@@ -1308,7 +1309,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     plaza.add(plazaGem);
     root.add(plaza);
 
-    const shrubCount = compactDevice ? 300 : 720;
+    const shrubCount = compactScene ? 300 : 720;
     const shrubs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }),shrubCount);
     const shrubColors = [0x657d5b,0x87976a,0x9c8c62,0x785f67,0x55746e];
     for (let i = 0; i < shrubCount; i++) {
@@ -1321,7 +1322,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       shrubs.setColorAt(i,tmpColor.setHex(shrubColors[i%shrubColors.length]));
     }
     root.add(shrubs);
-    const alpineFlowerCount = compactDevice ? 180 : 440;
+    const alpineFlowerCount = compactScene ? 180 : 440;
     const alpineFlowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x211426, emissiveIntensity: 0.08, roughness: 0.48 }),alpineFlowerCount);
     const alpineColors = [0xb77fd2,0xe2c46d,0x8ec6d5,0xd28a8e,0xf0eee2];
     for (let i = 0; i < alpineFlowerCount; i++) {
@@ -1389,7 +1390,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     const canopyGeo = new THREE.IcosahedronGeometry(1, 2);
     const canopyIM = new THREE.InstancedMesh(canopyGeo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.83 }), compactDevice ? 180 : 420);
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.83 }), compactScene ? 180 : 420);
     const canopyColors = [0x377c42, 0x4c9850, 0x73aa54, 0x59894a, 0xa85368, 0x8064a9, 0xc1a44e];
     for (let i = 0; i < canopyIM.instanceMatrix.count; i++) {
       const a = i * 2.39996;
@@ -1413,7 +1414,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       [2050, -700], [2180, 250], [1850, 1050], [1550, 1750], [900, 2250]
     ];
     const riverCurve = new THREE.CatmullRomCurve3(mocRiverPoints.map(([x, z]) => new THREE.Vector3(x, getHeight(x, z) + 0.52, z)), false, 'centripetal');
-    const riverSections = compactDevice ? 340 : 620;
+    const riverSections = compactScene ? 340 : 620;
     const riverVertices = new Float32Array((riverSections + 1) * 2 * 3);
     const riverIndices = [];
     for (let i = 0; i <= riverSections; i++) {
@@ -1444,7 +1445,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     root.add(new THREE.Mesh(riverGeo, waterShaderMat));
 
     const riverBankRocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0),
-      new THREE.MeshStandardMaterial({ color: 0x8b9071, roughness: 0.94 }), compactDevice ? 230 : 520);
+      new THREE.MeshStandardMaterial({ color: 0x8b9071, roughness: 0.94 }), compactScene ? 230 : 520);
     for (let i = 0; i < riverBankRocks.instanceMatrix.count; i++) {
       const u = rand();
       const p = riverCurve.getPoint(u);
@@ -1489,7 +1490,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     });
     buildBazaarDistrict(...market, 18, [0x2ecc71, 0x86efac, 0xe6b84c, 0x10b981]);
 
-    const forestCount = compactDevice ? 600 : 2200;
+    const forestCount = compactScene ? 600 : 2200;
     const forestTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 1.15, 1, 8),
       new THREE.MeshStandardMaterial({ color: 0x60452f, roughness: 0.92 }), forestCount);
     const forestCrowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
@@ -1523,7 +1524,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     root.add(forestTrunks, forestCrowns);
 
-    const bambooCount = compactDevice ? 120 : 360;
+    const bambooCount = compactScene ? 120 : 360;
     const bamboo = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.23, 0.36, 1, 8),
       new THREE.MeshStandardMaterial({ color: 0x5b9c54, roughness: 0.74 }), bambooCount);
     const bambooLeaves = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
@@ -1561,7 +1562,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       bed.rotation.x = -Math.PI / 2;
       bed.position.set(x, getHeight(x, z) + 0.04, z);
       root.add(bed);
-      const bloom = plantRows({ id }, fieldWind, compactDevice, rand, { width: 248, depth: 222, rows: compactDevice ? 12 : 22, cols: compactDevice ? 34 : 58 });
+      const bloom = plantRows({ id }, fieldWind, compactScene, rand, { width: 248, depth: 222, rows: compactScene ? 12 : 22, cols: compactScene ? 34 : 58 });
       bloom.position.set(x, getHeight(x, z) + 0.09, z);
       root.add(bloom);
     });
@@ -1578,7 +1579,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       soil.rotation.x = -Math.PI / 2;
       soil.position.set(x, getHeight(x, z) + 0.04, z);
       root.add(soil);
-      const plants = plantRows({ id }, fieldWind, compactDevice, rand, { width: 218, depth: 196, rows: compactDevice ? 9 : 15, cols: compactDevice ? 32 : 48 });
+      const plants = plantRows({ id }, fieldWind, compactScene, rand, { width: 218, depth: 196, rows: compactScene ? 9 : 15, cols: compactScene ? 32 : 48 });
       plants.position.set(x, getHeight(x, z) + 0.08, z);
       root.add(plants);
     });
@@ -1593,7 +1594,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     // Soft earth trails connect the forest, sacred tree, flower plain and fields.
     const addForestTrail = (points, width) => {
       const curve = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
-      const sections = compactDevice ? 48 : 84;
+      const sections = compactScene ? 48 : 84;
       const vertices = new Float32Array((sections + 1) * 2 * 3);
       const indices = [];
       for (let i = 0; i <= sections; i++) {
@@ -1625,8 +1626,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     addForestTrail([[20, 80], [350, 430], [730, 760], [1120, 1040], [1450, 1220]], 5.2);
 
     // A small orchard borders the vegetable terraces, with clustered apples, oranges and pears.
-    const orchardCount = compactDevice ? 36 : 64;
-    const orchardRows = compactDevice ? 6 : 8;
+    const orchardCount = compactScene ? 36 : 64;
+    const orchardRows = compactScene ? 6 : 8;
     const orchardCols = Math.ceil(orchardCount / orchardRows);
     const orchardTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.58, 0.88, 1, 9),
       new THREE.MeshStandardMaterial({ color: 0x68452d, roughness: 0.9 }), orchardCount);
@@ -1785,7 +1786,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     });
 
     // Native coastal trees and low beach growth make Gate Isle feel like a living shore.
-    const islandTreeCount = compactDevice ? 8 : 16;
+    const islandTreeCount = compactScene ? 8 : 16;
     let islandTrees = 0;
     for (let attempt = 0; attempt < islandTreeCount * 5 && islandTrees < islandTreeCount; attempt++) {
       const angle = rand() * Math.PI * 2;
@@ -1804,7 +1805,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const beachGrass = new THREE.InstancedMesh(
       new THREE.ConeGeometry(0.22, 1.35, 5),
       new THREE.MeshStandardMaterial({ color: 0x82b876, roughness: 0.88 }),
-      compactDevice ? 85 : 180
+      compactScene ? 85 : 180
     );
     beachGrass.count = 0;
     for (let attempt = 0; attempt < beachGrass.instanceMatrix.count * 2 && beachGrass.count < beachGrass.instanceMatrix.count; attempt++) {
@@ -1828,7 +1829,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const coralArchMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0369a1, emissiveIntensity: 0.32, roughness: 0.3 });
     const sandRoadMat = new THREE.MeshStandardMaterial({ color: 0xe8f4f8, emissive: 0x1e6b8a, emissiveIntensity: 0.17, roughness: 0.72, side: THREE.DoubleSide });
     const pathGeo = new THREE.BufferGeometry();
-    const pathSegments = compactDevice ? 140 : 240;
+    const pathSegments = compactScene ? 140 : 240;
     const pathStart = -55;
     const pathEnd = -505;
     const pathWidth = 8.4;
@@ -2075,7 +2076,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     // Dense gardens of branching, table and fan coral make the seabed read as a living reef city.
     const coralGeo = new THREE.ConeGeometry(2.6, 14, 10);
     const coralMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x164e63, emissiveIntensity: 0.28, roughness: 0.5 });
-    const coralCount = compactDevice ? 250 : 620;
+    const coralCount = compactScene ? 250 : 620;
     const coralIM = new THREE.InstancedMesh(coralGeo, coralMat, coralCount);
     const coralPalette = [0xf472b6, 0x38bdf8, 0x2dd4bf, 0xa78bfa, 0xfb7185];
     coralIM.count = 0;
@@ -2096,7 +2097,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     root.add(coralIM);
 
     // Shallow reefs wrap around the island edge and lead into the deeper coral gardens.
-    const shoreReefCount = compactDevice ? 54 : 112;
+    const shoreReefCount = compactScene ? 54 : 112;
     const shoreReef = new THREE.InstancedMesh(coralGeo, coralMat, shoreReefCount);
     shoreReef.count = 0;
     for (let c = 0; c < shoreReefCount * 2 && shoreReef.count < shoreReefCount; c++) {
@@ -2115,7 +2116,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     root.add(shoreReef);
 
-    const tableCount = compactDevice ? 100 : 260;
+    const tableCount = compactScene ? 100 : 260;
     const tableTrunks = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.7, 1.15, 1, 9), coralMat, tableCount
     );
@@ -2145,7 +2146,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     root.add(tableTrunks, tableCaps);
 
-    const fanCount = compactDevice ? 90 : 230;
+    const fanCount = compactScene ? 90 : 230;
     const fanMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x164e63, emissiveIntensity: 0.2, roughness: 0.56, side: THREE.DoubleSide });
     const fanIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, 3, 4), fanMat, fanCount);
     fanIM.count = 0;
@@ -2166,7 +2167,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
     // More fish schools occupy the full depth range between the city and abyssal gardens.
     const fishColors = [0x7dd3fc, 0xf472b6, 0xfde047, 0x5eead4];
-    const fishCount = compactDevice ? 30 : 90;
+    const fishCount = compactScene ? 30 : 90;
     for (let f = 0; f < fishCount; f++) {
       const fg = new THREE.Group();
       const fMat = new THREE.MeshStandardMaterial({ color: fishColors[f % 4], emissive: fishColors[f % 4], emissiveIntensity: 0.65, roughness: 0.25 });
@@ -2259,7 +2260,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
         return new THREE.Vector3(x,y,z);
       });
       const curve=new THREE.CatmullRomCurve3(points,false,'centripetal');
-      const sections=compactDevice?72:132;
+      const sections=compactScene?72:132;
       const createRibbon=(factor)=>{
         const positions=new Float32Array((sections+1)*2*3),indices=[];
         for(let s=0;s<=sections;s++){
@@ -2404,7 +2405,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     });
 
     // Firewood forest, heat-loving flowers and black ash fields give the other districts life.
-    const treeCount=compactDevice?300:660;
+    const treeCount=compactScene?300:660;
     const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(1.2,2.2,1,8),new THREE.MeshStandardMaterial({color:0x211d20,roughness:0.93}),treeCount);
     const crowns=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.79,emissive:0x2e1009,emissiveIntensity:0.22}),treeCount*2);
     trunks.count=0;crowns.count=0;
@@ -2424,7 +2425,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     trunks.count=treeIndex;crowns.count=treeIndex*2;
     root.add(trunks,crowns);
-    const fireFlowerCount=compactDevice?200:470;
+    const fireFlowerCount=compactScene?200:470;
     const fireFlowers=new THREE.InstancedMesh(new THREE.OctahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xff3a16,emissiveIntensity:0.42,roughness:0.36}),fireFlowerCount);
     const flowerColors=[0xffb33f,0xff5537,0xd85ae0,0xffe36f,0xf18352];
     for(let i=0;i<fireFlowerCount;i++){
@@ -2433,7 +2434,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       fireFlowers.setMatrixAt(i,dummy.matrix);fireFlowers.setColorAt(i,tmpColor.setHex(flowerColors[i%flowerColors.length]));
     }
     root.add(fireFlowers);
-    const mushroomCount=compactDevice?38:92;
+    const mushroomCount=compactScene?38:92;
     const mushroomStems=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.8,1.25,1,7),new THREE.MeshStandardMaterial({color:0x4b3330,roughness:0.82}),mushroomCount);
     const mushroomCaps=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8,0,Math.PI*2,0,Math.PI*0.58),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x7a291c,emissiveIntensity:0.64,roughness:0.34}),mushroomCount);
     const mushroomColors=[0xf35b39,0xb768d2,0xf3aa45];
@@ -2444,7 +2445,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       mushroomCaps.setColorAt(i,tmpColor.setHex(mushroomColors[i%mushroomColors.length]));
     }
     root.add(mushroomStems,mushroomCaps);
-    const ashRocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.94}),compactDevice?260:580);
+    const ashRocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.94}),compactScene?260:580);
     const ashColors=[0x29272b,0x403638,0x5b4743,0x4e4b50];
     for(let i=0;i<ashRocks.instanceMatrix.count;i++){
       const x=1980+(rand()-0.5)*1500,z=1830+(rand()-0.5)*1200,y=getHeight(x,z),s=4+rand()*14;
@@ -2490,7 +2491,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
     // A single river descends from the high mesa, winds through the canyon and city, and reaches the desert oases.
     const terraRiver = new THREE.CatmullRomCurve3(thoRiverPoints.map(([x,z]) => new THREE.Vector3(x,getHeight(x,z)+0.9,z)),false,'centripetal');
-    const riverSections=compactDevice?280:520;
+    const riverSections=compactScene?280:520;
     const riverPositions=new Float32Array((riverSections+1)*2*3),riverIndices=[];
     for(let i=0;i<=riverSections;i++){
       const u=i/riverSections,p=terraRiver.getPoint(u),tangent=terraRiver.getTangent(u).normalize();
@@ -2505,7 +2506,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     terraRiverGeo.setAttribute('position',new THREE.BufferAttribute(riverPositions,3));
     terraRiverGeo.setIndex(riverIndices);terraRiverGeo.computeVertexNormals();
     root.add(new THREE.Mesh(terraRiverGeo,waterShaderMat));
-    const riverBankRocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x9b7954,roughness:0.96}),compactDevice?190:410);
+    const riverBankRocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x9b7954,roughness:0.96}),compactScene?190:410);
     for(let i=0;i<riverBankRocks.instanceMatrix.count;i++){
       const u=rand(),p=terraRiver.getPoint(u),tangent=terraRiver.getTangent(u).normalize(),side=i%2?1:-1;
       const distance=28+rand()*38,x=p.x+tangent.z*distance*side,z=p.z-tangent.x*distance*side,y=getHeight(x,z),s=3+rand()*11;
@@ -2565,7 +2566,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const waterfallMat=new THREE.MeshStandardMaterial({color:0x8bced1,emissive:0x225f70,emissiveIntensity:0.28,transparent:true,opacity:0.73,roughness:0.22,side:THREE.DoubleSide,depthWrite:false});
     const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(62,142),waterfallMat);waterfall.position.set(1460,getHeight(1460,-720)+70,-720);waterfall.rotation.y=Math.PI/2;root.add(waterfall);
 
-    const pillarCount=compactDevice?16:30;
+    const pillarCount=compactScene?16:30;
     const naturalPillars=new THREE.InstancedMesh(new THREE.CylinderGeometry(16,28,1,7),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.93}),pillarCount);
     const pillarPalette=[0x956549,0xb47a50,0x71503d,0xc09162,0x7c5943];
     for(let i=0;i<pillarCount;i++){
@@ -2628,7 +2629,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     poiMarkers.push({x:palaceX,z:palaceZ,color:'#d6b27b',label:'Cung Điện Thổ Hoàng — Ngũ Tháp'});
 
     const stairCurve=new THREE.CatmullRomCurve3([[1650,-1450],[1800,-1050],[1490,-600],[1180,-190],[760,210],[260,260]].map(([x,z])=>new THREE.Vector3(x,getHeight(x,z)+3,z)),false,'centripetal');
-    const stairCount=compactDevice?54:92,terraStairs=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),paleLimestone,stairCount);
+    const stairCount=compactScene?54:92,terraStairs=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),paleLimestone,stairCount);
     const stairPhysics=createLocalPhysicsCollector();
     for(let i=0;i<stairCount;i++){
       const t=(i+0.5)/stairCount,p=stairCurve.getPoint(t),tan=stairCurve.getTangent(t),yaw=Math.atan2(tan.x,tan.z);
@@ -2738,10 +2739,10 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     });
 
     // Baobabs, acacias, hardy shrubs and meadow flowers soften the stone-and-sand regions.
-    const baobabCount=compactDevice?14:28;
+    const baobabCount=compactScene?14:28;
     const baobabTrunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(3.2,5.4,1,9),new THREE.MeshStandardMaterial({color:0x68452d,roughness:0.92}),baobabCount);
     const baobabCrowns=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.86}),baobabCount);
-    const acaciaCount=compactDevice?110:250;
+    const acaciaCount=compactScene?110:250;
     const acaciaTrunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.9,1.6,1,7),new THREE.MeshStandardMaterial({color:0x68472d,roughness:0.9}),acaciaCount);
     const acaciaCrowns=new THREE.InstancedMesh(new THREE.SphereGeometry(1,9,7),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.86}),acaciaCount*2);
     baobabTrunks.count=baobabCrowns.count=acaciaTrunks.count=acaciaCrowns.count=0;
@@ -2773,7 +2774,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     baobabTrunks.count=baobabIndex;baobabCrowns.count=baobabIndex;
     acaciaTrunks.count=acaciaIndex;acaciaCrowns.count=acaciaIndex*2;
     root.add(baobabTrunks,baobabCrowns,acaciaTrunks,acaciaCrowns);
-    const flowerCount=compactDevice?240:560;
+    const flowerCount=compactScene?240:560;
     const desertFlowers=new THREE.InstancedMesh(new THREE.OctahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x25140b,emissiveIntensity:0.09,roughness:0.48}),flowerCount);
     const flowerTints=[0xf0c260,0xe78656,0xd9b9df,0xf0e3c0,0x8fb46a];
     let flowerIndex=0;
@@ -2883,14 +2884,14 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
   // --- 7. ROAMING KINGDOM RESIDENTS ---
   const thuyRoutes = kingdomId === 'thuy' ? [
-    { x: 46, z: 20, r: 31, count: compactDevice ? 12 : 40 },
-    { x: 0, z: -92, r: 52, count: compactDevice ? 4 : 16 },
-    { x: 0, z: -250, r: 68, count: compactDevice ? 5 : 28 },
-    { x: -115, z: -210, r: 39, count: compactDevice ? 4 : 28 },
-    { x: 135, z: -230, r: 44, count: compactDevice ? 4 : 28 },
-    { x: 185, z: -350, r: 36, count: compactDevice ? 3 : 24 },
-    { x: -185, z: -410, r: 40, count: compactDevice ? 2 : 24 },
-    { x: 280, z: -405, r: 42, count: compactDevice ? 2 : 12 }
+    { x: 46, z: 20, r: 31, count: compactScene ? 12 : 40 },
+    { x: 0, z: -92, r: 52, count: compactScene ? 4 : 16 },
+    { x: 0, z: -250, r: 68, count: compactScene ? 5 : 28 },
+    { x: -115, z: -210, r: 39, count: compactScene ? 4 : 28 },
+    { x: 135, z: -230, r: 44, count: compactScene ? 4 : 28 },
+    { x: 185, z: -350, r: 36, count: compactScene ? 3 : 24 },
+    { x: -185, z: -410, r: 40, count: compactScene ? 2 : 24 },
+    { x: 280, z: -405, r: 42, count: compactScene ? 2 : 12 }
   ] : [];
   // Residents are individual 3D characters. Building the full population during a
   // teleport can stall the transition, especially on phones with tighter WebGL memory.
@@ -2898,36 +2899,36 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   const desktopResidentCount = densePopulationKingdom
     ? 200
     : kingdomId === 'hoa' || kingdomId === 'tho' ? 40 : kingdomId === 'kim' ? 100 : 30;
-  const residentCount = compactDevice ? (densePopulationKingdom ? 36 : 24) : desktopResidentCount;
+  const residentCount = compactScene ? (densePopulationKingdom ? 36 : 24) : desktopResidentCount;
   const kimResidentRoutes = [
-    { x: -1200, z: -1900, r: 150, count: compactDevice ? 5 : 25 },
-    { x: 1370, z: -1030, r: 145, count: compactDevice ? 5 : 20 },
-    { x: 0, z: 250, r: 170, count: compactDevice ? 5 : 20 },
-    { x: -1550, z: 950, r: 155, count: compactDevice ? 5 : 20 },
-    { x: 1500, z: 1500, r: 145, count: compactDevice ? 4 : 15 }
+    { x: -1200, z: -1900, r: 150, count: compactScene ? 5 : 25 },
+    { x: 1370, z: -1030, r: 145, count: compactScene ? 5 : 20 },
+    { x: 0, z: 250, r: 170, count: compactScene ? 5 : 20 },
+    { x: -1550, z: 950, r: 155, count: compactScene ? 5 : 20 },
+    { x: 1500, z: 1500, r: 145, count: compactScene ? 4 : 15 }
   ];
   const hoaResidentRoutes = [
-    { x: 0, z: -1550, r: 1200, count: compactDevice ? 3 : 4 },
-    { x: 1620, z: -820, r: 1000, count: compactDevice ? 3 : 4 },
-    { x: -1580, z: -820, r: 1000, count: compactDevice ? 3 : 4 },
-    { x: -1510, z: 1280, r: 980, count: compactDevice ? 3 : 4 },
-    { x: 1530, z: 1290, r: 960, count: compactDevice ? 3 : 4 },
-    { x: 1230, z: 50, r: 145, count: compactDevice ? 3 : 5 },
-    { x: 0, z: 180, r: 160, count: compactDevice ? 3 : 5 },
-    { x: -1900, z: 480, r: 145, count: compactDevice ? 2 : 5 },
-    { x: 1980, z: 1830, r: 140, count: compactDevice ? 1 : 5 }
+    { x: 0, z: -1550, r: 1200, count: compactScene ? 3 : 4 },
+    { x: 1620, z: -820, r: 1000, count: compactScene ? 3 : 4 },
+    { x: -1580, z: -820, r: 1000, count: compactScene ? 3 : 4 },
+    { x: -1510, z: 1280, r: 980, count: compactScene ? 3 : 4 },
+    { x: 1530, z: 1290, r: 960, count: compactScene ? 3 : 4 },
+    { x: 1230, z: 50, r: 145, count: compactScene ? 3 : 5 },
+    { x: 0, z: 180, r: 160, count: compactScene ? 3 : 5 },
+    { x: -1900, z: 480, r: 145, count: compactScene ? 2 : 5 },
+    { x: 1980, z: 1830, r: 140, count: compactScene ? 1 : 5 }
   ];
   const thoResidentRoutes = [
-    { x: -1750, z: 1450, r: 550, count: compactDevice ? 4 : 8 },
-    { x: 1480, z: 850, r: 550, count: compactDevice ? 4 : 8 },
-    { x: -1400, z: -600, r: 600, count: compactDevice ? 6 : 8 },
-    { x: 1650, z: -1450, r: 500, count: compactDevice ? 4 : 8 },
-    { x: 0, z: 0, r: 720, count: compactDevice ? 6 : 8 }
+    { x: -1750, z: 1450, r: 550, count: compactScene ? 4 : 8 },
+    { x: 1480, z: 850, r: 550, count: compactScene ? 4 : 8 },
+    { x: -1400, z: -600, r: 600, count: compactScene ? 6 : 8 },
+    { x: 1650, z: -1450, r: 500, count: compactScene ? 4 : 8 },
+    { x: 0, z: 0, r: 720, count: compactScene ? 6 : 8 }
   ];
   const mocResidentRoutes = [
-    { x: -1550, z: -1500, r: 250, count: compactDevice ? 8 : 30 },
-    { x: -80, z: -250, r: 430, count: compactDevice ? 16 : 84 },
-    { x: 1320, z: -1250, r: 410, count: compactDevice ? 12 : 86 }
+    { x: -1550, z: -1500, r: 250, count: compactScene ? 8 : 30 },
+    { x: -80, z: -250, r: 430, count: compactScene ? 16 : 84 },
+    { x: 1320, z: -1250, r: 410, count: compactScene ? 12 : 86 }
   ];
   for (let v = 0; v < residentCount; v++) {
     const of = getElementOutfit(kingdomId, v % 10);
