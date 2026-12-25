@@ -15,7 +15,8 @@ const tailPalettes = [
   [0x4c1d95, 0xa78bfa, 0xe0f2fe],
   [0x065f46, 0x5eead4, 0xf0fdfa],
   [0x854d0e, 0xfacc15, 0xfffbeb],
-  [0x164e63, 0x67e8f9, 0xf5d0fe]
+  [0x164e63, 0x67e8f9, 0xf5d0fe],
+  [0x657a93,0xcbdfea,0xfff6ed], [0x1b588e,0x1dd2ab,0xf7a942]
 ];
 let scaleTexture;
 
@@ -55,6 +56,7 @@ function scales() {
 export function buildMerfolk(elementId, female, style = 0, lightweight = false) {
   const [deep, reef, pearl] = style === 0 ? colors[elementId] : tailPalettes[(style - 1) % tailPalettes.length];
   const finStyle = style % 4;
+  const variation=Math.sin(style*7.23);
   const group = new THREE.Group();
   group.name='merfolk';
   const trim=new THREE.MeshStandardMaterial({color:0xffdb84,metalness:0.62,roughness:0.27});
@@ -104,7 +106,7 @@ export function buildMerfolk(elementId, female, style = 0, lightweight = false) 
   batchRigid(group);
 
   // Parametric spine continues through the fork. Both fans share its phase and surface normals.
-  const rings=compactDevice?24:36, sides=compactDevice?16:28;
+  const rings=lightweight?16:compactDevice?24:36, sides=lightweight?12:compactDevice?16:28;
   const uv=[], tint=[], indices=[], bind=[];
   const gradient=new THREE.Color(), dark=new THREE.Color(deep), bright=new THREE.Color(reef), tip=new THREE.Color(pearl);
   function strip(rows,cols,point) {
@@ -121,13 +123,14 @@ export function buildMerfolk(elementId, female, style = 0, lightweight = false) 
     const a=v*Math.PI*2;
     const r=0.202+0.092*Math.sin(u*Math.PI*1.4)-0.083*u;
     bind.push([u*1.72, Math.sin(a)*r, Math.cos(a)*r*0.77]);
-    uv.push(v*15,(1-u)*10);
+    uv.push(v*(12+style%6),(1-u)*(10+variation*2));
     gradient.copy(dark).lerp(bright,0.25+0.65*u).lerp(tip,Math.pow(Math.abs(Math.cos(a)),5)*0.27);
+    if(style) gradient.offsetHSL(.053*variation,.03,.024).lerp(tip,.32*Math.pow(Math.sin(a*3+style+u*(18+variation*7)),8));
     tint.push(...gradient.toArray());
   });
   for(const s of [-1,1]) {
-    strip(16,16,(u,v)=>{
-      const span=0.19+v*[0.55,0.78,0.48,0.68][finStyle];
+    strip(lightweight?8:16,lightweight?10:16,(u,v)=>{
+      const span=0.19+v*(1+.15*variation)*[0.55,0.78,0.48,0.68][finStyle];
       const fanCurve=[0.085,0.14,0.045,0.11][finStyle];
       const spread=u*(0.14+[0.48,0.64,0.4,0.57][finStyle]*v)+fanCurve*Math.sin(Math.PI*u);
       bind.push([1.65+u*span, s*(spread+v*0.047),0.057*Math.sin(v*14)*u+0.14*u*u]);
@@ -166,5 +169,31 @@ export function buildMerfolk(elementId, female, style = 0, lightweight = false) 
   }
   swim(0,false);
   group.visible=false;
-  return {group,swim};
+  return {group,swim,tail};
+}
+
+// Both legs retract toward the hip as the flukes unfurl from that same pivot.
+// Use a depth band and a finite rate so reversing on the shoreline is continuous.
+export function waterForm(rig,form,target,dt,moving) {
+  const prev=form.blend ?? target;
+  const amount=prev+THREE.MathUtils.clamp(target-prev,-dt*2.4,dt*2.4);
+  form.blend=amount;
+  const u=amount*amount*(3-2*amount);
+  for(const leg of [rig.leftLeg,rig.rightLeg]){
+    leg.userData.hipX ??= leg.position.x;
+    leg.position.x=leg.userData.hipX*(1-u);
+    leg.scale.setScalar(Math.max(.001,1-u));
+    leg.visible=u<.9999;
+  }
+  if(rig.landOutfit) {
+    rig.landOutfit.scale.set(1-u*.36,1,1-u*.36);
+    rig.landOutfit.visible=u<.9999;
+  }
+  form.group.visible=u>.0001;
+  if(form.group.visible){
+    form.group.scale.set(u,1,u);
+    form.tail.scale.set(1,u,u);
+    form.swim(dt,moving);
+  }
+  return u;
 }

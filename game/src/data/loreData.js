@@ -30,11 +30,11 @@ export const ELEMENTS = {
       { tier: 5, name: 'Kim Thạch Vương Thần Kiếm', rarity: 'Thần Khí', desc: 'Thần kiếm khảm trực tiếp Đá Hệ Kim Vàng, triệu hồi mưa đá kim.' }
     ],
     kingdom: {
-      name: 'Vương Quốc Đá — Stonework Kingdom',
-      shortName: 'Vương Quốc Đá',
+      name: 'Vương quốc Kim — Núi Đá',
+      shortName: 'Vương quốc Kim',
       enName: 'Stonework Kingdom',
       direction: 'Phương Bắc',
-      landmark: 'Đỉnh Đá Mẹ (Motherstone Peak)',
+      landmark: 'Cung điện Hoàng Kim · Dãy Thiên Sơn',
       desc: 'Stonework Kingdom tọa lạc giữa dãy núi đá hiểm trở, nơi cư dân mang năng lực điều khiển đá kiến tạo nên những pháo đài kỳ vĩ xung quanh Đỉnh Đá Mẹ bí ẩn.'
     },
     fashionStyle: 'Giáp phiến đá chạm khắc hình học, viền kim loại vàng bóng, áo cổ đứng đen-trắng sắc gọn.',

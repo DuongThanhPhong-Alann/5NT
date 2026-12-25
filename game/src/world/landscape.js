@@ -19,9 +19,17 @@ export function cutVillaStairwell(material, x, z) {
 
 // PlaneGeometry uses a diagonal from the bottom-left to the top-right of each cell.
 // Sample the same two triangles the GPU sees so boots and foundations stay on the mesh.
-export function terrainSampler(geometry, size, segments) {
+export function terrainSampler(geometry, size, segments, nonUniform=false) {
   const pos = geometry.attributes.position;
-  const coord = v => THREE.MathUtils.clamp((v / size + 0.5) * segments, 0, segments);
+  function coord(v) {
+    if(!nonUniform) return THREE.MathUtils.clamp((v/size+.5)*segments,0,segments);
+    let lo=0, hi=segments;
+    while(hi-lo>1){
+      const mid=(lo+hi)>>1;
+      if(pos.getX(mid)>v) hi=mid; else lo=mid;
+    }
+    return lo+THREE.MathUtils.clamp((v-pos.getX(lo))/(pos.getX(hi)-pos.getX(lo)),0,1);
+  }
   return (x,z) => {
     const u = coord(x), v = coord(z);
     const i = Math.min(segments-1, Math.floor(u)), j = Math.min(segments-1, Math.floor(v));

@@ -21,12 +21,12 @@ function createHoloLabelTexture(title, sub, colorHex) {
 
   ctx.shadowBlur = 0;
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 34px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '800 48px "Segoe UI", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(title, 256, 66);
 
   ctx.fillStyle = colorHex;
-  ctx.font = '700 23px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '700 29px "Segoe UI", system-ui, sans-serif';
   ctx.fillText(sub, 256, 108);
 
   const tex = new THREE.CanvasTexture(c);
@@ -250,8 +250,8 @@ export function buildPlazaHolographicMap() {
 
     // Floating crisp readable Holographic Nameplate Sprite above each Kingdom Node!
     const labelTex = createHoloLabelTexture(
-      `${icons[id]} ${el.kingdom.shortName}`,
-      `${el.name} • Click để Dịch Chuyển`,
+      `${icons[id]} ${el.name}`,
+      el.kingdom.shortName,
       el.color
     );
     const labelSprite = new THREE.Sprite(
@@ -259,7 +259,9 @@ export function buildPlazaHolographicMap() {
     );
     labelSprite.scale.set(4.5, 1.32, 1);
     labelSprite.position.set(0, 2.75, 0);
+    labelSprite.userData.holoKingdomId = id;
     nodeGroup.add(labelSprite);
+    hitTargets.push(labelSprite);
 
     // Generous invisible 3D Raycast Hit Sphere covering both the Mini-Kingdom sculpture & its Label!
     const hitMesh = new THREE.Mesh(
@@ -323,8 +325,7 @@ export function buildPlazaHolographicMap() {
       root.scale.set(ease, ease, ease);
 
       // Gently tilt Holographic Map facing the player's viewing azimuth so all 5 regions read clearly!
-      mapStage.rotation.y = camYaw;
-      mapStage.rotation.x = 0.28;
+      mapStage.rotation.set(.21, camYaw, 0, 'YXZ');
 
       mapDisc.rotation.z = t * 0.22;
       innerRim.rotation.z = -t * 0.45;
@@ -332,7 +333,7 @@ export function buildPlazaHolographicMap() {
       centerBeacon.position.y = 0.65 + Math.sin(t * 3.0) * 0.14;
 
       for (const n of nodes) {
-        const targetSc = n.hovered ? 1.32 : 1.0;
+        const targetSc = n.hovered ? 1.1 : 1.0;
         const curSc = n.group.scale.x;
         const nextSc = curSc + (targetSc - curSc) * Math.min(1, dt * 10);
         n.group.scale.setScalar(nextSc);

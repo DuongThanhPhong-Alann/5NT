@@ -98,11 +98,13 @@ export function createDynamicSkyShader() {
 
         // Crisp twinkling night stars!
         if (uStarStrength > 0.02 && d.y > 0.05) {
-          vec2 starUV = floor(d.xz / (d.y + 0.35) * 115.0);
+          vec2 grid = d.xz / (d.y + 0.35) * 115.0;
+          vec2 starUV = floor(grid);
           float st = hash(starUV);
           if (st > 0.986) {
             float twinkle = 0.55 + 0.45 * sin(uTime * 3.2 + st * 90.0);
-            sky += vec3(0.88, 0.94, 1.0) * twinkle * uStarStrength * smoothstep(0.05, 0.25, d.y);
+            float halo = 1.0 - smoothstep(.02, .33, length(fract(grid) - .5));
+            sky += vec3(0.88, 0.94, 1.0) * halo * twinkle * uStarStrength * smoothstep(0.05, 0.25, d.y);
           }
         }
 
@@ -512,7 +514,7 @@ export class EnvironmentSystem {
       this.skyMat.uniforms.uMid.value.setHex(sc.mid).multiplyScalar(0.28 + 0.72 * dayFactor);
       this.skyMat.uniforms.uHorizon.value.setHex(sc.horizon).multiplyScalar(0.32 + 0.68 * dayFactor);
       this.scene.fog.color.copy(this.skyMat.uniforms.uHorizon.value);
-      this.scene.fog.density = isFog ? Math.max(0.002, sc.fogDensity * 2.4) : Math.max(0.0021, sc.fogDensity);
+      this.scene.fog.density = isFog ? Math.max(0.002, sc.fogDensity * 2.4) : isRain ? .0015 : Math.max(.00038, sc.fogDensity);
     }
 
     this.skyMat.uniforms.uSunDir.value.copy(this.sunDir);
@@ -594,6 +596,10 @@ export class EnvironmentSystem {
     }
 
     // 6. Update Seasonal Petals / Autumn Leaves / Winter Snowflakes / Summer Fireflies
+    const fallColor={hoa:0xff9a57,tho:0xe1af72,kim:0xd9f0ff};
+    this.seasonMat.color.setHex(fallColor[currentRegion]??this.season.particleColor);
+    this.seasonMat.size=fallColor[currentRegion] ? .115 : .235;
+    this.seasonPoints.visible=currentRegion!=='thuy'||playerPos.y>0;
     const sAttr = this.seasonPoints.geometry.attributes.position;
     const sArr = sAttr.array;
     const sCount = Math.floor(this.seasonCount * this.particleDensity);

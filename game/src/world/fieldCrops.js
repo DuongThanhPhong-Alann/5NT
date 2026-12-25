@@ -117,7 +117,8 @@ export function plantRows(crop, windTime, lowDetail, random, options = {}) {
       const x=((c+0.5)/cols-0.5)*width;
       const z=((row+0.5)/rows-0.5)*depth;
       const size=0.9+random()*0.26;
-      dummy.position.set(x+random()*0.25,0,z+random()*0.14);
+      const px=x+random()*.25,pz=z+random()*.14;
+      dummy.position.set(px,options.height?options.height(px,pz)+.04:0,pz);
       dummy.rotation.y=random()*6.28;
       dummy.scale.set(size*1.3,size,size*1.3);
       dummy.updateMatrix();

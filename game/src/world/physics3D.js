@@ -153,7 +153,20 @@ export class WorldPhysics3D {
     }
     if (localData.walkSurfaces) {
       for (const s of localData.walkSurfaces) {
-        if (s.type === 'ramp') {
+        if(s.type==='deck'){
+          const x=s.ax+ox,z=s.az+oz;
+          const {dx,dz,span,width}=s;
+          this.walkSurfaces.push({
+            minX:s.minX+ox,maxX:s.maxX+ox,minZ:s.minZ+oz,maxZ:s.maxZ+oz,isStair:true,
+            minY:Math.min(s.ay,s.by)+oy-1,maxY:Math.max(s.ay,s.by)+oy,
+            getY(px,pz){
+              const along=((px-x)*dx+(pz-z)*dz)/span;
+              const lateral=Math.abs((px-x)*dz-(pz-z)*dx)/span;
+              if(lateral>width*.5 || along<-.22 || along>span+.22) return -Infinity;
+              return s.ay+oy+(s.by-s.ay)*Math.max(0,Math.min(1,along/span));
+            }
+          });
+        } else if (s.type === 'ramp') {
           const aStart = s.axis === 'x' ? s.axisStart + ox : s.axisStart + oz;
           const aEnd = s.axis === 'x' ? s.axisEnd + ox : s.axisEnd + oz;
           this.addRamp(
@@ -289,7 +302,7 @@ export class WorldPhysics3D {
     return 1;
   }
 
-  flyAndCollide(pos, dx, dy, dz, terrainY, blocked = null) {
+  flyAndCollide(pos, dx, dy, dz, terrainY, blocked = null, altitudeLimit = 190) {
     const steps = Math.max(1,Math.ceil(Math.hypot(dx,dy,dz)/0.25));
     let landed = false;
     for (let i=0;i<steps;i++) {
@@ -300,7 +313,7 @@ export class WorldPhysics3D {
       }
       const floor=this.getSupportHeight(pos.x,pos.z,pos.y,terrainY(pos.x,pos.z),0.3);
       const ceiling=this.getCeilingHeight(pos.x,pos.z,pos.y);
-      const y=Math.min(190,ceiling-2.24,pos.y+dy/steps);
+      const y=Math.min(altitudeLimit,ceiling-2.24,pos.y+dy/steps);
       if (dy<0 && y<=floor+0.08) {
         pos.y=floor;
         landed=true;
@@ -525,6 +538,12 @@ export function createLocalPhysicsCollector() {
     },
     addCylinder(x, z, r, minY = -20, maxY = 80) {
       data.solidCylinders.push({ x, z, r, minY, maxY });
+    },
+    addDeck([ax,ay,az],[bx,by,bz],width) {
+      const dx=bx-ax,dz=bz-az,span=Math.hypot(dx,dz);
+      data.walkSurfaces.push({type:'deck',ax,ay,az,by,dx,dz,span,width,
+        minX:Math.min(ax,bx)-width,maxX:Math.max(ax,bx)+width,
+        minZ:Math.min(az,bz)-width,maxZ:Math.max(az,bz)+width});
     },
     addFloor(minX, maxX, minZ, maxZ, topY, thickness = 0.42) {
       data.walkSurfaces.push({

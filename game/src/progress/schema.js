@@ -1,3 +1,4 @@
+import { realmRadius, FLIGHT_LIMIT } from '../world/realmLayout.js';
 // The whole party shares the campaign. Weapon ownership follows the completed
 // story step, so inventory copies cannot grant extra stones or weapons.
 import { FIRE_QUESTS } from '../data/fireQuests.js';
@@ -37,5 +38,6 @@ export function validSave(data) {
       typeof data.replay !== 'boolean' ||
       (data.replay && (data.completed < EMBER_START || data.completed >= STONE_STEP - 1)))) return false;
   const [x,y,z] = data.position;
-  return Math.hypot(x,z) <= (data.region === 'capital' ? 2246 : 1100) && y >= -100 && y <= 240;
+  if(data.region==='capital') return Math.hypot(x,z)<=2246 && y>=-100 && y<=240;
+  return Math.hypot(x,z)<=realmRadius(data.region)+.01 && y>=-340 && y<=FLIGHT_LIMIT+1;
 }

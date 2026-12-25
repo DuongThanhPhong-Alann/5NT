@@ -1,18 +1,20 @@
+import { weatherSurfaces } from './surfaces.js';
+import { buildReef, tidalCourt, islandSprings } from './oceanLife.js';
+import { decorateSummit, geodes, cascade, riverChannel } from './landmarks.js';
+import { scenery } from './scenery.js';
+import { populateBiomes } from './biomes.js';
+import { buildCauseways } from './causeways.js';
+import { realmRadius, districts, districtAt, seabed } from './realmLayout.js';
+import { buildSettlements } from './settlements.js';
 import { buildHearths } from './fireQuestModels.js';
 import { FIRE_QUESTS } from '../data/fireQuests.js';
 import { cutVillaStairwell, terrainSampler, terrainGrain, cragGeometry, buildApproach } from './landscape.js';
 import { buildDesertPalmTree, buildRealisticTree } from './natureBuilder.js';
 import { createLocalPhysicsCollector } from './physics3D.js';
-import { hipRoof, box } from './sanctumDetails.js';
+import { box } from './sanctumDetails.js';
 import { batchRigid, compactDevice, registerDetails } from '../graphics/sceneTools.js';
 import * as THREE from 'three';
 import { ELEMENTS, KINGDOM_NPCS } from '../data/loreData.js';
-import {
-  createBuildingFacadeTexture,
-  createRoofTileTexture,
-  createLeafClusterTexture,
-  createGlowSpriteTexture
-} from '../graphics/textures.js';
 import { buildDetailedAnimeCharacter, buildStoryCharacter } from './heroBuilder.js';
 import { buildHeroHouse } from './houseBuilder.js';
 import { buildWalkableVillageHouse3D } from './interiorProps3D.js';
@@ -31,9 +33,15 @@ import { plantRows } from './fieldCrops.js';
  * - Terrasand Oasis (Tho — five ancient districts, a river, desert oases and the Earth Crown Palace)
  */
 export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalVortexShader, ownerName = 'Người Được Chọn' }) {
-  const compactScene = compactDevice || kingdomId === 'hoa' || kingdomId === 'tho';
+  const compactScene = compactDevice;
+  const boundaryRadius=realmRadius(kingdomId);
+  const locate = kingdomId==='thuy' ? null : districtAt(kingdomId);
   const root = new THREE.Group();
+  const waterways=[];
+  const waypoints=[];
+  const waypoint=(label,x,z,y=getHeight(x,z),yaw=0)=>waypoints.push({label,x,z,y,yaw});
   const zones = [];
+  const features=scenery(root,zones);
   const colliders = [];
   const interactables = [];
   const animatedObjects = [];
@@ -45,7 +53,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   let hearths = null;
   const villagePhysicsList = [];
   const dockHeights = new Map();
-  let mocRiverPoints = [];
+
 
   const el = ELEMENTS[kingdomId];
   const dummy = new THREE.Object3D();
@@ -56,7 +64,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  const mocDistrictCenters = [[-1550, -1500], [-80, -250], [1320, -1250], [1450, 1450]];
+  const mocDistrictCenters = districts.moc.map(([,x,z])=>[x,z]);
   const kimPeaks = [
     { x: 0, z: -1580, height: 730, radius: 1450 },
     { x: -1780, z: -900, height: 430, radius: 1040 },
@@ -66,19 +74,19 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     { x: 260, z: -2730, height: 360, radius: 850 }
   ];
   const hoaVolcanoes = [
-    { name: 'Hỏa Sơn Đệ Nhất', x: 0, z: -1550, radius: 820, height: 900, vent: 225, share: 0.30, lava: 0xff4b1f, rock: 0x23191b },
-    { name: 'Xích Diệm Sơn', x: 1620, z: -820, radius: 680, height: 620, vent: 165, share: 0.20, lava: 0xff321c, rock: 0x321b19 },
-    { name: 'Hắc Nham Sơn', x: -1580, z: -820, radius: 690, height: 570, vent: 175, share: 0.20, lava: 0xff7626, rock: 0x17191c },
-    { name: 'Tử Viêm Sơn', x: -1510, z: 1280, radius: 660, height: 540, vent: 158, share: 0.15, lava: 0xa33cff, rock: 0x211723 },
-    { name: 'Bạch Diệm Sơn', x: 1530, z: 1290, radius: 650, height: 500, vent: 150, share: 0.15, lava: 0xffa34b, rock: 0x282527 }
+    { name: 'Hỏa Sơn Đệ Nhất', x: 0, z: -1550, radius: 820, height: 900, vent: 225, lava: 0xff4b1f, rock: 0x23191b },
+    { name: 'Xích Diệm Sơn', x: 1620, z: -820, radius: 680, height: 620, vent: 165, lava: 0xff321c, rock: 0x321b19 },
+    { name: 'Hắc Nham Sơn', x: -1580, z: -820, radius: 690, height: 570, vent: 175, lava: 0xff7626, rock: 0x17191c },
+    { name: 'Tử Viêm Sơn', x: -1510, z: 1280, radius: 660, height: 540, vent: 158, lava: 0xa33cff, rock: 0x211723 },
+    { name: 'Bạch Diệm Sơn', x: 1530, z: 1290, radius: 650, height: 500, vent: 150, lava: 0xffa34b, rock: 0x282527 }
   ];
   const thoDistricts = [
-    { name: 'Đại Sa Mạc', cx: -1750, cz: 1450, share: 0.25, count: 8, minR: 260, maxR: 620, color: '#d8a25a', low: 0x8a5b39, mid: 0xc38c4f, high: 0xe3bd78 },
-    { name: 'Đại Hẻm Núi', cx: 1480, cz: 850, share: 0.20, count: 15, minR: 280, maxR: 690, color: '#d17c4d', low: 0x624237, mid: 0xa76443, high: 0xd28a59 },
-    { name: 'Đồng Bằng Đất Mẹ', cx: -1400, cz: -600, share: 0.20, count: 25, minR: 300, maxR: 790, color: '#8e995e', low: 0x4d573e, mid: 0x7f8750, high: 0xb1a36b },
-    { name: 'Cao Nguyên Địa Tầng', cx: 1650, cz: -1450, share: 0.20, count: 12, minR: 330, maxR: 650, color: '#b77150', low: 0x514039, mid: 0x966049, high: 0xd19a68 },
-    { name: 'Thành Phố Thổ Hoàng', cx: 0, cz: 0, share: 0.15, count: 40, minR: 350, maxR: 780, color: '#c68346', low: 0x514035, mid: 0x936044, high: 0xc99560 }
-  ];
+    { low: 0x8a5b39, mid: 0xc38c4f, high: 0xe3bd78 },
+    { low: 0x624237, mid: 0xa76443, high: 0xd28a59 },
+    { low: 0x4d573e, mid: 0x7f8750, high: 0xb1a36b },
+    { low: 0x514039, mid: 0x966049, high: 0xd19a68 },
+    { low: 0x514035, mid: 0x936044, high: 0xc99560 }
+  ].map((colors,i)=>({ ...colors, cx: districts.tho[i][1], cz: districts.tho[i][2] }));
   const thoOasisSites = [
     { x: 0, z: -30, r: 44, label: 'Đại Ốc Đảo Hoàng Kim' },
     { x: -170, z: 100, r: 34, label: 'Ốc Đảo Chăn Nuôi' },
@@ -88,7 +96,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     { x: -2300, z: 950, r: 54, label: 'Hồ Sa Mạc Cổ' }
   ];
   const thoRiverPoints = [
-    [1650,-1560],[1800,-1120],[1490,-700],[1420,-150],[1430,760],
+    [1250,-1580],[1220,-1150],[1490,-700],[1420,-150],[1430,760],
     [980,880],[520,630],[250,290],[-100,120],[-620,-90],[-1200,-420],
     [-1550,30],[-1770,800],[-1810,1520]
   ];
@@ -107,20 +115,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       // Flat scenic beachfront pad on Gate Isle for Oceana Pearl-Shell Hero Villa at (40, 8)!
       const dVilla = Math.hypot(x - houseSpot.x, z - houseSpot.z);
       if (dVilla < 18) return 2.4;
-      // Gate Isle falls through a broad continental slope into the 165m abyssal basin.
-      const distIsle = Math.hypot(x, z - 5);
-      if (distIsle < 95) return Math.max(0.2, (1 - distIsle / 95) * 3.8);
-      if (distIsle < 140) {
-        const t = (distIsle - 95) / 45;
-        return 0.2 * (1 - t) - 16.5 * t;
-      }
-      if (distIsle < 310) {
-        const t = (distIsle - 140) / 170;
-        const easedSlope = t * t * (3 - 2 * t);
-        return -16.5 - easedSlope * 148.5;
-      }
-      // Layered abyssal plains at ten times the former seabed depth.
-      return -165 + Math.sin(x * 0.015) * Math.cos(z * 0.015) * 2.2 + Math.sin((x + z) * 0.009) * 1.1;
+      return seabed(x,z);
     }
 
     // Keep central arrival & village zone smooth while outer terrain rises dramatically!
@@ -133,105 +128,13 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
         const d = Math.hypot(x - peak.x, z - peak.z);
         if (d < peak.radius) mountain = Math.max(mountain, peak.height * Math.pow(1 - d / peak.radius, 1.38));
       }
+      const crown=Math.hypot(x,z+1580);
+      if(crown<316) return 730;
       const terrace = Math.sin(x * 0.0015 + z * 0.0011) * Math.sin(z * 0.0018) * 12;
-      return Math.max(-18, base + mountain + terrace * (mountain > 24 ? 0.55 : 1));
+      const slope=Math.max(-18,base+mountain+terrace);
+      const folds=(Math.sin(x*.032+Math.cos(z*.023)*2)*Math.sin(z*.046)*21+Math.sin(x*.014-z*.032)*18);
+      return THREE.MathUtils.lerp(730,slope + folds*Math.min(1,mountain/260),THREE.MathUtils.smoothstep(crown,316,850));
     }
-    if (kingdomId === 'kim') {
-      const caveHomes = [];
-      clusters.forEach((cl, ci) => {
-        poiMarkers.push({ x: cl.cx, z: cl.cz, color: ['#b9d4e5','#63c5da','#a5a7a4','#a7906e','#c47ba5'][ci], label: cl.name });
-        for (let i = 0; i < cl.count; i++) {
-          const a = i * 2.39996 + ci * 0.91 + rand() * 0.16;
-          const radius = cl.minR + Math.sqrt(rand()) * (cl.maxR - cl.minR);
-          const hx = cl.cx + Math.cos(a) * radius;
-          const hz = cl.cz + Math.sin(a) * radius;
-          const hy = getHeight(hx, hz);
-          const w = 15 + rand() * 8;
-          const h = 12 + rand() * 8;
-          const d = 11 + rand() * 8;
-          const rot = Math.atan2(cl.cx - hx, cl.cz - hz) + (rand() - 0.5) * 0.18;
-          caveHomes.push({ x: hx, y: hy, z: hz, w, h, d, rot, style: i % 10, district: ci });
-          colliders.push({ x: hx, z: hz, r: Math.max(w, d) * 0.66, top: hy + h + 3 });
-        }
-      });
-
-      const total = caveHomes.length;
-      const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.08 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x171b22, roughness: 0.97 });
-      const archMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.18 });
-      const ledgeMat = new THREE.MeshStandardMaterial({ color: 0x6b7074, roughness: 0.9 });
-      const gemMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.48, roughness: 0.22, metalness: 0.22 });
-      const rockGeo = new THREE.IcosahedronGeometry(1, 1);
-      const mouthGeo = new THREE.SphereGeometry(1, 12, 8);
-      const archGeo = new THREE.TorusGeometry(1, 0.12, 7, 20, Math.PI);
-      const ledgeGeo = new THREE.BoxGeometry(1, 1, 1);
-      const pillarGeo = new THREE.CylinderGeometry(0.72, 1.05, 1, 6);
-      const gemGeo = new THREE.OctahedronGeometry(1, 1);
-      const rockFronts = new THREE.InstancedMesh(rockGeo, rockMat, total * 2);
-      const mouths = new THREE.InstancedMesh(mouthGeo, darkMat, total);
-      const arches = new THREE.InstancedMesh(archGeo, archMat, total);
-      const ledges = new THREE.InstancedMesh(ledgeGeo, ledgeMat, total);
-      const pillars = new THREE.InstancedMesh(pillarGeo, archMat, total * 2);
-      const gems = new THREE.InstancedMesh(gemGeo, gemMat, total * 4);
-      const gemColors = [0xe44b67, 0x4ca8ff, 0x49c889, 0xa988ff, 0xe5b353, 0x65d5d4, 0xc5e5f3];
-      let pillarIndex = 0, gemIndex = 0;
-      caveHomes.forEach((hp, i) => {
-        const front = hp.d * 0.37;
-        dummy.position.set(hp.x, hp.y + hp.h * 0.36, hp.z + front);
-        dummy.rotation.set(0, hp.rot, 0);
-        dummy.scale.set(hp.w * (0.36 + (hp.style % 3) * 0.025), hp.h * 0.35, 0.48);
-        dummy.updateMatrix();
-        mouths.setMatrixAt(i, dummy.matrix);
-
-        dummy.position.set(hp.x, hp.y + hp.h * 0.18, hp.z + front * 0.72);
-        dummy.scale.set(hp.w * (0.47 + (hp.style % 2) * 0.035), hp.h * (0.5 + (hp.style % 3) * 0.035), 1);
-        dummy.updateMatrix();
-        arches.setMatrixAt(i, dummy.matrix);
-        arches.setColorAt(i, tmpColor.setHex([0x74818a,0x5d6e7b,0x8c8374,0x706678,0x7e806e][hp.district]));
-
-        dummy.position.set(hp.x, hp.y + 0.75, hp.z + front + 2);
-        dummy.scale.set(hp.w * 0.62, 1.5 + (hp.style % 3) * 0.25, 5.5 + (hp.style % 2));
-        dummy.updateMatrix();
-        ledges.setMatrixAt(i, dummy.matrix);
-        ledges.setColorAt(i, tmpColor.setHex([0x6c7279,0x64737a,0x79766f,0x706d79,0x746b76][hp.district]));
-
-        for (let side = -1; side <= 1; side += 2) {
-          dummy.position.set(hp.x + Math.sin(hp.rot + Math.PI / 2) * side * hp.w * 0.45,
-            hp.y + hp.h * (0.19 + (hp.style % 3) * 0.025), hp.z + Math.cos(hp.rot + Math.PI / 2) * side * hp.w * 0.45);
-          dummy.rotation.set(0, hp.rot, 0);
-          dummy.scale.set(1, hp.h * (0.36 + (hp.style % 2) * 0.08), 1);
-          dummy.updateMatrix();
-          pillars.setMatrixAt(pillarIndex, dummy.matrix);
-          pillars.setColorAt(pillarIndex++, tmpColor.setHex([0x87929b,0x7394a0,0x9b9485,0x81768e,0x8a7780][hp.district]));
-        }
-        for (let g = 0; g < 4; g++) {
-          const side = g % 2 === 0 ? -1 : 1;
-          const high = g > 1;
-          const lateral = side * hp.w * (high ? 0.35 : 0.52);
-          const forward = front + (high ? 1.2 : 2.8);
-          dummy.position.set(hp.x + Math.sin(hp.rot + Math.PI / 2) * lateral + Math.sin(hp.rot) * forward,
-            hp.y + hp.h * (high ? 0.66 : 0.16), hp.z + Math.cos(hp.rot + Math.PI / 2) * lateral + Math.cos(hp.rot) * forward);
-          dummy.rotation.set((rand() - 0.5) * 0.25, hp.rot + rand() * 0.4, (rand() - 0.5) * 0.24);
-          dummy.scale.set(1.2 + rand() * 1.6, 2.6 + rand() * 3.5, 1.3 + rand() * 1.8);
-          dummy.updateMatrix();
-          gems.setMatrixAt(gemIndex, dummy.matrix);
-          gems.setColorAt(gemIndex++, tmpColor.setHex(gemColors[(i + g * 2 + hp.district) % gemColors.length]));
-        }
-        for (let r = 0; r < 2; r++) {
-          dummy.position.set(hp.x + (r ? 1 : -1) * hp.w * 0.68, hp.y + hp.h * (0.26 + r * 0.18), hp.z - hp.d * 0.18);
-          dummy.rotation.set(rand() * 0.5, rand() * Math.PI, rand() * 0.5);
-          dummy.scale.set(3 + rand() * 2, 2.5 + rand() * 3, 4 + rand() * 3);
-          dummy.updateMatrix();
-          rockFronts.setMatrixAt(i * 2 + r, dummy.matrix);
-          rockFronts.setColorAt(i * 2 + r, tmpColor.setHex([0x555e66,0x4a5969,0x625f58,0x5f5964,0x554d59][hp.district]));
-        }
-      });
-      pillars.count = pillarIndex;
-      gems.count = gemIndex;
-      root.add(rockFronts, mouths, arches, ledges, pillars, gems);
-      return;
-    }
-
     if (kingdomId === 'moc') {
       // A broad, gentle relief scaled to the tenfold forest realm.
       const wave = Math.sin(x * 0.00145) * 18 + Math.cos(z * 0.0017) * 15 + Math.sin((x - z) * 0.0011) * 9;
@@ -246,8 +149,13 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       for (const volcano of hoaVolcanoes) {
         const d = Math.hypot(x - volcano.x, z - volcano.z);
         let h = 0;
-        if (d < volcano.vent) h = volcano.height * (0.76 + 0.24 * d / volcano.vent);
-        else if (d < volcano.radius) h = volcano.height * (volcano.radius - d) / (volcano.radius - volcano.vent);
+        if (d < volcano.vent) h = volcano.height * (0.76 + 0.24 * THREE.MathUtils.smoothstep(d/volcano.vent,.83,1));
+        else if (d < volcano.radius) {
+          const u=(volcano.radius-d)/(volcano.radius-volcano.vent);
+          const a=Math.atan2(z-volcano.z,x-volcano.x);
+          const flutes=.073*Math.sin(19*a+u*2)+.054*Math.cos(33*a-u*6)+.038*Math.sin(9*a+u);
+          h=volcano.height*(u+flutes*Math.sin(u*Math.PI));
+        }
         volcanicRelief = Math.max(volcanicRelief, h);
       }
       const ashRidge = Math.sin(x * 0.0013 + z * 0.0018) * Math.sin(z * 0.0021) * 12;
@@ -290,8 +198,11 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   };
 
   // --- 2. BUILD THE VERTEX-COLORED TERRAIN MESH ---
-  const terrainSize = kingdomId === 'moc' || kingdomId === 'kim' || kingdomId === 'hoa' || kingdomId === 'tho' ? 7000 : 2200;
-  const segs = kingdomId === 'moc' || kingdomId === 'kim' || kingdomId === 'hoa' || kingdomId === 'tho' ? (compactScene ? 240 : 360) : (compactScene ? 128 : 200);
+  const sea=kingdomId==='thuy';
+  const terrainSize=sea?2200:boundaryRadius*2.25;
+  const segs=sea?(compactScene?208:320):(compactScene?352:512);
+  // Keep the most triangles around the original villages and quest corridors.
+  const axis=v=>sea?v:v*(.36+.64*(2*v/terrainSize)**2);
   const tGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segs, segs);
   tGeo.rotateX(-Math.PI / 2);
   const pos = tGeo.attributes.position;
@@ -305,80 +216,82 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     tho: { low: 0xd9a866, mid: 0xc9924d, high: 0xa66f35 }
   }[kingdomId];
 
+  const meadow = new THREE.Color(0x668354);
   const cLow = new THREE.Color(biomeColors.low);
   const cMid = new THREE.Color(biomeColors.mid);
   const cHigh = new THREE.Color(biomeColors.high);
   const mocZoneColors = [
-    { x: -1550, z: -1500, low: new THREE.Color(0x234c37), mid: new THREE.Color(0x38714a), high: new THREE.Color(0x74a45e) },
-    { x: -80, z: -250, low: new THREE.Color(0x37633c), mid: new THREE.Color(0x4f8248), high: new THREE.Color(0x8cb56a) },
-    { x: 1320, z: -1250, low: new THREE.Color(0x638c42), mid: new THREE.Color(0x9ebd5d), high: new THREE.Color(0xe0ce78) },
-    { x: 1450, z: 1450, low: new THREE.Color(0x466532), mid: new THREE.Color(0x789148), high: new THREE.Color(0xb1955f) }
+    { low: new THREE.Color(0x234c37), mid: new THREE.Color(0x38714a), high: new THREE.Color(0x74a45e) },
+    { low: new THREE.Color(0x37633c), mid: new THREE.Color(0x4f8248), high: new THREE.Color(0x8cb56a) },
+    { low: new THREE.Color(0x638c42), mid: new THREE.Color(0x9ebd5d), high: new THREE.Color(0xe0ce78) },
+    { low: new THREE.Color(0x466532), mid: new THREE.Color(0x789148), high: new THREE.Color(0xb1955f) }
   ];
   const kimZoneColors = [
-    { x: -480, z: -1780, share: 0.25, low: new THREE.Color(0x4b5662), mid: new THREE.Color(0x71808a), high: new THREE.Color(0xd1d8db) },
-    { x: 1320, z: -1030, share: 0.20, low: new THREE.Color(0x42536b), mid: new THREE.Color(0x5c7591), high: new THREE.Color(0xa6c1d0) },
-    { x: 0, z: 420, share: 0.20, low: new THREE.Color(0x45484b), mid: new THREE.Color(0x686d70), high: new THREE.Color(0xa29d93) },
-    { x: -1580, z: 1050, share: 0.20, low: new THREE.Color(0x57564c), mid: new THREE.Color(0x827965), high: new THREE.Color(0xb5a487) },
-    { x: 1510, z: 1580, share: 0.15, low: new THREE.Color(0x493f4d), mid: new THREE.Color(0x6d596d), high: new THREE.Color(0xb37a99) }
+    { low: new THREE.Color(0x4b5662), mid: new THREE.Color(0x71808a), high: new THREE.Color(0xd1d8db) },
+    { low: new THREE.Color(0x42536b), mid: new THREE.Color(0x5c7591), high: new THREE.Color(0xa6c1d0) },
+    { low: new THREE.Color(0x45484b), mid: new THREE.Color(0x686d70), high: new THREE.Color(0xa29d93) },
+    { low: new THREE.Color(0x57564c), mid: new THREE.Color(0x827965), high: new THREE.Color(0xb5a487) },
+    { low: new THREE.Color(0x493f4d), mid: new THREE.Color(0x6d596d), high: new THREE.Color(0xb37a99) }
   ];
   const hoaZoneColors = [
-    { x: 0, z: -1550, share: 0.30, low: new THREE.Color(0x2c2020), mid: new THREE.Color(0x49302c), high: new THREE.Color(0x8e4733) },
-    { x: 780, z: 100, share: 0.20, low: new THREE.Color(0x30211e), mid: new THREE.Color(0x623323), high: new THREE.Color(0x9e4b28) },
-    { x: 0, z: 240, share: 0.20, low: new THREE.Color(0x30272a), mid: new THREE.Color(0x52363a), high: new THREE.Color(0x895047) },
-    { x: -2060, z: 480, share: 0.15, low: new THREE.Color(0x272c27), mid: new THREE.Color(0x3f4b35), high: new THREE.Color(0x7b7940) },
-    { x: 2020, z: 1880, share: 0.15, low: new THREE.Color(0x333034), mid: new THREE.Color(0x504447), high: new THREE.Color(0x87736a) }
+    { low: new THREE.Color(0x2c2020), mid: new THREE.Color(0x49302c), high: new THREE.Color(0x8e4733) },
+    { low: new THREE.Color(0x30211e), mid: new THREE.Color(0x623323), high: new THREE.Color(0x9e4b28) },
+    { low: new THREE.Color(0x30272a), mid: new THREE.Color(0x52363a), high: new THREE.Color(0x895047) },
+    { low: new THREE.Color(0x272c27), mid: new THREE.Color(0x3f4b35), high: new THREE.Color(0x7b7940) },
+    { low: new THREE.Color(0x333034), mid: new THREE.Color(0x504447), high: new THREE.Color(0x87736a) }
   ];
   const thoZoneColors = thoDistricts.map(zone => ({
-    x: zone.cx, z: zone.cz, share: zone.share,
     low: new THREE.Color(zone.low), mid: new THREE.Color(zone.mid), high: new THREE.Color(zone.high)
   }));
 
+  const relief={kim:[335,160,74,140,184],hoa:[103,56,39,75,97],tho:[72,173,34,132,48],moc:[112,61,23,12]};
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    const y = elevation(x, z);
-    pos.setY(i, y);
+    const x=axis(pos.getX(i)), z=axis(pos.getZ(i));
+    const district=locate?.(x,z);
+    const radius=Math.hypot(x,z);
+    const ridge=Math.sin(.0021*x+Math.sin(z*.003)*1.3)*Math.cos(z*.0023+x*.0003);
+    const folds=Math.sin(x*.013+Math.sin(z*.017)*1.35)*Math.cos(z*.012);
+    const roughness=sea?0:relief[kingdomId][district];
+    let y=elevation(x,z)+THREE.MathUtils.smoothstep(radius,2350,3650)*roughness*(ridge+.23*folds+.72);
+    if(kingdomId==='kim'){
+      for(const [cx,cz,r,h] of [[1370,-1030,209,154],[1640,-780,116,214],[1110,-1330,118,68]]){
+        const d=Math.hypot(x-cx,z-cz);
+        y=THREE.MathUtils.lerp(h,y,THREE.MathUtils.smoothstep(d,r,r+95));
+      }
+    }
+    if(kingdomId==='tho') {
+      // Keep the canyon sidewall below the palace terrace and blend back to the mesa.
+      const rim=THREE.MathUtils.smoothstep(Math.hypot(x-1650,z+1450),328,705);
+      y=THREE.MathUtils.lerp(527,Math.min(y,488),rim);
+      const lake=THREE.MathUtils.smoothstep(Math.hypot(x-2000,z+1110),88,135);
+      y=THREE.MathUtils.lerp(435,y,lake);
+    }
+    if(kingdomId==='kim') y*=THREE.MathUtils.smoothstep(Math.hypot(x,z-250),170,245);
+    if(kingdomId==='hoa') y*=THREE.MathUtils.smoothstep(Math.hypot(x,z-220),195,245);
+    pos.setXYZ(i,x,y,z);
+    tGeo.attributes.uv.setXY(i,x/terrainSize+.5,.5-z/terrainSize);
 
     if (kingdomId === 'thuy') {
       if (y < -6) tmpColor.copy(cLow);
       else if (y < 1.2) tmpColor.copy(cMid);
       else tmpColor.copy(cHigh);
     } else if (kingdomId === 'kim') {
-      let nearest = kimZoneColors[0];
-      let nearestD = Infinity;
-      for (const zone of kimZoneColors) {
-        const d = Math.hypot(x - zone.x, z - zone.z) / Math.sqrt(zone.share);
-        if (d < nearestD) { nearest = zone; nearestD = d; }
-      }
+      const nearest=kimZoneColors[district];
       const tH = THREE.MathUtils.clamp(y / 520, 0, 1);
       tmpColor.copy(nearest.low).lerp(nearest.mid, Math.min(1, tH * 1.55));
       if (tH > 0.58) tmpColor.lerp(nearest.high, (tH - 0.58) * 1.9);
     } else if (kingdomId === 'hoa') {
-      let nearest = hoaZoneColors[0];
-      let nearestD = Infinity;
-      for (const zone of hoaZoneColors) {
-        const d = Math.hypot(x-zone.x,z-zone.z) / Math.sqrt(zone.share);
-        if (d < nearestD) { nearest = zone; nearestD = d; }
-      }
+      const nearest=hoaZoneColors[district];
       const tH = THREE.MathUtils.clamp(y / 700,0,1);
       tmpColor.copy(nearest.low).lerp(nearest.mid,Math.min(1,tH*1.55));
       if (tH > 0.58) tmpColor.lerp(nearest.high,(tH-0.58)*1.9);
     } else if (kingdomId === 'moc') {
-      let nearest = mocZoneColors[0];
-      let nearestD = Infinity;
-      for (const zone of mocZoneColors) {
-        const d = Math.hypot(x - zone.x, z - zone.z);
-        if (d < nearestD) { nearest = zone; nearestD = d; }
-      }
+      const nearest=mocZoneColors[district];
       const tH = THREE.MathUtils.clamp((y + 42) / 76, 0, 1);
       tmpColor.copy(nearest.low).lerp(nearest.mid, Math.min(1, tH * 1.5));
       if (tH > 0.66) tmpColor.lerp(nearest.high, (tH - 0.66) * 2.8);
     } else if (kingdomId === 'tho') {
-      let nearest = thoZoneColors[0], nearestD = Infinity;
-      for (const zone of thoZoneColors) {
-        const d = Math.hypot(x - zone.x, z - zone.z) / Math.sqrt(zone.share);
-        if (d < nearestD) { nearest = zone; nearestD = d; }
-      }
+      const nearest=thoZoneColors[district];
       const tH = THREE.MathUtils.clamp((y + 80) / 420, 0, 1);
       tmpColor.copy(nearest.low).lerp(nearest.mid, Math.min(1, tH * 1.55));
       if (tH > 0.58) tmpColor.lerp(nearest.high, (tH - 0.58) * 1.9);
@@ -389,6 +302,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       const tH = Math.max(0, Math.min(1, y / 28));
       tmpColor.copy(cLow).lerp(cMid, Math.min(1, tH * 2)).lerp(cHigh, Math.max(0, tH * 2 - 1));
     }
+    if(kingdomId==='kim' && y<114) tmpColor.lerp(meadow,THREE.MathUtils.smoothstep(folds+ridge*.45,-.33,.77)*.66);
+    tmpColor.multiplyScalar(.99+.115*folds+.062*Math.sin(z*.134+x*.06));
     cols[i * 3] = tmpColor.r;
     cols[i * 3 + 1] = tmpColor.g;
     cols[i * 3 + 2] = tmpColor.b;
@@ -396,8 +311,9 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   tGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   tGeo.computeVertexNormals();
 
-  const getHeight = terrainSampler(tGeo, terrainSize, segs);
+  const getHeight = terrainSampler(tGeo, terrainSize, segs, !sea);
   const grain = terrainGrain(kingdomId);
+  grain.repeat.setScalar(terrainSize/8);
   const terrainMesh = new THREE.Mesh(
     tGeo,
     new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, bumpMap: compactScene ? null : grain, bumpScale: 0.08, roughness: 0.91 })
@@ -441,10 +357,6 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
   // --- 4. SHARED HELPER: INSTANCED TRIBAL HOUSES, FARMS, BAZAARS, WINDMILLS, TREES & BOATS ---
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4528, roughness: 0.82 });
-  const unitBox = new THREE.BoxGeometry(1, 1, 1);
-  const unitCone = hipRoof(1,1,1);
-  const unitDome = new THREE.SphereGeometry(0.62, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
-
   const vSpots = kingdomId === 'thuy'
     ? [{ x: 32, z: 22 }, { x: -34, z: 20 }, { x: 28, z: -225 }]
     : [{ x: -34, z: 28 }, { x: 34, z: 32 }, { x: kingdomId === 'tho' ? -57 : -42, z: -38 }];
@@ -460,6 +372,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   if (kingdomId === 'thuy') sites.push([12,-14]);
   const nearSite = (x,z,r) => sites.some(([sx,sz]) => Math.hypot(sx-x,sz-z) < r);
   const occupied = (x,z,r) => nearSite(x,z,r+6) ||
+    (kingdomId==='tho' && (Math.hypot(x-1650,z+1450)<r+310 || Math.hypot(x-2000,z+1110)<r+93)) ||
+    (sea && waterways.some(([wx,wz,w])=>Math.hypot(x-wx,z-wz)<w+r)) ||
     Math.hypot(x-houseSpot.x,z-houseSpot.z) < r+17 ||
     vSpots.some(v => Math.hypot(x-v.x,z-v.z) < r+12) ||
     colliders.some(c => Math.hypot(x-c.x,z-c.z) < c.r+r+1) ||
@@ -470,280 +384,6 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     (Math.abs(x-market[0]) < r+30 && Math.abs(z-market[1]) < r+18) ||
     (kingdomId === 'thuy' && Math.abs(x+280) < r+37 && Math.abs(z+375) < r+26) ||
     (fields && Math.abs(x-fields[0]) < r+(kingdomId==='moc'?470:97) && z > fields[1]-(kingdomId==='moc'?570:72)-r && z < fields[1]+(kingdomId==='moc'?570:72)+r);
-
-  const buildTribalSettlements = ({ wallHex, accentHex, winHex, roofHex, roofDark, useDomeRoof = false, clusters = [] }) => {
-    const fMat = new THREE.MeshStandardMaterial({ map: createBuildingFacadeTexture(wallHex, accentHex, winHex), roughness: 0.72 });
-    const rMat = new THREE.MeshStandardMaterial({ map: createRoofTileTexture(roofHex, roofDark), roughness: 0.65 });
-
-    const houses = [];
-    if (kingdomId !== 'kim' && kingdomId !== 'moc' && kingdomId !== 'hoa') {
-      clusters.forEach((cl) => {
-        poiMarkers.push({ x: cl.cx, z: cl.cz, color: cl.color || el.color, label: cl.name });
-        for (let i = 0; i < cl.count; i++) {
-          const a = (i / cl.count) * Math.PI * 2 + rand() * 0.35;
-          const rad = cl.minR + rand() * (cl.maxR - cl.minR);
-          const hx = cl.cx + Math.cos(a) * rad;
-          const hz = cl.cz + Math.sin(a) * rad;
-          if (Math.hypot(hx,hz-12)<22 || (Math.abs(hx)<14 && hz>-235 && hz<40)) continue;
-          if (kingdomId==='tho' && (Math.hypot(hx,hz+30)<54 || Math.hypot(hx+170,hz-100)<44 ||
-              Math.hypot(hx-160,hz+150)<46)) continue;
-          if (occupied(hx,hz,10) || inDistrict(hx,hz,10)) continue;
-          const hy = getHeight(hx, hz);
-          const w = 8 + rand() * 5.5;
-          const h = 7.5 + rand() * 7;
-          const d = 8 + rand() * 5;
-          if (houses.some(o => Math.hypot(o.x-hx,o.z-hz) <
-            0.56 * (Math.hypot(w,d) + Math.hypot(o.w,o.d)))) continue;
-          houses.push({ x: hx, y: hy, z: hz, w, h, d, rot: Math.atan2(cl.cx - hx, cl.cz - hz) + (rand() - 0.5) * 0.4 });
-          colliders.push({ x: hx, z: hz, r: Math.max(w, d) * 0.52, top:hy+h+4.5 });
-        }
-      });
-    }
-
-    if (kingdomId === 'moc') {
-      const homes = [];
-      const riverDistance = (x, z) => {
-        let best = Infinity;
-        for (let i = 0; i < mocRiverPoints.length - 1; i++) {
-          const [ax, az] = mocRiverPoints[i];
-          const [bx, bz] = mocRiverPoints[i + 1];
-          const dx = bx - ax, dz = bz - az;
-          const t = THREE.MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
-          best = Math.min(best, Math.hypot(x - (ax + dx * t), z - (az + dz * t)));
-        }
-        return best;
-      };
-      clusters.forEach((cl, ci) => {
-        poiMarkers.push({ x: cl.cx, z: cl.cz, color: '#8bcb71', label: cl.name });
-        for (let i = 0; i < cl.count; i++) {
-          const a = i * 2.39996 + ci * 0.83 + rand() * 0.22;
-          let radius = cl.minR + Math.sqrt(rand()) * (cl.maxR - cl.minR);
-          let hx = cl.cx + Math.cos(a) * radius;
-          let hz = cl.cz + Math.sin(a) * radius;
-          for (let attempt = 0; attempt < 5 && riverDistance(hx, hz) < 90; attempt++) {
-            radius += 65;
-            hx = cl.cx + Math.cos(a + attempt * 0.27) * radius;
-            hz = cl.cz + Math.sin(a + attempt * 0.27) * radius;
-          }
-          const hy = getHeight(hx, hz);
-          const w = 12 + rand() * 8;
-          const h = 10 + rand() * 9;
-          const d = 12 + rand() * 8;
-          const style = homes.length % 5;
-          homes.push({ x: hx, y: hy, z: hz, w, h, d, rot: a + Math.PI * 0.5, style });
-          colliders.push({ x: hx, z: hz, r: Math.max(w, d) * 0.43, top: hy + h + 5 });
-        }
-      });
-
-      const total = homes.length;
-      const treeGeo = new THREE.CylinderGeometry(1.1, 1.35, 1, 12);
-      const mushroomGeo = new THREE.SphereGeometry(1, 14, 12);
-      const leafGeo = new THREE.IcosahedronGeometry(1, 1);
-      const capGeo = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52);
-      const rootGeo = new THREE.CylinderGeometry(0.18, 0.46, 1, 7);
-      const platformGeo = new THREE.CylinderGeometry(1.2, 1.65, 1, 10);
-      const barkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.89 });
-      const mushroomMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 });
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.83 });
-      const rootMat = new THREE.MeshStandardMaterial({ color: 0x68452e, roughness: 0.9 });
-      const windowMat = new THREE.MeshStandardMaterial({ color: 0xe8f4b4, emissive: 0xb5d96d, emissiveIntensity: 0.35, roughness: 0.22 });
-      const doorMat = new THREE.MeshStandardMaterial({ color: 0x4a3929, roughness: 0.82 });
-      const trunkHomes = new THREE.InstancedMesh(treeGeo, barkMat, total);
-      const mushroomHomes = new THREE.InstancedMesh(mushroomGeo, mushroomMat, total);
-      const caps = new THREE.InstancedMesh(capGeo, mushroomMat, total);
-      const foliage = new THREE.InstancedMesh(leafGeo, leafMat, total * 2);
-      const roots = new THREE.InstancedMesh(rootGeo, rootMat, total * 3);
-      const platforms = new THREE.InstancedMesh(platformGeo, barkMat, total);
-      const windows = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 10, 8), windowMat, total * 2);
-      const doors = new THREE.InstancedMesh(new THREE.TorusGeometry(1.15, 0.16, 7, 18, Math.PI), doorMat, total);
-      trunkHomes.count = mushroomHomes.count = caps.count = platforms.count = doors.count = 0;
-      foliage.count = roots.count = windows.count = 0;
-      const barkColors = [0x765239, 0x61442f, 0x8c6545, 0x5c4633, 0x936e4d];
-      const leafColors = [0x4d9956, 0x74ad55, 0xb55268, 0x8460a7, 0xc49a42, 0x399d82];
-      const up = new THREE.Vector3(0, 1, 0);
-      const start = new THREE.Vector3();
-      const end = new THREE.Vector3();
-      const axis = new THREE.Vector3();
-      homes.forEach((hp, i) => {
-        const mushroom = hp.style === 1;
-        const raised = hp.style === 3;
-        const centerY = hp.y + hp.h * (mushroom ? 0.43 : 0.48) + (raised ? 5 : 0);
-        dummy.position.set(hp.x, centerY, hp.z);
-        dummy.rotation.set(0, hp.rot, 0);
-        dummy.scale.set(hp.w * (mushroom ? 0.46 : 0.4), hp.h * (mushroom ? 0.42 : 0.51), hp.d * (mushroom ? 0.46 : 0.4));
-        dummy.updateMatrix();
-        if (mushroom) {
-          mushroomHomes.setMatrixAt(mushroomHomes.count, dummy.matrix);
-          mushroomHomes.setColorAt(mushroomHomes.count++, tmpColor.setHex([0xd6956d, 0xa47ac5, 0xdebf6b][i % 3]));
-          dummy.position.y = hp.y + hp.h * 0.82;
-          dummy.scale.set(hp.w * 0.63, hp.h * 0.36, hp.d * 0.63);
-          dummy.updateMatrix();
-          caps.setMatrixAt(caps.count, dummy.matrix);
-          caps.setColorAt(caps.count++, tmpColor.setHex([0xd87967, 0x9a71bd, 0xe2c773][i % 3]));
-        } else {
-          trunkHomes.setMatrixAt(trunkHomes.count, dummy.matrix);
-          trunkHomes.setColorAt(trunkHomes.count++, tmpColor.setHex(barkColors[i % barkColors.length]));
-        }
-
-        if (raised) {
-          dummy.position.set(hp.x, hp.y + hp.h * 0.42, hp.z);
-          dummy.rotation.set(0, hp.rot, 0);
-          dummy.scale.set(hp.w * 0.62, 1.1, hp.d * 0.62);
-          dummy.updateMatrix();
-          platforms.setMatrixAt(platforms.count, dummy.matrix);
-          platforms.setColorAt(platforms.count++, tmpColor.setHex(0x986f48));
-        }
-        for (let c = 0; c < 2; c++) {
-          const angle = hp.rot + c * Math.PI;
-          dummy.position.set(hp.x + Math.cos(angle) * hp.w * 0.45, hp.y + hp.h * 0.98, hp.z + Math.sin(angle) * hp.d * 0.45);
-          dummy.rotation.set((rand() - 0.5) * 0.24, angle, (rand() - 0.5) * 0.2);
-          dummy.scale.set(hp.w * (0.42 + rand() * 0.16), hp.h * 0.36, hp.d * 0.43);
-          dummy.updateMatrix();
-          foliage.setMatrixAt(foliage.count, dummy.matrix);
-          foliage.setColorAt(foliage.count++, tmpColor.setHex(leafColors[(i + c * 2) % leafColors.length]));
-        }
-        for (let r = 0; r < 3; r++) {
-          const angle = hp.rot + r * Math.PI * 2 / 3;
-          start.set(hp.x, hp.y + 0.6, hp.z);
-          end.set(hp.x + Math.cos(angle) * hp.w * 0.72, hp.y + 0.18, hp.z + Math.sin(angle) * hp.d * 0.72);
-          axis.subVectors(end, start);
-          dummy.position.copy(start).add(end).multiplyScalar(0.5);
-          dummy.quaternion.setFromUnitVectors(up, axis.clone().normalize());
-          dummy.scale.set(1, axis.length(), 1);
-          dummy.updateMatrix();
-          roots.setMatrixAt(roots.count++, dummy.matrix);
-        }
-        for (let w = 0; w < 2; w++) {
-          const side = w ? 1 : -1;
-          dummy.position.set(hp.x + side * Math.cos(hp.rot + Math.PI / 2) * hp.w * 0.23 + Math.sin(hp.rot) * hp.d * 0.39,
-            hp.y + hp.h * 0.57, hp.z - side * Math.sin(hp.rot + Math.PI / 2) * hp.w * 0.23 + Math.cos(hp.rot) * hp.d * 0.39);
-          dummy.rotation.set(0, hp.rot, 0);
-          dummy.scale.set(1.4, 0.9, 0.35);
-          dummy.updateMatrix();
-          windows.setMatrixAt(windows.count, dummy.matrix);
-          windows.setColorAt(windows.count++, tmpColor.setHex(0xe8f4b4));
-        }
-        dummy.position.set(hp.x + Math.sin(hp.rot) * hp.d * 0.4, hp.y + hp.h * 0.25, hp.z + Math.cos(hp.rot) * hp.d * 0.4);
-        dummy.rotation.set(0, hp.rot, 0);
-        dummy.scale.setScalar(0.84 + (i % 3) * 0.08);
-        dummy.updateMatrix();
-        doors.setMatrixAt(doors.count++, dummy.matrix);
-      });
-      root.add(trunkHomes, mushroomHomes, caps, foliage, roots, platforms, windows, doors);
-      return;
-    }
-
-    if (kingdomId === 'thuy') {
-      const shellBodyGeo = new THREE.SphereGeometry(1, 18, 14);
-      const shellRoofGeo = new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52);
-      const postGeo = new THREE.CylinderGeometry(0.56, 0.82, 1, 9);
-      const ribGeo = new THREE.CylinderGeometry(0.045, 0.075, 1, 6);
-      const windowGeo = new THREE.SphereGeometry(0.42, 12, 10);
-      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.46, metalness: 0.04 });
-      const shellMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.27, metalness: 0.1 });
-      const coralMat = new THREE.MeshStandardMaterial({ color: 0xb96b82, roughness: 0.72 });
-      const pearlMat = new THREE.MeshStandardMaterial({ color: 0xe8fcff, emissive: 0x5bc9e8, emissiveIntensity: 0.32, roughness: 0.18 });
-      const doorMat = new THREE.MeshStandardMaterial({ color: 0x4d7182, roughness: 0.48 });
-      const bodies = new THREE.InstancedMesh(shellBodyGeo, bodyMat, houses.length);
-      const roofs = new THREE.InstancedMesh(shellRoofGeo, shellMat, houses.length);
-      const posts = new THREE.InstancedMesh(postGeo, coralMat, houses.length * 4);
-      const ribs = new THREE.InstancedMesh(ribGeo, pearlMat, houses.length * 8);
-      const windows = new THREE.InstancedMesh(windowGeo, pearlMat, houses.length * 2);
-      const doors = new THREE.InstancedMesh(new THREE.TorusGeometry(0.92, 0.14, 7, 18, Math.PI), doorMat, houses.length);
-      const shellColors = [0xe7f7f5, 0xf4e9ef, 0xd9f2f3, 0xf5e8d3, 0xdde8fa];
-      const ribAxis = new THREE.Vector3(0, 1, 0);
-      const a = new THREE.Vector3();
-      const b = new THREE.Vector3();
-      const direction = new THREE.Vector3();
-
-      houses.forEach((hp, i) => {
-        dummy.position.set(hp.x, hp.y + hp.h * 0.5, hp.z);
-        dummy.rotation.set(0, hp.rot, 0);
-        dummy.scale.set(hp.w * 0.51, hp.h * 0.39, hp.d * 0.48);
-        dummy.updateMatrix();
-        bodies.setMatrixAt(i, dummy.matrix);
-        bodies.setColorAt(i, tmpColor.setHex(shellColors[i % shellColors.length]));
-
-        dummy.position.set(hp.x, hp.y + hp.h * 0.77, hp.z);
-        dummy.rotation.set(0, hp.rot, 0);
-        dummy.scale.set(hp.w * 0.58, hp.h * 0.49, hp.d * 0.58);
-        dummy.updateMatrix();
-        roofs.setMatrixAt(i, dummy.matrix);
-        roofs.setColorAt(i, tmpColor.setHex(shellColors[(i + 2) % shellColors.length]));
-
-        for (let p = 0; p < 4; p++) {
-          const lx = p % 2 ? 1 : -1;
-          const lz = p < 2 ? 1 : -1;
-          const rx = (lx * hp.w * 0.31) * Math.cos(hp.rot) + (lz * hp.d * 0.31) * Math.sin(hp.rot);
-          const rz = -(lx * hp.w * 0.31) * Math.sin(hp.rot) + (lz * hp.d * 0.31) * Math.cos(hp.rot);
-          dummy.position.set(hp.x + rx, hp.y + hp.h * 0.2, hp.z + rz);
-          dummy.rotation.set(0, hp.rot, 0);
-          dummy.scale.set(0.9, hp.h * 0.38, 0.9);
-          dummy.updateMatrix();
-          posts.setMatrixAt(i * 4 + p, dummy.matrix);
-        }
-
-        for (let r = 0; r < 8; r++) {
-          const angle = hp.rot + r * Math.PI / 4;
-          a.set(hp.x, hp.y + hp.h * 1.24, hp.z);
-          b.set(hp.x + Math.cos(angle) * hp.w * 0.5, hp.y + hp.h * 0.63, hp.z + Math.sin(angle) * hp.d * 0.5);
-          direction.subVectors(b, a);
-          dummy.position.copy(a).add(b).multiplyScalar(0.5);
-          dummy.quaternion.setFromUnitVectors(ribAxis, direction.clone().normalize());
-          dummy.scale.set(1, direction.length(), 1);
-          dummy.updateMatrix();
-          ribs.setMatrixAt(i * 8 + r, dummy.matrix);
-        }
-
-        for (let w = 0; w < 2; w++) {
-          const side = w ? 1 : -1;
-          const wx = hp.x + side * Math.cos(hp.rot + Math.PI / 2) * hp.w * 0.25 + Math.sin(hp.rot) * hp.d * 0.44;
-          const wz = hp.z - side * Math.sin(hp.rot + Math.PI / 2) * hp.w * 0.25 + Math.cos(hp.rot) * hp.d * 0.44;
-          dummy.position.set(wx, hp.y + hp.h * 0.58, wz);
-          dummy.rotation.set(0, hp.rot, 0);
-          dummy.scale.set(1.2, 0.8, 0.45);
-          dummy.updateMatrix();
-          windows.setMatrixAt(i * 2 + w, dummy.matrix);
-        }
-
-        dummy.position.set(hp.x + Math.sin(hp.rot) * hp.d * 0.49, hp.y + hp.h * 0.31, hp.z + Math.cos(hp.rot) * hp.d * 0.49);
-        dummy.rotation.set(0, hp.rot, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        doors.setMatrixAt(i, dummy.matrix);
-      });
-
-      root.add(bodies, roofs, posts, ribs, windows, doors);
-      return;
-    }
-
-    const bodyIM = new THREE.InstancedMesh(unitBox, fMat, houses.length);
-    const roofIM = new THREE.InstancedMesh(useDomeRoof ? unitDome : unitCone, rMat, houses.length);
-    bodyIM.receiveShadow = bodyIM.castShadow = roofIM.castShadow = true;
-    const fascias=new THREE.InstancedMesh(unitBox,woodMat,houses.length*2);
-
-    houses.forEach((hp, i) => {
-      dummy.position.set(hp.x, hp.y + hp.h / 2, hp.z);
-      dummy.rotation.set(0, hp.rot, 0);
-      dummy.scale.set(hp.w, hp.h, hp.d);
-      dummy.updateMatrix();
-      bodyIM.setMatrixAt(i, dummy.matrix);
-
-      const rh = useDomeRoof ? Math.max(hp.w, hp.d) * 0.6 : 4.2 + (i % 3) * 1.1;
-      dummy.position.set(hp.x, hp.y + hp.h + (useDomeRoof ? 0 : rh / 2), hp.z);
-      dummy.scale.set(hp.w, rh, hp.d);
-      dummy.updateMatrix();
-      roofIM.setMatrixAt(i, dummy.matrix);
-      for (let j=0;j<2;j++) {
-        dummy.position.y=hp.y+hp.h*(j===0?0.34:1)-0.12;
-        const overhang=j===0 ? 1.035 : useDomeRoof?1.11:1.12;
-        dummy.scale.set(hp.w*overhang,0.34,hp.d*overhang);
-        dummy.updateMatrix();
-        fascias.setMatrixAt(i*2+j,dummy.matrix);
-      }
-    });
-    root.add(bodyIM, roofIM, fascias);
-  };
 
   const buildBazaarDistrict = (cx, cz, count, stallColors) => {
     const counterGeo = new THREE.BoxGeometry(4.4, 1.1, 1.6);
@@ -833,237 +473,13 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
   };
 
-  const buildInstancedForest = (count, tint, minR, maxR, filterFn = null) => {
-    const leafMat = new THREE.MeshStandardMaterial({
-      map: createLeafClusterTexture(tint),
-      alphaTest: 0.35,
-      side: THREE.DoubleSide,
-      roughness: 0.72
-    });
-    const coords = [];
-    for (let i = 0; i < count * 2 && coords.length < count; i++) {
-      const a = rand() * Math.PI * 2;
-      const r = minR + rand() * (maxR - minR);
-      const tx = Math.cos(a) * r;
-      const tz = Math.sin(a) * r;
-      if (occupied(tx,tz,5) || inDistrict(tx,tz,5) || (filterFn && !filterFn(tx,tz))) continue;
-      coords.push({ x: tx, y: getHeight(tx, tz), z: tz, s: 1.0 + rand() * 1.4 });
-    }
-    const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.6, 6.2, 6), woodMat, coords.length);
-    const cGeo = new THREE.PlaneGeometry(7.6, 7.6);
-    const cIM1 = new THREE.InstancedMesh(cGeo, leafMat, coords.length);
-    const cIM2 = new THREE.InstancedMesh(cGeo, leafMat, coords.length);
-    coords.forEach((tc, i) => {
-      dummy.position.set(tc.x, tc.y + 3.1 * tc.s, tc.z);
-      dummy.rotation.set(0, i, 0);
-      dummy.scale.set(tc.s, tc.s, tc.s);
-      dummy.updateMatrix();
-      trunkIM.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(tc.x, tc.y + 7.2 * tc.s, tc.z);
-      dummy.rotation.set(0, i * 0.7, 0);
-      dummy.updateMatrix();
-      cIM1.setMatrixAt(i, dummy.matrix);
-
-      dummy.rotation.set(0, i * 0.7 + Math.PI / 2, 0);
-      dummy.updateMatrix();
-      cIM2.setMatrixAt(i, dummy.matrix);
-    });
-    root.add(trunkIM, cIM1, cIM2);
-  };
-
   // ===========================================================================
   // 5. BESPOKE WONDERS, VILLAGES & ECONOMY FOR EACH OF THE 5 KINGDOMS!
   // ===========================================================================
   let skyConfig = { zenith: 0x2060b8, mid: 0x62a4e2, horizon: 0xe6d4b8, fog: 0xd8e8f8, fogDensity: 0.00095 };
 
-    if (kingdomId === 'tho') {
-      const homes = [];
-      clusters.forEach((cl, district) => {
-        poiMarkers.push({ x: cl.cx, z: cl.cz, color: cl.color, label: cl.name });
-        for (let i = 0; i < cl.count; i++) {
-          const a = i * 2.39996 + district * 0.61 + rand() * 0.16;
-          const radius = cl.minR + Math.sqrt(rand()) * (cl.maxR - cl.minR);
-          const x = cl.cx + Math.cos(a) * radius;
-          const z = cl.cz + Math.sin(a) * radius;
-          const w = 15 + rand() * 12, h = 12 + rand() * 13, d = 14 + rand() * 11;
-          const rot = Math.atan2(cl.cx - x, cl.cz - z) + (rand() - 0.5) * 0.3;
-          homes.push({ x, y: getHeight(x,z), z, w, h, d, rot, style: (i + district * 3) % 9, district });
-          colliders.push({ x, z, r: Math.max(w,d) * 0.62, top: getHeight(x,z) + h + 5 });
-        }
-      });
-
-      const total = homes.length;
-      const bodyGeos = [
-        new THREE.BoxGeometry(1,1,1), new THREE.CylinderGeometry(0.78,1,1,8),
-        new THREE.DodecahedronGeometry(0.78,1), new THREE.SphereGeometry(0.78,10,8),
-        new THREE.ConeGeometry(0.86,1,8), new THREE.CylinderGeometry(0.78,0.9,1,6)
-      ];
-      const bodyMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.89, metalness:0.05 });
-      const bodies = bodyGeos.map(geo => new THREE.InstancedMesh(geo,bodyMat,total));
-      const bodyCounts = Array(bodyGeos.length).fill(0);
-      bodies.forEach(mesh => { mesh.count=0; });
-      const domeGeo = new THREE.SphereGeometry(1,12,8,0,Math.PI*2,0,Math.PI/2);
-      const domes = new THREE.InstancedMesh(domeGeo,new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.73}),total);
-      const pointedRoofs = new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.68}),total);
-      const terraceRoofs = new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.82}),total);
-      domes.count=pointedRoofs.count=terraceRoofs.count=0;
-      const doors = new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshStandardMaterial({color:0x241b18,roughness:0.97}),total);
-      const arches = new THREE.InstancedMesh(new THREE.TorusGeometry(1,0.12,7,18,Math.PI),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.7}),total);
-      const windows = new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshStandardMaterial({color:0xffd995,emissive:0xd58b42,emissiveIntensity:0.28,roughness:0.55}),total*2);
-      const towers = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7,1,1,7),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.81}),total*2);
-      const towerCaps = new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.72}),total*2);
-      doors.count=arches.count=windows.count=towers.count=towerCaps.count=0;
-      let domeCount=0, pointedCount=0, terraceCount=0, windowCount=0, towerCount=0;
-      const earthColors=[0xb9764b,0xc78955,0xd2a76c,0x98704e,0xe0c18a,0x8c5740,0xb08a62,0x6f5747,0xd99b65];
-      const roofColors=[0xb56b43,0xd19a61,0x9c6346,0xd9bd88,0xa66d4c];
-      const towerColors=[0x8c5b3e,0xb07a50,0x9c714f,0xc49a69];
-      homes.forEach((hp,i)=>{
-        const bodyIndex=hp.style%bodyGeos.length;
-        dummy.position.set(hp.x,hp.y+hp.h*0.49,hp.z);
-        dummy.rotation.set(0,hp.rot,0);
-        dummy.scale.set(hp.w,hp.h,hp.d*(hp.district===1&&hp.style%3===0?1.22:1));
-        dummy.updateMatrix();
-        bodies[bodyIndex].setMatrixAt(bodyCounts[bodyIndex],dummy.matrix);
-        bodies[bodyIndex].setColorAt(bodyCounts[bodyIndex]++,tmpColor.setHex(earthColors[(hp.style+hp.district*2+i)%earthColors.length]));
-
-        const roofStyle=hp.style%3;
-        dummy.position.set(hp.x,hp.y+hp.h*0.88,hp.z);dummy.rotation.set(0,hp.rot,0);
-        if(roofStyle===0){
-          dummy.scale.set(hp.w*0.54,hp.h*0.52,hp.d*0.54);dummy.updateMatrix();
-          domes.setMatrixAt(domeCount,dummy.matrix);domes.setColorAt(domeCount++,tmpColor.setHex(roofColors[(i+1)%roofColors.length]));
-        }else if(roofStyle===1){
-          dummy.position.y=hp.y+hp.h*1.05;dummy.scale.set(hp.w*0.58,hp.h*0.55,hp.d*0.58);dummy.updateMatrix();
-          pointedRoofs.setMatrixAt(pointedCount,dummy.matrix);pointedRoofs.setColorAt(pointedCount++,tmpColor.setHex(roofColors[(i+2)%roofColors.length]));
-        }else{
-          dummy.position.y=hp.y+hp.h*0.88;dummy.scale.set(hp.w*0.62,hp.h*0.16,hp.d*0.62);dummy.updateMatrix();
-          terraceRoofs.setMatrixAt(terraceCount,dummy.matrix);terraceRoofs.setColorAt(terraceCount++,tmpColor.setHex(roofColors[i%roofColors.length]));
-        }
-
-        const frontX=Math.sin(hp.rot)*hp.d*0.5, frontZ=Math.cos(hp.rot)*hp.d*0.5;
-        dummy.position.set(hp.x+frontX,hp.y+hp.h*0.31,hp.z+frontZ);dummy.rotation.set(0,hp.rot,0);
-        dummy.scale.set(hp.w*0.18,hp.h*0.29,0.45);dummy.updateMatrix();doors.setMatrixAt(i,dummy.matrix);
-        dummy.position.y=hp.y+hp.h*0.59;dummy.scale.set(hp.w*0.27,hp.h*0.3,1.1);dummy.updateMatrix();
-        arches.setMatrixAt(i,dummy.matrix);arches.setColorAt(i,tmpColor.setHex(roofColors[(hp.district+i)%roofColors.length]));
-        for(let side=0;side<2;side++){
-          const lateral=(side?1:-1)*hp.w*0.24;
-          dummy.position.set(hp.x+frontX+Math.cos(hp.rot)*lateral,hp.y+hp.h*0.59,hp.z+frontZ-Math.sin(hp.rot)*lateral);
-          dummy.rotation.set(0,hp.rot,0);dummy.scale.set(2.2,1.8,0.35);dummy.updateMatrix();
-          windows.setMatrixAt(windowCount,dummy.matrix);windows.setColorAt(windowCount++,tmpColor.setHex(side?0xffd88a:0xe6ae63));
-        }
-        if(hp.style%3===2 || (hp.district===4&&hp.style%2===0)){
-          for(const side of [-1,1]){
-            const lateral=side*hp.w*0.43;
-            dummy.position.set(hp.x+Math.cos(hp.rot)*lateral,hp.y+hp.h*0.92,hp.z-Math.sin(hp.rot)*lateral);
-            dummy.rotation.set(0,hp.rot,0);dummy.scale.set(3.4,5+rand()*4,3.4);dummy.updateMatrix();
-            towers.setMatrixAt(towerCount,dummy.matrix);towers.setColorAt(towerCount,tmpColor.setHex(towerColors[(i+side+4)%towerColors.length]));
-            dummy.position.y+=7;dummy.scale.set(4.2,4.5,4.2);dummy.updateMatrix();
-            towerCaps.setMatrixAt(towerCount,dummy.matrix);towerCaps.setColorAt(towerCount++,tmpColor.setHex(roofColors[(i+1)%roofColors.length]));
-          }
-        }
-      });
-      bodies.forEach((mesh,i)=>{mesh.count=bodyCounts[i];});
-      domes.count=domeCount;pointedRoofs.count=pointedCount;terraceRoofs.count=terraceCount;
-      windows.count=windowCount;towers.count=towerCount;towerCaps.count=towerCount;
-      root.add(...bodies,domes,pointedRoofs,terraceRoofs,doors,arches,windows,towers,towerCaps);
-      return;
-    }
-
-    if (kingdomId === 'hoa') {
-      const homes = [];
-      clusters.forEach((cl,ci) => {
-        poiMarkers.push({ x: cl.cx, z: cl.cz, color: ['#ff6b3a','#e45d35','#f5a048','#e96d58','#aa78a8'][ci], label: cl.name });
-        for (let i = 0; i < cl.count; i++) {
-          let x, z;
-          let facingX = cl.cx, facingZ = cl.cz;
-          if (cl.anchors?.length) {
-            const anchorIndex = i % cl.anchors.length;
-            const anchor = cl.anchors[anchorIndex];
-            facingX = anchor.x;
-            facingZ = anchor.z;
-            const ringIndex = Math.floor(i / cl.anchors.length);
-            const ringCount = Math.ceil(cl.count / cl.anchors.length);
-            const a = ringIndex * Math.PI * 2 / ringCount + anchorIndex * 0.37 + rand() * 0.12;
-            const radius = anchor.radius + 95 + rand() * 125;
-            x = anchor.x + Math.cos(a) * radius;
-            z = anchor.z + Math.sin(a) * radius;
-          } else {
-            const a = i * 2.39996 + ci * 0.72 + rand() * 0.2;
-            const radius = cl.minR + Math.sqrt(rand()) * (cl.maxR - cl.minR);
-            x = cl.cx + Math.cos(a) * radius;
-            z = cl.cz + Math.sin(a) * radius;
-          }
-          const y = getHeight(x,z), style = (i + ci * 2) % 6;
-          const w = 12 + rand() * 9, h = 9 + rand() * 9, d = 11 + rand() * 8;
-          const rot = Math.atan2(facingX-x,facingZ-z) + (rand()-0.5)*0.28;
-          homes.push({ x,y,z,w,h,d,rot,style,district:ci });
-          colliders.push({ x,z,r:Math.max(w,d)*0.58,top:y+h+5 });
-        }
-      });
-      const total = homes.length;
-      const bodyGeos = [new THREE.DodecahedronGeometry(1,1),new THREE.CylinderGeometry(0.75,1,1,7),new THREE.BoxGeometry(1,1,1),new THREE.ConeGeometry(1,1,7)];
-      const bodyMats = [0x302323,0x3b2423,0x242327,0x3a2929].map(color=>new THREE.MeshStandardMaterial({ color, roughness:0.9, metalness:0.18 }));
-      const bodies = bodyGeos.map((geo,i)=>new THREE.InstancedMesh(geo,bodyMats[i],total));
-      const bodyCounts = [0,0,0,0];
-      bodies.forEach(mesh=>{ mesh.count=0; });
-      const opening = new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshStandardMaterial({ color:0x100f12, roughness:0.97 }),total);
-      const roofs = new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7),new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.65, metalness:0.3 }),total);
-      const cracks = new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({ color:0xffffff, emissive:0xffffff, emissiveIntensity:1.35, roughness:0.2 }),total*3);
-      const crystalTips = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1,1),new THREE.MeshStandardMaterial({ color:0xffffff, emissive:0xff5128, emissiveIntensity:0.9, roughness:0.16 }),total);
-      const lavaColors = [0xff4729,0xff8b2c,0xcf3c36,0xb44be0,0xffc34d,0x9e3340];
-      let crackIndex = 0;
-      homes.forEach((hp,i)=>{
-        const bodyIndex = hp.style%bodyGeos.length;
-        dummy.position.set(hp.x,hp.y+hp.h*(hp.style===3?0.34:0.48),hp.z);
-        dummy.rotation.set(0,hp.rot,0);
-        dummy.scale.set(hp.w*(hp.style===2?0.72:0.62),hp.h*(hp.style===3?0.72:0.63),hp.d*0.58);
-        dummy.updateMatrix();
-        bodies[bodyIndex].setMatrixAt(bodyCounts[bodyIndex],dummy.matrix);
-        bodies[bodyIndex].setColorAt(bodyCounts[bodyIndex]++,tmpColor.setHex([0x39292a,0x47302b,0x292a30,0x40302f][hp.style%4]));
-        dummy.position.set(hp.x,hp.y+hp.h*0.34,hp.z+Math.cos(hp.rot)*hp.d*0.43);
-        dummy.rotation.set(0,hp.rot,0);
-        dummy.scale.set(hp.w*0.32,hp.h*0.35,0.5);
-        dummy.updateMatrix();
-        opening.setMatrixAt(i,dummy.matrix);
-        dummy.position.set(hp.x,hp.y+hp.h*0.88,hp.z);
-        dummy.rotation.set(0,hp.rot,0);
-        dummy.scale.set(hp.w*(0.62+(hp.style%2)*0.08),hp.h*0.55,hp.d*0.58);
-        dummy.updateMatrix();
-        roofs.setMatrixAt(i,dummy.matrix);
-        roofs.setColorAt(i,tmpColor.setHex([0x4a2a28,0x5a2924,0x342b32,0x773327,0x4a304c,0x64352b][hp.style]));
-        dummy.position.set(hp.x,hp.y+hp.h*1.34,hp.z);
-        dummy.scale.set(1.8+rand()*1.8,3.5+rand()*4.5,1.8+rand()*1.8);
-        dummy.updateMatrix();
-        crystalTips.setMatrixAt(i,dummy.matrix);
-        crystalTips.setColorAt(i,tmpColor.setHex(lavaColors[hp.style]));
-        for(let line=0;line<3;line++){
-          const side=line===0?-1:line===1?1:0;
-          dummy.position.set(hp.x+Math.sin(hp.rot+Math.PI/2)*side*hp.w*0.26,
-            hp.y+hp.h*(0.42+line*0.13),hp.z+Math.cos(hp.rot)*hp.d*0.49);
-          dummy.rotation.set(0,hp.rot,(line-1)*0.12);
-          dummy.scale.set(line===2?hp.w*0.3:0.42,0.55+line*0.15,0.45);
-          dummy.updateMatrix();
-          cracks.setMatrixAt(crackIndex,dummy.matrix);
-          cracks.setColorAt(crackIndex++,tmpColor.setHex(lavaColors[(hp.style+line)%lavaColors.length]));
-        }
-      });
-      bodies.forEach((mesh,i)=>{ mesh.count=bodyCounts[i]; });
-      cracks.count=crackIndex;
-      root.add(...bodies,opening,roofs,cracks,crystalTips);
-      return;
-    }
-
-    if (kingdomId === 'kim') {
+  if (kingdomId === 'kim') {
     skyConfig = { zenith: 0x1d4772, mid: 0x7298b1, horizon: 0xd7d9d2, fog: 0xc1ccd2, fogDensity: 0.00016 };
-    const kimDistricts = [
-      { name: 'Dãy Thiên Sơn', cx: -1200, cz: -1900, minR: 250, maxR: 620, count: 25, color: '#b9d4e5' },
-      { name: 'Thung Lũng Tinh Thạch', cx: 1370, cz: -1030, minR: 260, maxR: 620, count: 20, color: '#63c5da' },
-      { name: 'Thành Phố Kim Thạch', cx: 0, cz: 250, minR: 250, maxR: 520, count: 20, color: '#a5a7a4' },
-      { name: 'Cao Nguyên Đá Cổ', cx: -1550, cz: 950, minR: 260, maxR: 620, count: 20, color: '#a7906e' },
-      { name: 'Vùng Mạch Quặng', cx: 1500, cz: 1500, minR: 280, maxR: 620, count: 15, color: '#c47ba5' }
-    ];
-    kimDistricts.forEach(d => poiMarkers.push({ x: d.cx, z: d.cz, color: d.color, label: d.name }));
-
     // Summit palace: a central hall, seven towers, jewel spires and raised stone links.
     const summitX = 0, summitZ = -1580, summitY = getHeight(0, -1580);
     const palace = new THREE.Group();
@@ -1076,13 +492,12 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const foundation = new THREE.Mesh(new THREE.CylinderGeometry(310, 342, 30, 12), basalt);
     foundation.position.y = 16;
     palace.add(foundation);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(282, 5, 8, 72), goldTrim);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(282, .23, 8, 72), goldTrim);
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = 32;
+    ring.position.y = 31.1;
     palace.add(ring);
-    const hall = new THREE.Mesh(new THREE.CylinderGeometry(92, 120, 90, 10), paleStone);
-    hall.position.y = 77;
-    palace.add(hall);
+    const palacePhysics=createLocalPhysicsCollector();
+    decorateSummit(palace,palacePhysics);
     const hallRoof = new THREE.Mesh(new THREE.ConeGeometry(132, 82, 10), basalt);
     hallRoof.position.y = 163;
     palace.add(hallRoof);
@@ -1092,7 +507,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     palace.add(hallGem);
 
     for (let i = 0; i < 7; i++) {
-      const a = i * Math.PI * 2 / 7, radius = 205 + (i % 2) * 14;
+      const a = i * Math.PI * 2 / 7 - Math.PI/2, radius = 205 + (i % 2) * 14;
       const x = Math.cos(a) * radius, z = Math.sin(a) * radius, h = 116 + (i % 3) * 25 + (i === 0 ? 22 : 0);
       const tower = new THREE.Mesh(new THREE.CylinderGeometry(31, 44, h, 8), i % 2 ? paleStone : basalt);
       tower.position.set(x, 30 + h * 0.5, z);
@@ -1107,17 +522,25 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       crown.position.set(x, 30 + h + 80, z);
       crown.scale.y = 1.55;
       palace.add(crown);
-      const link = new THREE.Mesh(new THREE.BoxGeometry(24, 8, radius - 72), paleStone);
-      link.position.set(x * 0.5, 38, z * 0.5);
-      link.rotation.y = a;
-      palace.add(link);
-      for (const side of [-1,1]) {
-        const balustrade = new THREE.Mesh(new THREE.BoxGeometry(2.8, 6, radius - 72), goldTrim);
-        balustrade.position.set(side * 13.4, 44, 0);
-        const railPivot = new THREE.Group();
-        railPivot.rotation.y = a;
-        railPivot.add(balustrade);
-        palace.add(railPivot);
+      // A stepped ascent from the throne court to each elevated tower gallery.
+      const gallery = features.frame(summitX, summitY, summitZ, Math.PI/2-a);
+      const point = (r, y) => [r*Math.cos(a), y, r*Math.sin(a)];
+      palacePhysics.addDeck(point(32,31), point(82,55), 18);
+      palacePhysics.addDeck(point(82,55), point(radius,55), 24);
+      for (let j=0; j<48; j++) {
+        gallery.add('block','stone',j%5 ? 0x8999a4 : 0xd1d6cf,
+          0,31+j*.25,32+(j+.5)*50/48,18,.5+j*.5,1.06);
+      }
+      const span = radius-82;
+      gallery.add('block','stone',0xc8cdd1,0,51,82+span*.5,24,8,span);
+      for (const sign of [-1,1]) {
+        gallery.beam([sign*9,32.4,32],[sign*9,56.4,82],.38,0xb98e4d,'metal');
+        gallery.add('block','metal',0xb98e4d,sign*11.6,55.86,82+span*.5,.87,1.72,span);
+        for(const r of [82,138]){
+          gallery.add('column','stone',0x78828a,sign*8,39,r,2,16,2);
+          gallery.add('plate','metal',0xb98e4d,sign*8,46,r,3.6,2,3.6);
+          palacePhysics.addCylinder(sign*8*Math.sin(a)+r*Math.cos(a), r*Math.sin(a)-sign*8*Math.cos(a),2,31,47);
+        }
       }
     }
     for (const side of [-1,1]) {
@@ -1140,22 +563,25 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       arm.position.set(side * 22, 22, 0);
       throne.add(arm);
     }
-    throne.position.set(0, 34, 174);
+    throne.scale.setScalar(.135);
+    throne.position.set(0,31.1,0);
     palace.add(throne);
-    root.add(palace);
-    colliders.push({ x: summitX, z: summitZ, r: 105, top: summitY + 300 });
+    root.add(batchRigid(palace));
+
     poiMarkers.push({ x: summitX, z: summitZ, color: '#e2bd62', label: 'Cung Điện Hoàng Kim — Thất Tháp' });
 
-    const stairMat = new THREE.MeshStandardMaterial({ color: 0x8b8d89, roughness: 0.92, metalness: 0.08 });
-    const stairCount = compactScene ? 48 : 86;
-    for (let i = 0; i < stairCount; i++) {
-      const t = i / (stairCount - 1), a = -Math.PI * 0.7 + t * Math.PI * 5.2, radius = 550 - t * 365;
-      const x = Math.cos(a) * radius, z = summitZ + Math.sin(a) * radius;
-      const step = new THREE.Mesh(new THREE.BoxGeometry(24, 3, 40), stairMat);
-      step.position.set(x, getHeight(x,z) + 2, z);
-      step.rotation.y = a + Math.PI * 0.5;
-      root.add(step);
+    for(let x=-300;x<300;x+=10){
+      const span=Math.sqrt(300**2-(x+5)**2);
+      palacePhysics.addFloor(x,x+10,-span,span,31,30);
     }
+    villagePhysicsList.push({physics:palacePhysics.data,offset:palace.position});
+    waypoint('Cung điện Hoàng Kim',0,-1320,summitY+31);
+    waypoint('Ngai tinh thể',0,-1556,summitY+31.1);
+    waypoints.push({label:'Toàn cảnh Thất Tháp',x:175,y:1000,z:-980,yaw:.28,fly:true});
+    waypoint('Thung lũng Tinh Thạch',1370,-855);
+    waypoint('Dãy Thiên Sơn',-1200,-1820);
+    waypoint('Cao nguyên Đá Cổ',-1550,1140);
+    waypoint('Vùng Mạch Quặng',1500,1770);
 
     // Distinct secondary summits give the large map a broken mountain skyline.
     kimPeaks.slice(1).forEach((peak, i) => {
@@ -1168,62 +594,12 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
     const kimRiverPoints = [[260,-2420],[650,-1900],[880,-1300],[960,-760],[620,-310],[180,170],[-360,600],[-680,1130],[-410,1740],[250,2280]];
     const kimRiver = new THREE.CatmullRomCurve3(kimRiverPoints.map(([x,z]) => new THREE.Vector3(x,getHeight(x,z)+0.85,z)),false,'centripetal');
-    const waterSections = compactScene ? 300 : 540;
-    const waterVertices = new Float32Array((waterSections + 1) * 2 * 3), waterIndices = [];
-    for (let i = 0; i <= waterSections; i++) {
-      const u = i / waterSections, p = kimRiver.getPoint(u), tangent = kimRiver.getTangent(u).normalize();
-      const nx = tangent.z, nz = -tangent.x, width = 12 + Math.sin(u * Math.PI * 7) ** 2 * 5;
-      for (let side = 0; side < 2; side++) {
-        const sign = side ? 1 : -1, x = p.x + nx * width * sign, z = p.z + nz * width * sign, at = (i * 2 + side) * 3;
-        waterVertices[at] = x; waterVertices[at + 1] = getHeight(x,z) + 0.95; waterVertices[at + 2] = z;
-      }
-      if (i < waterSections) { const at = i * 2; waterIndices.push(at,at+2,at+1,at+1,at+2,at+3); }
-    }
-    const streamGeo = new THREE.BufferGeometry();
-    streamGeo.setAttribute('position',new THREE.BufferAttribute(waterVertices,3));
-    streamGeo.setIndex(waterIndices);
-    streamGeo.computeVertexNormals();
-    root.add(new THREE.Mesh(streamGeo,new THREE.MeshStandardMaterial({ color: 0x62b9ce, emissive: 0x124d63, emissiveIntensity: 0.18, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.88, side: THREE.DoubleSide })));
+    riverChannel(root,kimRiver,getHeight,waterways,animatedObjects,compactScene?850:1470,
+      u=>12+Math.sin(u*Math.PI*7)**2*5,23);
 
-    const buildStoneBridge = (x,z,yaw,length,width) => {
-      const bridge = new THREE.Group();
-      bridge.position.set(x,getHeight(x,z)+14,z);
-      bridge.rotation.y = yaw;
-      const bridgeStone = new THREE.MeshStandardMaterial({ color: 0xa9a69d, roughness: 0.88, metalness: 0.12 });
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(width,7,length),bridgeStone);
-      bridge.add(deck);
-      for (const side of [-1,1]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(4,12,length),basalt);
-        rail.position.set(side * (width * 0.5 - 2),8,0);
-        bridge.add(rail);
-        for (let p = 0; p < 6; p++) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(5,11,5),bridgeStone);
-          post.position.set(side * (width * 0.5 - 2),8,-length * 0.4 + p * length * 0.16);
-          bridge.add(post);
-        }
-        const curve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * width * 0.3,-2,-length * 0.48),
-          new THREE.Vector3(side * width * 0.3,-20,-length * 0.2),
-          new THREE.Vector3(side * width * 0.3,-28,0),
-          new THREE.Vector3(side * width * 0.3,-20,length * 0.2),
-          new THREE.Vector3(side * width * 0.3,-2,length * 0.48)
-        ]);
-        bridge.add(new THREE.Mesh(new THREE.TubeGeometry(curve,22,5.5,8,false),basalt));
-      }
-      root.add(bridge);
-    };
-    buildStoneBridge(780,-520,0.93,250,74);
-    buildStoneBridge(180,130,0.72,220,66);
-    buildStoneBridge(-610,1080,1.0,250,76);
-    buildStoneBridge(1150,1480,0.48,185,58);
-
-    const waterfallMat = new THREE.MeshStandardMaterial({ color: 0xa9ecf4, emissive: 0x2686a0, emissiveIntensity: 0.32, transparent: true, opacity: 0.75, roughness: 0.14, side: THREE.DoubleSide, depthWrite: false });
-    for (const [i,u] of [0.16,0.34,0.56,0.79].entries()) {
-      const p = kimRiver.getPoint(u), tangent = kimRiver.getTangent(u);
-      const falls = new THREE.Mesh(new THREE.PlaneGeometry(42 + (i % 2) * 18,22 + (i % 3) * 12),waterfallMat);
-      falls.rotation.y = Math.atan2(tangent.x,tangent.z);
-      falls.position.set(p.x,getHeight(p.x,p.z)+12,p.z);
-      root.add(falls);
+    for(const u of [.16,.34,.56,.79]){
+      const {x,z}=kimRiver.getPoint(u);
+      cascade(root,features,animatedObjects,x,getHeight(x,z),z,30,44+u*29);
     }
     for (const [x,z,r] of [[760,-1290,45],[-250,560,38],[-520,1320,32]]) {
       const pool = new THREE.Mesh(new THREE.CircleGeometry(r,36),new THREE.MeshStandardMaterial({ color: 0x4b9db2, emissive: 0x146378, emissiveIntensity: 0.48, roughness: 0.16, metalness: 0.24, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
@@ -1234,38 +610,17 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
     // Crystal valley: three geode mouths, jewel clusters and a luminous mountain lake.
     const jewelPalette = [0xd94b63,0x4b91e2,0x42b77a,0x9a72d5,0xe5b65c,0x55c9cb,0xe3e4ed];
-    const cavernSites = [[1370,-1030,0x4dbbd1],[1640,-780,0x6678dd],[1110,-1330,0xb067c5]];
-    cavernSites.forEach(([x,z,glow],i) => {
-      const y = getHeight(x,z);
-      const mouth = new THREE.Mesh(new THREE.TorusGeometry(94 + i * 12,17,10,28,Math.PI),basalt);
-      mouth.position.set(x,y+78,z);
-      mouth.rotation.y = i * 0.62;
-      root.add(mouth);
-      const shadow = new THREE.Mesh(new THREE.SphereGeometry(1,18,12),new THREE.MeshStandardMaterial({ color: 0x101a24, roughness: 1 }));
-      shadow.position.set(x,y+70,z+1);
-      shadow.scale.set(76+i*9,70+i*10,4);
-      root.add(shadow);
-      for (let c = 0; c < 18; c++) {
-        const a = c * Math.PI * 2 / 18;
-        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(10+(c%5)*3,1),new THREE.MeshStandardMaterial({ color: jewelPalette[(c+i)%7], emissive: glow, emissiveIntensity: 0.55, roughness: 0.18, metalness: 0.22 }));
-        crystal.position.set(x+Math.cos(a)*(30+(c%3)*17),y+12+(c%5)*14,z+Math.sin(a)*45);
-        crystal.scale.y = 1.8+(c%3)*0.4;
-        root.add(crystal);
-      }
-      for (let tier = 0; tier < 3; tier++) {
-        const tierColor = [0x55c9cb,0x9a72d5,0xe5b65c][(tier+i)%3];
-        const ledge = new THREE.Mesh(new THREE.TorusGeometry(24+tier*20,2.6,7,30),new THREE.MeshStandardMaterial({ color: tierColor, emissive: tierColor, emissiveIntensity: 0.34, roughness: 0.24, metalness: 0.26 }));
-        ledge.rotation.x = Math.PI/2;
-        ledge.position.set(x,y+14+tier*19,z+16);
-        root.add(ledge);
-      }
-    });
+    const cavePhysics=createLocalPhysicsCollector();
+    geodes(root,cavePhysics,getHeight,rand);
+    villagePhysicsList.push({physics:cavePhysics.data,offset:new THREE.Vector3()});
+    waypoint('Hang ngọc tầng ba',1370,-1170,getHeight(1370,-1144)+41,Math.PI);
     const crystalCount = compactScene ? 420 : 980;
-    const crystalIM = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1,1),new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x9ac7e0, emissiveIntensity: 0.34, roughness: 0.18, metalness: 0.26 }),crystalCount);
+    const crystalIM = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1,0),new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x9ac7e0, emissiveIntensity: 0.34, roughness: 0.18, metalness: 0.26 }),crystalCount);
     for (let i = 0; i < crystalCount; i++) {
       const oreDistrict = i % 3 === 0, cx = oreDistrict ? 1500 : 1320, cz = oreDistrict ? 1550 : -1030;
       const x = cx+(rand()-0.5)*(oreDistrict?1200:1200), z = cz+(rand()-0.5)*(oreDistrict?1150:950), y = getHeight(x,z);
       dummy.position.set(x,y+3+rand()*8,z);
+      if(Math.abs(x-1370)<42 && Math.abs(z+1030)<198) dummy.position.x+=135;
       dummy.rotation.set(rand()*0.3,rand()*Math.PI*2,rand()*0.3);
       const size = 2.8+rand()*9.5;
       dummy.scale.set(size*(0.72+rand()*0.36),size*(1.2+rand()*2.2),size*(0.72+rand()*0.36));
@@ -1278,23 +633,37 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     lake.rotation.x = -Math.PI/2;
     lake.position.set(1370,getHeight(1370,-1030)+1.35,-1030);
     root.add(lake);
-    const lakeRim = new THREE.Mesh(new THREE.TorusGeometry(119,5,7,44),new THREE.MeshStandardMaterial({ color: 0x8eabc1, roughness: 0.76, metalness: 0.22 }));
-    lakeRim.rotation.x = Math.PI/2;
-    lakeRim.position.set(1370,getHeight(1370,-1030)+1.2,-1030);
-    root.add(lakeRim);
+    const shore = features.frame(1370,getHeight(1370,-1030),-1030);
+    for(let i=0;i<144;i++){
+      const a=i*Math.PI/72,r=114+2*Math.sin(23*a);
+      if(Math.abs(Math.sin(a))<.12) continue;
+      shore.add('rock','stone',i%2?0x8498a2:0x566977,r*Math.sin(a),.48,r*Math.cos(a),
+        3.9,1.6+Math.cos(33*a),4.6,.22*Math.cos(a*27));
+    }
 
-    const veinMat = new THREE.MeshStandardMaterial({ color: 0x77d4df, emissive: 0x3e9ec1, emissiveIntensity: 0.48, roughness: 0.2, metalness: 0.34 });
-    for (let i = 0; i < 11; i++) {
-      const x = 950+i*66, points = [];
-      for (let p = 0; p < 5; p++) { const z = -1430+p*210; points.push(new THREE.Vector3(x+Math.sin(i+p*1.2)*58,getHeight(x,z)+5,z)); }
-      root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),28,3.2+(i%3),6,false),veinMat));
+    // Follow each exposed slope, breaking the vein at the basin and paths.
+    const veins = features.frame();
+    for (let i=0; i<11; i++) {
+      let previous=null;
+      const color=jewelPalette[i%jewelPalette.length];
+      for(let step=0;step<=105;step++) {
+        const z=-1430+step*8, x=950+i*66+Math.sin(i+step*.046)*58+Math.cos(step*1.2+i)*2.4;
+        if (Math.hypot(x-1370,z+1030)<190 || Math.abs(x-1370)<45) {
+          previous=null;
+          continue;
+        }
+        const y=getHeight(x,z), p=[x,y-.22,z];
+        if(previous) veins.beam(previous,p,.72+.23*Math.sin(step*.81),color,'jewel');
+        if(step%9===0) veins.add('shard','jewel',color,x,y-1.4,z,1.28,6.5,1.32,.44*Math.sin(i+step));
+        previous=p;
+      }
     }
 
     // A twelve monolith plaza and a scattered old plateau garden distinguish the west uplands.
     const plaza = new THREE.Group(), plazaX = 0, plazaZ = 250, plazaY = getHeight(0,250);
     plaza.position.set(plazaX,plazaY,plazaZ);
     const plazaFloor = new THREE.Mesh(new THREE.CylinderGeometry(155,168,5,12),new THREE.MeshStandardMaterial({ color: 0x85847d, roughness: 0.86, metalness: 0.12 }));
-    plazaFloor.position.y = 2.5;
+    plazaFloor.position.y = -2.33;
     plaza.add(plazaFloor);
     for (let i = 0; i < 12; i++) {
       const a = i*Math.PI*2/12;
@@ -1307,7 +676,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     plazaGem.scale.y = 1.7;
     plazaGem.position.y = 40;
     plaza.add(plazaGem);
-    root.add(plaza);
+    root.add(batchRigid(plaza));
+    waypoint('Quảng trường Kim Thạch',0,341);
 
     const shrubCount = compactScene ? 300 : 720;
     const shrubs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }),shrubCount);
@@ -1337,10 +707,6 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     root.add(alpineFlowers);
 
-    buildTribalSettlements({
-      wallHex: '#70777d', accentHex: '#29333d', winHex: '#65cbd2', roofHex: '#56616a', roofDark: '#303943',
-      clusters: kimDistricts
-    });
     for (let i = 0; i < 5; i++) {
       const x = 1280+i*155, z = 1750+(i%2)*120, y = getHeight(x,z);
       const mineGate = new THREE.Mesh(new THREE.TorusGeometry(31+(i%2)*7,5.4,7,18,Math.PI),basalt);
@@ -1352,12 +718,26 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     // 🌳 VƯƠNG QUỐC THIÊN NHIÊN — NATURALIA KINGDOM
     skyConfig = { zenith: 0x1d68b0, mid: 0x68b8e0, horizon: 0xdff2d2, fog: 0xd4ebd8, fogDensity: 0.0002 };
 
+    waypoint('Đại Cổ Thụ',0,-83);
+    waypoints.push({label:'Bay trên rừng cổ',x:350,y:710,z:1180,yaw:.23,fly:true});
+    waypoint('Rừng Cổ',-1550,-1430);
+    waypoint('Đồng bằng hoa',1320,-1342);
+    waypoint('Vườn cây và nông trại',1450,1510);
     // The sacred grove anchors the expanded kingdom at its center.
     const wtGroup = new THREE.Group();
     const treeZ = -350;
     wtGroup.position.set(0, getHeight(0, treeZ), treeZ);
+    const trunkGeo=new THREE.CylinderGeometry(78,158,455,112,32);
+    const trunkPos=trunkGeo.attributes.position;
+    for(let i=0;i<trunkPos.count;i++){
+      const x=trunkPos.getX(i),z=trunkPos.getZ(i),y=trunkPos.getY(i);
+      const a=Math.atan2(z,x)+Math.sin(y*.014)*.09;
+      const swell=1+.093*Math.cos(a*11)+.067*Math.sin(a*23+y*.005);
+      trunkPos.setXYZ(i,x*swell,y,z*swell);
+    }
+    trunkGeo.computeVertexNormals();
     const wtTrunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(78, 158, 455, 32),
+      trunkGeo,
       new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.88 })
     );
     wtTrunk.position.y = 227.5;
@@ -1366,7 +746,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     // Broad exposed roots and high limbs create a layered crown over the central homes.
     for (let i = 0; i < 22; i++) {
       const a = i * Math.PI * 2 / 22;
-      const reach = 390 + (i % 4) * 55;
+      const reach = Math.sin(a)>.69?216:390+(i%4)*55;
       const ex = Math.cos(a) * reach;
       const ez = Math.sin(a) * reach;
       const rootCurve = new THREE.CatmullRomCurve3([
@@ -1402,47 +782,39 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       canopyIM.setMatrixAt(i, dummy.matrix);
       canopyIM.setColorAt(i, tmpColor.setHex(canopyColors[i % canopyColors.length]));
     }
+    const {add,beam}=features.frame(0,wtGroup.position.y,treeZ);
+    for(let i=0;i<48;i++){
+      const a=i*2.4,r=169-i*.94,x=Math.sin(a)*r,z=Math.cos(a)*r,y=24+i*5.6;
+      const leaf=canopyColors[i%canopyColors.length];
+      beam([x*.63,y-16,z*.63],[x,y,z],3.2,0x71402a);
+      add('plate','stone',0x8b5a40,x,y,z,18,2.6,18);
+      for(let k=0;k<8;k++){
+        const b=k*Math.PI/4;
+        add('column','stone',0x935738,x+Math.cos(b)*10,y+6,z+Math.sin(b)*10,.78,12,.78);
+        add('orb','light',0xffbb60,x+Math.cos(b)*13,y+8,z+Math.sin(b)*13,1.24,2,1.24);
+      }
+      add('dome','green',leaf,x,y+11,z,16,9,16);
+      for(let k=0;k<7;k++){
+        const xx=x+Math.sin(k*2.4)*16,zz=z+Math.cos(k*2.4)*16;
+        const endY=y-12-rand()*40;
+        beam([xx,y,zz],[xx+4,endY,zz],.33,0x48632d);
+        for(let j=0;j<6;j++) add('leaf','green',leaf,xx+j*.72,y+(endY-y)*j/6,zz,2.2,3.6,1.3,j%2?.54:-.54);
+      }
+    }
     wtGroup.add(canopyIM);
     root.add(batchRigid(wtGroup));
     colliders.push({ x: 0, z: treeZ, r: 150, top: 470 });
     poiMarkers.push({ x: 0, z: treeZ, color: '#75c969', label: 'Đại Cổ Thụ — Tâm Vương Quốc Mộc' });
 
     // A single winding stream links the forest spring, sacred tree, flower plain and farms.
-    mocRiverPoints = [
+    const mocRiverPoints = [
       [-2100, -2100], [-1850, -1550], [-1300, -900], [-600, -500],
       [-300, -330], [450, -500], [1120, -950], [1500, -1250],
       [2050, -700], [2180, 250], [1850, 1050], [1550, 1750], [900, 2250]
     ];
     const riverCurve = new THREE.CatmullRomCurve3(mocRiverPoints.map(([x, z]) => new THREE.Vector3(x, getHeight(x, z) + 0.52, z)), false, 'centripetal');
-    const riverSections = compactScene ? 340 : 620;
-    const riverVertices = new Float32Array((riverSections + 1) * 2 * 3);
-    const riverIndices = [];
-    for (let i = 0; i <= riverSections; i++) {
-      const u = i / riverSections;
-      const p = riverCurve.getPoint(u);
-      const tangent = riverCurve.getTangent(u).normalize();
-      const nx = tangent.z, nz = -tangent.x;
-      const width = 31 + 10 * Math.sin(u * Math.PI * 5) ** 2;
-      for (let side = 0; side < 2; side++) {
-        const sign = side ? 1 : -1;
-        const x = p.x + nx * width * sign;
-        const z = p.z + nz * width * sign;
-        const y = getHeight(x, z) + 0.54;
-        const at = (i * 2 + side) * 3;
-        riverVertices[at] = x;
-        riverVertices[at + 1] = y;
-        riverVertices[at + 2] = z;
-      }
-      if (i < riverSections) {
-        const at = i * 2;
-        riverIndices.push(at, at + 2, at + 1, at + 1, at + 2, at + 3);
-      }
-    }
-    const riverGeo = new THREE.BufferGeometry();
-    riverGeo.setAttribute('position', new THREE.BufferAttribute(riverVertices, 3));
-    riverGeo.setIndex(riverIndices);
-    riverGeo.computeVertexNormals();
-    root.add(new THREE.Mesh(riverGeo, waterShaderMat));
+    riverChannel(root,riverCurve,getHeight,waterways,animatedObjects,compactScene?890:1540,
+      u=>31+10*Math.sin(u*Math.PI*5)**2,44);
 
     const riverBankRocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0),
       new THREE.MeshStandardMaterial({ color: 0x8b9071, roughness: 0.94 }), compactScene ? 230 : 520);
@@ -1470,24 +842,11 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       pond.position.set(p.x, getHeight(p.x, p.z) + 0.58, p.z);
       root.add(pond);
     }
-    const fallMat = new THREE.MeshStandardMaterial({ color: 0xb5e9ef, emissive: 0x2c8ea0, emissiveIntensity: 0.14, transparent: true, opacity: 0.72, roughness: 0.18, side: THREE.DoubleSide, depthWrite: false });
-    for (const [i, u] of [0.2, 0.42, 0.64, 0.84].entries()) {
-      const p = riverCurve.getPoint(u);
-      const tangent = riverCurve.getTangent(u);
-      const fall = new THREE.Mesh(new THREE.PlaneGeometry(60, 10 + (i % 2) * 4), fallMat);
-      fall.rotation.y = Math.atan2(tangent.x, tangent.z);
-      fall.position.set(p.x, getHeight(p.x, p.z) + 5, p.z);
-      root.add(fall);
+    for(const u of [.2,.42,.64,.84]){
+      const {x,z}=riverCurve.getPoint(u);
+      cascade(root,features,animatedObjects,x,getHeight(x,z),z,31,13);
     }
 
-    buildTribalSettlements({
-      wallHex: '#e6eadb', accentHex: '#4f3a24', winHex: '#bbf7d0', roofHex: '#2f7a44', roofDark: '#1c4f2a',
-      clusters: [
-        { name: 'Nhà Trên Cây — Rừng Cổ', cx: -1550, cz: -1500, minR: 270, maxR: 650, count: 15 },
-        { name: 'Xóm Rễ Đại Cổ Thụ', cx: -80, cz: -250, minR: 650, maxR: 1120, count: 42 },
-        { name: 'Nhà Hoa Lá — Đồng Bằng Hoa', cx: 1320, cz: -1250, minR: 940, maxR: 1080, count: 43 }
-      ]
-    });
     buildBazaarDistrict(...market, 18, [0x2ecc71, 0x86efac, 0xe6b84c, 0x10b981]);
 
     const forestCount = compactScene ? 600 : 2200;
@@ -1552,18 +911,24 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     ];
     const fieldWind = { value: 0 };
     animatedObjects.push({ type: 'wind', windTime: fieldWind });
+    function patch(x,z,w,d,tint) {
+      const geo=new THREE.PlaneGeometry(w,d,Math.ceil(w/6),Math.ceil(d/6));
+      geo.rotateX(-Math.PI/2);
+      const p=geo.attributes.position;
+      for(let i=0;i<p.count;i++) p.setY(i,getHeight(x+p.getX(i),z+p.getZ(i))+.023);
+      geo.computeVertexNormals();
+      const field=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:tint,roughness:.97}));
+      field.position.set(x,0,z);field.receiveShadow=true;root.add(field);
+    }
     const flowerCenter = { x: 1320, z: -1250 };
     flowerNames.forEach((id, i) => {
       const col = i % 5;
       const row = Math.floor(i / 5);
       const x = flowerCenter.x + (col - 2) * 286 + (row % 2) * 30;
       const z = flowerCenter.z + (row - 2.5) * 258;
-      const bed = new THREE.Mesh(new THREE.PlaneGeometry(254, 228), new THREE.MeshStandardMaterial({ color: 0x5f7d3f, roughness: 0.95 }));
-      bed.rotation.x = -Math.PI / 2;
-      bed.position.set(x, getHeight(x, z) + 0.04, z);
-      root.add(bed);
-      const bloom = plantRows({ id }, fieldWind, compactScene, rand, { width: 248, depth: 222, rows: compactScene ? 12 : 22, cols: compactScene ? 34 : 58 });
-      bloom.position.set(x, getHeight(x, z) + 0.09, z);
+      patch(x,z,254,228,0x668640);
+      const bloom = plantRows({ id }, fieldWind, compactScene, rand, { height:(u,v)=>getHeight(x+u,z+v), width: 248, depth: 222, rows: compactScene ? 12 : 22, cols: compactScene ? 34 : 58 });
+      bloom.position.set(x, 0, z);
       root.add(bloom);
     });
     poiMarkers.push({ x: flowerCenter.x, z: flowerCenter.z, color: '#f9c8ef', label: 'Đồng Bằng 30 Loài Hoa' });
@@ -1575,20 +940,29 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       const row = Math.floor(i / 4);
       const x = fields[0] + (col - 1.5) * 262;
       const z = fields[1] + (row - 2) * 236;
-      const soil = new THREE.Mesh(new THREE.PlaneGeometry(224, 202), new THREE.MeshStandardMaterial({ color: 0x6c5135, roughness: 0.96 }));
-      soil.rotation.x = -Math.PI / 2;
-      soil.position.set(x, getHeight(x, z) + 0.04, z);
-      root.add(soil);
-      const plants = plantRows({ id }, fieldWind, compactScene, rand, { width: 218, depth: 196, rows: compactScene ? 9 : 15, cols: compactScene ? 32 : 48 });
-      plants.position.set(x, getHeight(x, z) + 0.08, z);
+      patch(x,z,224,202,0x745038);
+      if(id==='grape'||id==='cucumber') {
+        const {add,beam}=features.frame();
+        for(let row=-5;row<=5;row++){
+          const pz=z+row*16;
+          for(let j=-8;j<=8;j++){
+            const px=x+j*12, y=getHeight(px,pz);
+            add('column','stone',0x795434,px,y+1.26,pz,.135,2.8,.135);
+            if(j===8) continue;
+            beam([px,y+2.6,pz],[px+12,getHeight(px+12,pz)+2.6,pz],.14,0x9c744d);
+            for(let k=0;k<6;k++){
+              add('leaf','green',0x476a35,px+k*2,y+2.53,pz,1.34,.33,.75);
+              add('orb','stone',id==='grape'?0x654694:0x34794a,px+k*2,y+1.93,pz,.18,.48,.19);
+            }
+          }
+        }
+      }
+      const plants = plantRows({ id }, fieldWind, compactScene, rand, { height:(u,v)=>getHeight(x+u,z+v), width: 218, depth: 196, rows: compactScene ? 9 : 15, cols: compactScene ? 32 : 48 });
+      plants.position.set(x, 0, z);
       root.add(plants);
     });
     for (let i = -2; i <= 2; i++) {
-      const lane = new THREE.Mesh(new THREE.PlaneGeometry(18, 920), new THREE.MeshStandardMaterial({ color: 0x9b815e, roughness: 1 }));
-      lane.rotation.x = -Math.PI / 2;
-      const x = fields[0] + i * 262 + 131;
-      lane.position.set(x, getHeight(x, fields[1]) + 0.1, fields[1]);
-      root.add(lane);
+      patch(fields[0]+i*262+131,fields[1],18,920,0x9b815e);
     }
 
     // Soft earth trails connect the forest, sacred tree, flower plain and fields.
@@ -1761,7 +1135,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     poiMarkers.push({ x: 12, z: -14, color: '#38bdf8', label: 'Cây Trái Thần Kì' });
 
     // Five extra edible aqua-fruit trees sit just inside Gate Isle's shoreline.
-    const beachFruitSites = [[0, -82], [-78, -8], [-72, 50], [-6, 84], [65, -48]];
+    const beachFruitSites = [[9, -82], [-78, -8], [-72, 50], [-6, 84], [65, -48]];
     beachFruitSites.forEach(([fx, fz], i) => {
       const fy = getHeight(fx, fz);
       const tree = buildRealisticTree({ scale: 1.34, tint: 'aqua', withPlanter: false, seed: 14 + i });
@@ -1911,18 +1285,6 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
 
     // Gate Isle Fishing Harbor Village + Underwater Coral Metropolis!
-    buildTribalSettlements({
-      wallHex: '#e4eff5', accentHex: '#255273', winHex: '#7dd3fc', roofHex: '#1f6ba6', roofDark: '#124269', useDomeRoof: true,
-      clusters: [
-        { name: 'Làng Ngư Nghiệp Đảo Cánh Cổng', cx: 52, cz: 26, minR: 12, maxR: 48, count: 22 },
-        { name: 'Hải Đô Dưới Đáy Biển', cx: 0, cz: -255, minR: 32, maxR: 130, count: 76 },
-        { name: 'Chợ Ngọc Trai & Hải Sản Biển Sâu', cx: -115, cz: -210, minR: 18, maxR: 75, count: 38 },
-        { name: 'Trang Trại Tảo & Ngọc Trai Biển', cx: 135, cz: -230, minR: 20, maxR: 85, count: 36 },
-        { name: 'Khu Vòm Sứa Lam', cx: 185, cz: -350, minR: 24, maxR: 68, count: 42 },
-        { name: 'Cảng Tàu Đắm', cx: -185, cz: -410, minR: 22, maxR: 70, count: 38 },
-        { name: 'Tháp Đèn Vực Thẳm', cx: 280, cz: -405, minR: 24, maxR: 72, count: 32 }
-      ]
-    });
     buildBazaarDistrict(...market, 18, [0x2998ff, 0x38bdf8, 0xf472b6, 0x7dd3fc]);
     buildBazaarDistrict(-280, -375, 24, [0x38bdf8, 0xa78bfa, 0x2dd4bf, 0xf472b6]);
     poiMarkers.push({ x: -280, z: -375, color: '#7dd3fc', label: 'Chợ Rạn Vực Thẳm' });
@@ -1948,6 +1310,13 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     root.add(boatIM, sailIM);
 
+    waypoint('Cung điện Thủy Tộc',0,-219);
+    waypoint('Rạn san hô',-175,-318);
+    waypoint('Ngai ngọc trai',0,-286);
+    waypoint('Rừng tảo',260,-465);
+    waypoint('Hang ngọc trai',-414,-316);
+    waypoint('Đảo nhiệt đới',325,548);
+    waypoint('Thung lũng biển sâu',0,-598);
     // SCULPTED UNDERWATER PEARL & CORAL CATHEDRAL PALACE (Cung Điện Hải Vương at z = -295)!
     const seaPalace = new THREE.Group();
     const spY = getHeight(0, -295);
@@ -1955,25 +1324,28 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const pearlMarble = new THREE.MeshStandardMaterial({ color: 0xe6f6ff, roughness: 0.28, metalness: 0.18 });
     const seaGold = new THREE.MeshStandardMaterial({ color: 0xecc45c, roughness: 0.22, metalness: 0.88 });
 
-    const spBase = new THREE.Mesh(new THREE.CylinderGeometry(48, 53, 4.2, 48), pearlMarble);
-    spBase.position.y = 1.6;
+    const spBase = new THREE.Mesh(new THREE.CylinderGeometry(48, 53, 1.6, 48), pearlMarble);
+    spBase.position.y = .1;
     seaPalace.add(spBase);
-    for (const [radius, tube, y] of [[35, 0.42, 4.05], [49, 0.62, 4.2], [59, 0.38, 15.8]]) {
+    for (const [radius, tube, y] of [[35, 0.18, .93], [49, 0.26, .77], [59, 0.38, 15.8]]) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 10, 72), seaGold);
       ring.rotation.x = Math.PI / 2;
       ring.position.y = y;
       seaPalace.add(ring);
     }
     for (let p = 0; p < 16; p++) {
-      const a = (p / 16) * Math.PI * 2;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 31, 14), pearlMarble);
-      col.position.set(Math.cos(a) * 38, 19.5, Math.sin(a) * 38);
+      const a = (p+.5) / 16 * Math.PI * 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 35, 14), pearlMarble);
+      col.position.set(Math.cos(a) * 38, 17.5, Math.sin(a) * 38);
+      const plinth=new THREE.Mesh(new THREE.CylinderGeometry(1.94,2.68,1.95,14),seaGold);
+      plinth.position.set(col.position.x,1.49,col.position.z);
+      seaPalace.add(plinth);
       const capital = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.65, 1.8, 12), seaGold);
       capital.position.set(Math.cos(a) * 38, 35.2, Math.sin(a) * 38);
       seaPalace.add(col, capital);
     }
     for (let p = 0; p < 20; p++) {
-      const a = (p / 20) * Math.PI * 2;
+      const a = (p+.5) / 20 * Math.PI * 2;
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 1.15, 16, 12), pearlMarble);
       col.position.set(Math.cos(a) * 56, 8, Math.sin(a) * 56);
       const finial = new THREE.Mesh(new THREE.ConeGeometry(2.15, 5.5, 8), seaGold);
@@ -1990,17 +1362,9 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     spCrown.rotation.x = Math.PI / 2;
     spCrown.position.y = 31;
     const spPearl = new THREE.Mesh(new THREE.SphereGeometry(8, 28, 24), pearlGlowMat);
-    spPearl.position.y = 18.5;
+    spPearl.position.y = 25.5;
     seaPalace.add(spCrown, spPearl);
-    for (let p = 0; p < 12; p++) {
-      const a = (p / 12) * Math.PI * 2;
-      const turret = new THREE.Mesh(new THREE.ConeGeometry(3.1, 15, 10), seaGold);
-      turret.position.set(Math.cos(a) * 45, 25, Math.sin(a) * 45);
-      const lantern = new THREE.Mesh(new THREE.SphereGeometry(1.45, 12, 10), pearlGlowMat);
-      lantern.position.set(Math.cos(a) * 45, 33, Math.sin(a) * 45);
-      seaPalace.add(turret, lantern);
-    }
-
+    tidalCourt(seaPalace);
     // Branching coral buttresses grow into the palace towers, tying its silhouette to the reef.
     const palaceCoralMats = [
       new THREE.MeshStandardMaterial({ color: 0xe77e9b, roughness: 0.52 }),
@@ -2008,7 +1372,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       new THREE.MeshStandardMaterial({ color: 0x9a87d8, roughness: 0.52 })
     ];
     for (let p = 0; p < 12; p++) {
-      const a = (p / 12) * Math.PI * 2;
+      const a = (p+.5) / 12 * Math.PI * 2;
       const sprig = new THREE.Group();
       sprig.position.set(Math.cos(a) * 48, 2.6, Math.sin(a) * 48);
       sprig.rotation.y = -a;
@@ -2030,7 +1394,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       }
       seaPalace.add(sprig);
     }
-    root.add(seaPalace);
+    root.add(batchRigid(seaPalace));
     poiMarkers.push({ x: 0, z: -295, color: '#2998ff', label: 'Cung Điện Hải Vương (Hải Đô)' });
 
     // Sunken sea-temple ruins on the abyssal plain, with a broken colonnade and fallen lintels.
@@ -2146,61 +1510,10 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     root.add(tableTrunks, tableCaps);
 
-    const fanCount = compactScene ? 90 : 230;
-    const fanMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x164e63, emissiveIntensity: 0.2, roughness: 0.56, side: THREE.DoubleSide });
-    const fanIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, 3, 4), fanMat, fanCount);
-    fanIM.count = 0;
-    for (let c = 0; c < fanCount; c++) {
-      const cx = (rand() - 0.5) * 850;
-      const cz = -95 - rand() * 620;
-      if (Math.abs(cx) < 18 || occupied(cx, cz, 7) || inDistrict(cx, cz, 7)) continue;
-      const cy = getHeight(cx, cz);
-      if (cy > -0.55) continue;
-      dummy.position.set(cx, cy + 5.5, cz);
-      dummy.rotation.set((rand() - 0.5) * 0.24, rand() * Math.PI, (rand() - 0.5) * 0.16);
-      dummy.scale.set(5 + rand() * 7, 7 + rand() * 11, 1);
-      dummy.updateMatrix();
-      fanIM.setMatrixAt(fanIM.count, dummy.matrix);
-      fanIM.setColorAt(fanIM.count++, tmpColor.setHex(coralPalette[(c + 1) % coralPalette.length]));
-    }
-    root.add(fanIM);
-
-    // More fish schools occupy the full depth range between the city and abyssal gardens.
-    const fishColors = [0x7dd3fc, 0xf472b6, 0xfde047, 0x5eead4];
-    const fishCount = compactScene ? 30 : 90;
-    for (let f = 0; f < fishCount; f++) {
-      const fg = new THREE.Group();
-      const fMat = new THREE.MeshStandardMaterial({ color: fishColors[f % 4], emissive: fishColors[f % 4], emissiveIntensity: 0.65, roughness: 0.25 });
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), fMat);
-      body.scale.set(0.55, 0.72, 1.85);
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.75, 4), fMat);
-      tail.rotation.x = -Math.PI / 2;
-      tail.scale.set(0.25, 1, 1);
-      tail.position.z = -0.95;
-      fg.add(body, tail);
-      root.add(fg);
-      const fishX = (rand() - 0.5) * 260;
-      const fishZ = -230 - rand() * 400;
-      swimmingFish.push({
-        mesh: fg,
-        cx: fishX,
-        cz: fishZ,
-        r: 10 + rand() * 16,
-        y: getHeight(fishX, fishZ) + 30 + rand() * 35,
-        phase: rand() * Math.PI * 2,
-        speed: 0.38 + rand() * 0.45
-      });
-    }
+    islandSprings(root,waterShaderMat,waterways);
+    buildReef(root,getHeight,animatedObjects,swimmingFish,rand,compactScene);
   } else if (kingdomId === 'hoa') {
     skyConfig = { zenith: 0x391823, mid: 0x9a3927, horizon: 0xf19a55, fog: 0x73372d, fogDensity: 0.00017 };
-    const hoaDistricts = [
-      { name: 'Khu Ngũ Hỏa Sơn', cx: -850, cz: -1950, minR: 260, maxR: 650, count: 30, color: '#f35b36', anchors: hoaVolcanoes },
-      { name: 'Đại Địa Dung Nham', cx: 1230, cz: 50, minR: 260, maxR: 600, count: 20, color: '#ff7938' },
-      { name: 'Thành Phố Hỏa Diệm', cx: 0, cz: 180, minR: 250, maxR: 500, count: 20, color: '#e68b49' },
-      { name: 'Rừng Hỏa Sinh', cx: -1900, cz: 480, minR: 250, maxR: 570, count: 15, color: '#d95043' },
-      { name: 'Cao Nguyên Tro Đen', cx: 1980, cz: 1830, minR: 250, maxR: 520, count: 15, color: '#9b728a' }
-    ];
-    hoaDistricts.forEach(d=>poiMarkers.push({ x:d.cx,z:d.cz,color:d.color,label:d.name }));
     const stoneSite = FIRE_QUESTS.find(q=>q.prop==='stone').at;
     hearths = buildHearths(...stoneSite,getHeight,colliders);
     root.add(hearths.altar);
@@ -2214,6 +1527,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       const geometry = cragGeometry(profile.radius,profile.height,profile.vent);
       const rock = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({ color:profile.rock, roughness:index===2?0.96:0.82, metalness:index===2?0.08:0.2 }));
       rock.position.set(profile.x,baseY+profile.height*0.5,profile.z);
+      rock.material.vertexColors=true;
       root.add(rock);
       const lavaMat = new THREE.MeshStandardMaterial({ color:profile.lava,emissive:profile.lava,emissiveIntensity:index===0?2.2:1.65,roughness:0.2,metalness:0.08,side:THREE.DoubleSide });
       const craterFloorY = baseY+profile.height*0.78+3;
@@ -2225,7 +1539,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       rim.position.set(profile.x,baseY+profile.height,profile.z);
       root.add(crater,rim);
       animatedObjects.push({ type:'lava',mat:lavaMat,base:index===0?2.2:1.65,phase:index*1.4,amplitude:0.42 });
-      const glow = new THREE.PointLight(profile.lava,index===0?5:3.5,profile.radius*1.7,1.8);
+      const glow = new THREE.PointLight(profile.lava,index===0?18000:8500,profile.radius*.85,1.8);
       glow.position.set(profile.x,craterFloorY+25,profile.z);
       root.add(glow);
       poiMarkers.push({ x:profile.x,z:profile.z,color:`#${profile.lava.toString(16).padStart(6,'0')}`,label:profile.name });
@@ -2253,7 +1567,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const addMagmaFlow=(profile,angle,branch)=>{
       const d=[profile.vent*0.78,profile.radius*0.44,profile.radius*0.78,profile.radius*1.16,profile.radius*1.55];
       const points=d.map((distance,i)=>{
-        let x=profile.x+Math.cos(angle)*distance,z=profile.z+Math.sin(angle)*distance;
+        const bend=angle+.06*Math.sin(i*2.3+branch);
+        let x=profile.x+Math.cos(bend)*distance,z=profile.z+Math.sin(bend)*distance;
         const radial=Math.hypot(x,z);
         if(radial>2820){x*=2820/radial;z*=2820/radial;}
         const y=i===0?profile.craterFloorY+8:getHeight(x,z)+[0,38,22,10,4][i];
@@ -2266,9 +1581,10 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
         for(let s=0;s<=sections;s++){
           const u=s/sections,p=curve.getPoint(u),tangent=curve.getTangent(u).normalize(),nx=tangent.z,nz=-tangent.x;
           const width=(13*(1-u)+4)*factor;
+          if(factor===1 && s%3===0) waterways.push([p.x,p.z,width+8]);
           for(let side=0;side<2;side++){
             const sign=side?1:-1,x=p.x+nx*width*sign,z=p.z+nz*width*sign,at=(s*2+side)*3;
-            positions[at]=x;positions[at+1]=p.y+0.3;positions[at+2]=z;
+            positions[at]=x;positions[at+1]=getHeight(x,z)+.82;positions[at+2]=z;
           }
           if(s<sections){const at=s*2;indices.push(at,at+2,at+1,at+1,at+2,at+3);}
         }
@@ -2280,19 +1596,14 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       animatedObjects.push({type:'lava',mat:flowMat,base:2,phase:branch*0.7+angle,amplitude:0.5});
     };
     volcanicMeshes.forEach((profile,index)=>{
-      const branches=index===0?3:2;
-      for(let branch=0;branch<branches;branch++) addMagmaFlow(profile,index*1.1+branch*Math.PI*2/branches,branch+index*3);
+      const branches=index===0?9:index===1?6:3;
+      for(let branch=0;branch<branches;branch++) addMagmaFlow(profile,index*1.1+branch*Math.PI*2/branches+.056,branch+index*3);
     });
-    const lavaFallMat=new THREE.MeshStandardMaterial({color:0xff5a25,emissive:0xff4018,emissiveIntensity:2.25,transparent:true,opacity:0.86,roughness:0.18,side:THREE.DoubleSide,depthWrite:false});
-    for(const [i,site] of [[-410,-520],[820,-390],[-820,700],[620,1190]].entries()){
-      const [x,z]=site,y=getHeight(x,z);
-      const fall=new THREE.Mesh(new THREE.PlaneGeometry(42+(i%2)*18,42+(i%3)*24),lavaFallMat);
-      fall.position.set(x,y+24,z);fall.rotation.y=i*0.72;
-      root.add(fall);
-      if(i===0)animatedObjects.push({type:'lava',mat:lavaFallMat,base:2.25,phase:1.8,amplitude:0.4});
-    }
+    for(const [x,z] of [[-410,-520],[820,-390],[-820,700],[620,1190]])
+      cascade(root,features,animatedObjects,x,getHeight(x,z),z,45,61,true);
     const magmaLakeMat=new THREE.MeshStandardMaterial({color:0xff4c27,emissive:0xff351a,emissiveIntensity:2.1,roughness:0.16,metalness:0.12,transparent:true,opacity:0.94,side:THREE.DoubleSide});
     for(const [x,z,r] of [[850,420,175],[-700,830,115],[1970,1880,92]]){
+      waterways.push([x,z,r]);
       const lake=new THREE.Mesh(new THREE.CircleGeometry(r,48),magmaLakeMat);
       lake.rotation.x=-Math.PI/2;lake.position.set(x,getHeight(x,z)+1.7,z);root.add(lake);
     }
@@ -2319,7 +1630,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const throneCrystalMat=new THREE.MeshStandardMaterial({color:0xff5144,emissive:0xb31422,emissiveIntensity:1.1,roughness:0.18,metalness:0.3});
     const citadelBase=new THREE.Mesh(new THREE.CylinderGeometry(198,224,22,10),obsidian);
     citadelBase.position.y=11;palace.add(citadelBase);
-    const keep=new THREE.Mesh(new THREE.CylinderGeometry(70,92,106,8),magmaStone);
+    const keep=new THREE.Mesh(new THREE.CylinderGeometry(70,92,106,8,1,true,.44,Math.PI*2-.88),magmaStone);
     keep.position.y=74;palace.add(keep);
     const keepCrown=new THREE.Mesh(new THREE.ConeGeometry(98,76,8),obsidian);
     keepCrown.position.y=165;palace.add(keepCrown);
@@ -2332,7 +1643,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       const flameGem=new THREE.Mesh(new THREE.OctahedronGeometry(13,1),new THREE.MeshStandardMaterial({color:[0xff4729,0xff9a2e,0xc43fe0,0xffd060,0xff5b39][i],emissive:[0xff4729,0xff9a2e,0xc43fe0,0xffd060,0xff5b39][i],emissiveIntensity:1.05,roughness:0.18}));
       flameGem.position.set(Math.cos(a)*r,22+h+79,Math.sin(a)*r);flameGem.scale.y=1.8;palace.add(flameGem);
       const innerBridge=new THREE.Mesh(new THREE.BoxGeometry(16,7,r-56),magmaStone);
-      innerBridge.position.set(Math.cos(a)*r*0.5,28,Math.sin(a)*r*0.5);innerBridge.rotation.y=a+Math.PI/2;palace.add(innerBridge);
+      innerBridge.position.set(Math.cos(a)*r*0.5,28,Math.sin(a)*r*0.5);innerBridge.rotation.y=Math.PI/2-a;palace.add(innerBridge);
     }
     // A dragon pair forms the obsidian gate around the red crystal throne.
     const gateMat=new THREE.MeshStandardMaterial({color:0x29232a,roughness:0.55,metalness:0.4});
@@ -2354,44 +1665,37 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     for(const side of [-1,1]){
       const arm=new THREE.Mesh(new THREE.BoxGeometry(9,29,33),obsidian);arm.position.set(side*26,22,0);throne.add(arm);
     }
-    throne.position.set(0,25,100);palace.add(throne);
-    root.add(palace);
-    colliders.push({x:0,z:-1550,r:90,top:firstVolcano.craterFloorY+315});
+    throne.scale.setScalar(.16);
+    throne.position.set(0,22,-8);palace.add(throne);
+    root.add(batchRigid(palace));
+    magmaStone.side=THREE.DoubleSide;
     const palacePhysics=createLocalPhysicsCollector();
-    palacePhysics.addFloor(-198,198,-198,198,22,5);
+    palacePhysics.addFloor(-185,185,-185,185,22,5);
+    for(let j=0;j<5;j++){
+      const a=j*Math.PI*2/5-Math.PI/2;
+      palacePhysics.addCylinder(Math.cos(a)*132,Math.sin(a)*132,39,22,188);
+    }
+    for(let j=0;j<19;j++){
+      const a=.5+j*(Math.PI*2-1)/18;
+      palacePhysics.addCylinder(Math.sin(a)*88,Math.cos(a)*88,12,22,122);
+    }
     villagePhysicsList.push({physics:palacePhysics.data,offset:new THREE.Vector3(0,palace.position.y,-1550)});
     poiMarkers.push({x:0,z:-1550,color:'#d94c34',label:'Cung Điện Hỏa Hoàng — Ngai Tinh Thể Lửa'});
 
-    // Dark stone causeways connect the citadel, city, fire forest and ash plateau.
-    const causewayPhysics=createLocalPhysicsCollector();
-    const buildCauseway=(start,end,width)=>{
-      const dx=end[0]-start[0],dz=end[1]-start[1],length=Math.hypot(dx,dz),segments=Math.ceil(length/68),yaw=Math.atan2(dx,dz);
-      const deckIM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0x332a2d,roughness:0.84,metalness:0.25}),segments);
-      const railIM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),obsidian,segments*2);
-      for(let s=0;s<segments;s++){
-        const u=(s+0.5)/segments,x=start[0]+dx*u,z=start[1]+dz*u,y=getHeight(x,z)+13,segmentLength=length/segments+2;
-        dummy.position.set(x,y,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(width,5,segmentLength);dummy.updateMatrix();deckIM.setMatrixAt(s,dummy.matrix);
-        const hx=(Math.abs(Math.cos(yaw))*width+Math.abs(Math.sin(yaw))*segmentLength)*0.5;
-        const hz=(Math.abs(Math.sin(yaw))*width+Math.abs(Math.cos(yaw))*segmentLength)*0.5;
-        causewayPhysics.addFloor(x-hx,x+hx,z-hz,z+hz,y+2.5,5);
-        for(let side=0;side<2;side++){
-          dummy.position.set(x+Math.cos(yaw)*(side?1:-1)*(width*0.5-2),y+6,z-Math.sin(yaw)*(side?1:-1)*(width*0.5-2));
-          dummy.rotation.set(0,yaw,0);dummy.scale.set(4,10,segmentLength);dummy.updateMatrix();railIM.setMatrixAt(s*2+side,dummy.matrix);
-        }
-      }
-      root.add(deckIM,railIM);
-    };
-    buildCauseway([0,-1360],[0,100],38);
-    buildCauseway([0,250],[-1860,480],34);
-    buildCauseway([0,250],[1950,1780],36);
-    villagePhysicsList.push({physics:causewayPhysics.data,offset:new THREE.Vector3()});
+    waypoint('Cung điện Hỏa Hoàng',0,-1390,palace.position.y+22);
+    waypoint('Quảng trường Hỏa Diệm',0,316);
+    waypoints.push({label:'Bay trên miệng núi',x:120,y:1120,z:-1160,yaw:.29,fly:true});
+    for(const v of hoaVolcanoes) waypoint(v.name,v.x+v.vent*.63,v.z+v.vent*.79);
+    waypoint('Đại Địa Dung Nham',850,648);
+    waypoint('Rừng Hỏa Sinh',-1900,540);
+    waypoint('Cao nguyên Tro Đen',1980,2000);
 
     // The lava-lit city square sits among obsidian pylons and glowing stone seams.
     const cityX=0,cityZ=220,cityY=getHeight(cityX,cityZ);
     const plaza=new THREE.Mesh(new THREE.CircleGeometry(195,12),new THREE.MeshStandardMaterial({color:0x33292c,roughness:0.76,metalness:0.24}));
-    plaza.rotation.x=-Math.PI/2;plaza.position.set(cityX,cityY+1,cityZ);root.add(plaza);
-    const plazaRing=new THREE.Mesh(new THREE.TorusGeometry(174,5,8,48),magmaStone);
-    plazaRing.rotation.x=Math.PI/2;plazaRing.position.set(cityX,cityY+2.4,cityZ);root.add(plazaRing);
+    plaza.rotation.x=-Math.PI/2;plaza.position.set(cityX,cityY+.08,cityZ);root.add(plaza);
+    const plazaRing=new THREE.Mesh(new THREE.TorusGeometry(174,.3,8,48),magmaStone);
+    plazaRing.rotation.x=Math.PI/2;plazaRing.position.set(cityX,cityY+.12,cityZ);root.add(plazaRing);
     for(let i=0;i<10;i++){
       const a=i*Math.PI*2/10;
       const pillar=new THREE.Mesh(new THREE.CylinderGeometry(7,11,36+(i%3)*8,6),obsidian);
@@ -2400,9 +1704,6 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       cap.position.set(cityX+Math.cos(a)*155,cityY+43+(i%3)*4,cityZ+Math.sin(a)*155);root.add(cap);
     }
 
-    buildTribalSettlements({
-      wallHex:'#482d2d',accentHex:'#211a20',winHex:'#ff8a43',roofHex:'#8b342a',roofDark:'#4a2024',clusters:hoaDistricts
-    });
 
     // Firewood forest, heat-loving flowers and black ash fields give the other districts life.
     const treeCount=compactScene?300:660;
@@ -2413,7 +1714,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     let treeIndex=0;
     for(let attempt=0;attempt<treeCount*6&&treeIndex<treeCount;attempt++){
       const x=-1900+(rand()-0.5)*1450,z=480+(rand()-0.5)*1200;
-      if(Math.hypot(x+1900,z-480)<640)continue;
+      if(Math.hypot(x+1900,z-480)<88)continue;
       const y=getHeight(x,z),h=17+rand()*30;
       dummy.position.set(x,y+h*0.5,z);dummy.rotation.set(0,rand()*Math.PI,0);dummy.scale.set(2+rand()*2,h,2+rand()*2);dummy.updateMatrix();trunks.setMatrixAt(treeIndex,dummy.matrix);
       for(let c=0;c<2;c++){
@@ -2463,6 +1764,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
     // Six oasis lakes preserve the original royal oasis and open a green chain through the desert.
     const oases = thoOasisSites;
+    for(const {x,z,r} of oases) waterways.push([x,z,r+5]);
     oases.forEach((o) => {
       const lake = new THREE.Mesh(new THREE.CircleGeometry(o.r, 32), waterShaderMat);
       lake.rotation.x = -Math.PI / 2;
@@ -2472,40 +1774,26 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     });
 
     // WONDER: Giant Terra Monolith Temple & Golden Sandstone Pyramid Arch at (0, -245)!
-    const monument = new THREE.Mesh(
-      new THREE.ConeGeometry(68, 120, 4),
-      new THREE.MeshStandardMaterial({ color: 0xb88044, roughness: 0.72 })
-    );
-    monument.rotation.y = Math.PI / 4;
-    monument.position.set(0, 58, -245);
-    root.add(monument);
+    const temple=features.frame(0,getHeight(0,-245),-245);
+    for(let i=0;i<12;i++) {
+      const w=133-i*9;
+      temple.add('block','stone',i%2?0xb8713e:0xc58848,0,3+i*6,0,w,6,w);
+      temple.add('block','stone',0xe1b575,0,6+i*6,0,w+2,.98,w+2);
+      for(const s of [-1,1]) temple.add('column','stone',0x9b5331,s*(w/2-2),3+i*6,w/2,3.2,6,3.2);
+    }
+    for(let i=0;i<120;i++) temple.add('block','stone',0xdbac6d,0,i*.61,78-i*.5,16,1,1);
+    for(let j=-2;j<=2;j++) temple.add('column','stone',0xffd28a,j*6,78,13,1.4,12,1.4);
+    temple.add('block','stone',0x874e35,0,85,5,36,3,24);
     colliders.push({x:0,z:-245,r:50,top:77});
     poiMarkers.push({ x: 0, z: -245, color: '#c68346', label: 'Đền Đất Mẹ' });
 
-    buildTribalSettlements({
-      wallHex: '#e3c79b', accentHex: '#784c24', winHex: '#ffe0a3', roofHex: '#c48a47', roofDark: '#8c5c28', useDomeRoof: true,
-      clusters: thoDistricts
-    });
     buildBazaarDistrict(...market, 18, [0x14b8a6, 0xd99b52, 0xe6b84c, 0x9e4534]);
     buildFarmZone(...fields, 16, 0x6ea342, 0xd9b355, 2);
 
     // A single river descends from the high mesa, winds through the canyon and city, and reaches the desert oases.
     const terraRiver = new THREE.CatmullRomCurve3(thoRiverPoints.map(([x,z]) => new THREE.Vector3(x,getHeight(x,z)+0.9,z)),false,'centripetal');
-    const riverSections=compactScene?280:520;
-    const riverPositions=new Float32Array((riverSections+1)*2*3),riverIndices=[];
-    for(let i=0;i<=riverSections;i++){
-      const u=i/riverSections,p=terraRiver.getPoint(u),tangent=terraRiver.getTangent(u).normalize();
-      const nx=tangent.z,nz=-tangent.x,width=21+7*Math.sin(u*Math.PI*6)**2;
-      for(let side=0;side<2;side++){
-        const sign=side?1:-1,x=p.x+nx*width*sign,z=p.z+nz*width*sign,at=(i*2+side)*3;
-        riverPositions[at]=x;riverPositions[at+1]=getHeight(x,z)+0.98;riverPositions[at+2]=z;
-      }
-      if(i<riverSections){const at=i*2;riverIndices.push(at,at+2,at+1,at+1,at+2,at+3);}
-    }
-    const terraRiverGeo=new THREE.BufferGeometry();
-    terraRiverGeo.setAttribute('position',new THREE.BufferAttribute(riverPositions,3));
-    terraRiverGeo.setIndex(riverIndices);terraRiverGeo.computeVertexNormals();
-    root.add(new THREE.Mesh(terraRiverGeo,waterShaderMat));
+    riverChannel(root,terraRiver,getHeight,waterways,animatedObjects,compactScene?1120:1980,
+      u=>21+7*Math.sin(u*Math.PI*6)**2,44);
     const riverBankRocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x9b7954,roughness:0.96}),compactScene?190:410);
     for(let i=0;i<riverBankRocks.instanceMatrix.count;i++){
       const u=rand(),p=terraRiver.getPoint(u),tangent=terraRiver.getTangent(u).normalize(),side=i%2?1:-1;
@@ -2544,17 +1832,20 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
     const caveMat=new THREE.MeshStandardMaterial({color:0x231d1a,roughness:1});
     const caveRimMat=new THREE.MeshStandardMaterial({color:0xb1744b,roughness:0.91});
-    for(const z of [-1050,-520,20,560,1080]){
+    for(const z of [-890,-520,20,560,1080]){
       const centerX=1430+z*0.1;
       for(const side of [-1,1]){
         const x=centerX+side*430,y=getHeight(x,z);
+        const cliff=features.frame(x,y,z,-side*Math.PI/2);
+        cliff.add('rock','stone',0x975a44,0,10,-36,78,63,39);
+        for(const sign of [-1,1]) cliff.add('rock','stone',0xb6794c,sign*49,19,-22,26,47,43);
         const mouth=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),caveMat);
-        mouth.position.set(x,y+25,z);mouth.rotation.y=side<0?Math.PI/2:-Math.PI/2;mouth.scale.set(36,27,8);root.add(mouth);
+        mouth.position.set(x-side*5,y+25,z);mouth.rotation.y=side<0?Math.PI/2:-Math.PI/2;mouth.scale.set(36,27,8);root.add(mouth);
         const arch=new THREE.Mesh(new THREE.TorusGeometry(1,0.13,8,22,Math.PI),caveRimMat);
-        arch.position.set(x,y+27,z);arch.rotation.set(Math.PI/2,side<0?Math.PI/2:-Math.PI/2,0);arch.scale.set(37,30,1);root.add(arch);
+        arch.position.set(x-side*10,y+27,z);arch.rotation.set(0,side<0?Math.PI/2:-Math.PI/2,0);arch.scale.set(37,30,1);root.add(arch);
         for(const offset of [-1,1]){
           const support=new THREE.Mesh(new THREE.CylinderGeometry(3.7,5.2,39,6),caveRimMat);
-          support.position.set(x,y+19,z+offset*29);root.add(support);
+          support.position.set(x-side*10,y+19,z+offset*29);root.add(support);
         }
       }
     }
@@ -2563,8 +1854,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const mesaLake=new THREE.Mesh(new THREE.CircleGeometry(82,40),mesaLakeMat);mesaLake.rotation.x=-Math.PI/2;mesaLake.position.set(2000,getHeight(2000,-1110)+0.9,-1110);root.add(mesaLake);
     const mesaLakeRim=new THREE.Mesh(new THREE.TorusGeometry(88,6,8,40),new THREE.MeshStandardMaterial({color:0x9a7654,roughness:0.88}));mesaLakeRim.rotation.x=Math.PI/2;mesaLakeRim.position.set(2000,getHeight(2000,-1110)+1.4,-1110);root.add(mesaLakeRim);
     poiMarkers.push({x:2000,z:-1110,color:'#62b2bf',label:'Hồ Cao Nguyên Địa Tầng'});
-    const waterfallMat=new THREE.MeshStandardMaterial({color:0x8bced1,emissive:0x225f70,emissiveIntensity:0.28,transparent:true,opacity:0.73,roughness:0.22,side:THREE.DoubleSide,depthWrite:false});
-    const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(62,142),waterfallMat);waterfall.position.set(1460,getHeight(1460,-720)+70,-720);waterfall.rotation.y=Math.PI/2;root.add(waterfall);
+    cascade(root,features,animatedObjects,1460,getHeight(1460,-720),-720,55,100);
 
     const pillarCount=compactScene?16:30;
     const naturalPillars=new THREE.InstancedMesh(new THREE.CylinderGeometry(16,28,1,7),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.93}),pillarCount);
@@ -2585,8 +1875,17 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const darkEarthStone=new THREE.MeshStandardMaterial({color:0x6c4b36,roughness:0.9});
     const bronzeTrim=new THREE.MeshStandardMaterial({color:0x8e633d,roughness:0.48,metalness:0.38});
     const palaceBase=new THREE.Mesh(new THREE.CylinderGeometry(268,294,30,12),darkEarthStone);palaceBase.position.y=15;terraPalace.add(palaceBase);
-    const courtyardRing=new THREE.Mesh(new THREE.TorusGeometry(248,5,8,64),bronzeTrim);courtyardRing.rotation.x=Math.PI/2;courtyardRing.position.y=32;terraPalace.add(courtyardRing);
-    const centralHall=new THREE.Mesh(new THREE.BoxGeometry(172,122,156),sandstone);centralHall.position.set(0,91,0);terraPalace.add(centralHall);
+    const courtyardRing=new THREE.Mesh(new THREE.TorusGeometry(248,.4,8,64),bronzeTrim);courtyardRing.rotation.x=Math.PI/2;courtyardRing.position.y=30.12;terraPalace.add(courtyardRing);
+    const terrace=features.frame(palaceX,palaceY,palaceZ);
+    terrace.add('block','stone',0xb87d53,0,147,0,179,12,158);
+    terrace.add('block','stone',0xa57041,0,86,-72,161,118,10);
+    for(const side of [-1,1]) for(let k=0;k<8;k++){
+      terrace.add('column','stone',0xc88b58,side*76,87,-62+k*18,6,116,6);
+      terrace.add('plate','metal',0xa68054,side*76,137,-62+k*18,8,9,8);
+      const x=side*(25+7*k);
+      terrace.add('column','stone',0xd8b68e,x,87,72,3.1,116,3.1);
+      terrace.add('plate','metal',0x9e683d,x,133,72,4.1,6,4.1);
+    }
     const hallRoof=new THREE.Mesh(new THREE.ConeGeometry(128,62,8),paleLimestone);hallRoof.position.set(0,183,0);terraPalace.add(hallRoof);
     const hallCrown=new THREE.Mesh(new THREE.SphereGeometry(1,12,8,0,Math.PI*2,0,Math.PI/2),bronzeTrim);hallCrown.position.set(0,208,0);hallCrown.scale.set(54,31,54);terraPalace.add(hallCrown);
     for(let i=0;i<5;i++){
@@ -2595,17 +1894,34 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       tower.position.set(Math.cos(a)*r,30+h*0.5,Math.sin(a)*r);terraPalace.add(tower);
       const roof=new THREE.Mesh(new THREE.ConeGeometry(47,68,8),bronzeTrim);roof.position.set(Math.cos(a)*r,30+h+34,Math.sin(a)*r);terraPalace.add(roof);
       const cap=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),paleLimestone);cap.position.set(Math.cos(a)*r,30+h+71,Math.sin(a)*r);cap.scale.set(12,8,12);terraPalace.add(cap);
-      const colonnade=new THREE.Mesh(new THREE.BoxGeometry(20,8,r-92),paleLimestone);colonnade.position.set(Math.cos(a)*r*0.48,40,Math.sin(a)*r*0.48);colonnade.rotation.y=a;terraPalace.add(colonnade);
+      const tx=Math.cos(a)*r,tz=Math.sin(a)*r;
+      for(let tier=0;tier<=3;tier++){
+        const level=30+tier*h/3, width=42-tier*3;
+        terrace.add('plate','stone',tier%2 ? 0x975631 : 0xe2bd89, tx,level,tz,width,8,width);
+        terrace.add('plate','metal',0xad7837,tx,level+4.6,tz,width+1.5,1.5,width+1.5);
+      }
+      for(let n=0;n<16;n++){
+        const b=n*Math.PI/8;
+        const bay=features.frame(palaceX+tx,palaceY,palaceZ+tz,b);
+        if(n%2===0) bay.beam([0,30,38],[0,30+h,28],2.6,0xca955a);
+        else for(let j=0;j<3;j++){
+          const y=30+(j+.52)*h/3,d=35-j*3.2;
+          bay.add('orb','stone',0x452f28,0,y,d,4.3,15,2.8);
+          bay.add('arch','stone',0xedcd99,0,y+6,d+1.3,5.4,12,6.1);
+          bay.add('plate','stone',0xd49b72,0,y-13,d,7,3,6);
+        }
+      }
+      const colonnade=new THREE.Mesh(new THREE.BoxGeometry(20,8,r-92),paleLimestone);colonnade.position.set(Math.cos(a)*r*0.48,40,Math.sin(a)*r*0.48);colonnade.rotation.y=Math.PI/2-a;terraPalace.add(colonnade);
     }
     for(let i=0;i<16;i++){
-      const a=i*Math.PI*2/16,post=new THREE.Mesh(new THREE.CylinderGeometry(5.5,7.2,48,8),paleLimestone);
+      const a=(i+.5)*Math.PI*2/16,post=new THREE.Mesh(new THREE.CylinderGeometry(5.5,7.2,48,8),paleLimestone);
       post.position.set(Math.cos(a)*229,55,Math.sin(a)*229);terraPalace.add(post);
       const capital=new THREE.Mesh(new THREE.BoxGeometry(16,7,16),bronzeTrim);capital.position.set(Math.cos(a)*229,82,Math.sin(a)*229);terraPalace.add(capital);
     }
     const throne=new THREE.Group();
     const throneSeat=new THREE.Mesh(new THREE.BoxGeometry(44,16,38),darkEarthStone);throneSeat.position.y=12;
     const throneBack=new THREE.Mesh(new THREE.DodecahedronGeometry(27,1),bronzeTrim);throneBack.position.set(0,48,-5);throneBack.scale.set(1,1.8,0.62);
-    throne.add(throneSeat,throneBack);throne.position.set(0,36,92);terraPalace.add(throne);
+    throne.add(throneSeat,throneBack);throne.scale.setScalar(.18);throne.position.set(0,29.7,-8);terraPalace.add(throne);
     for(const side of [-1,1]){
       const gateColumn=new THREE.Mesh(new THREE.CylinderGeometry(9,13,82,8),paleLimestone);gateColumn.position.set(side*54,71,252);terraPalace.add(gateColumn);
     }
@@ -2621,22 +1937,29 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       const earthMark=new THREE.Mesh(new THREE.TorusGeometry(6,1.6,6,16),bronzeTrim);earthMark.position.set(0,9,2.5);relief.add(earthMark);
       terraPalace.add(relief);
     }
-    const palacePool=new THREE.Mesh(new THREE.CircleGeometry(50,32),waterShaderMat);palacePool.rotation.x=-Math.PI/2;palacePool.position.set(0,32,-178);terraPalace.add(palacePool);
-    root.add(terraPalace);
-    colliders.push({x:palaceX,z:palaceZ,r:105,top:palaceY+255});
-    const palacePhysics=createLocalPhysicsCollector();palacePhysics.addFloor(-270,270,-270,270,30,5);
+    const palacePool=new THREE.Mesh(new THREE.CircleGeometry(50,32),waterShaderMat);palacePool.rotation.x=-Math.PI/2;palacePool.position.set(0,30.15,152);terraPalace.add(palacePool);
+    root.add(batchRigid(terraPalace));
+
+    const palacePhysics=createLocalPhysicsCollector();
+    for(let x=-265;x<265;x+=5){
+      const half=Math.sqrt(265**2-(x+2.5)**2);
+      palacePhysics.addFloor(x,x+5,-half,half,30,29);
+    }
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5-Math.PI/2;
+      palacePhysics.addCylinder(Math.cos(a)*181,Math.sin(a)*181,38,30,224);
+    }
+    for(const side of [-1,1]) palacePhysics.addBoxCenter(side*50,87,72,60,114,7);
+    palacePhysics.addBoxCenter(0,86,-72,161,118,10);
     villagePhysicsList.push({physics:palacePhysics.data,offset:new THREE.Vector3(palaceX,palaceY,palaceZ)});
     poiMarkers.push({x:palaceX,z:palaceZ,color:'#d6b27b',label:'Cung Điện Thổ Hoàng — Ngũ Tháp'});
 
-    const stairCurve=new THREE.CatmullRomCurve3([[1650,-1450],[1800,-1050],[1490,-600],[1180,-190],[760,210],[260,260]].map(([x,z])=>new THREE.Vector3(x,getHeight(x,z)+3,z)),false,'centripetal');
-    const stairCount=compactScene?54:92,terraStairs=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),paleLimestone,stairCount);
-    const stairPhysics=createLocalPhysicsCollector();
-    for(let i=0;i<stairCount;i++){
-      const t=(i+0.5)/stairCount,p=stairCurve.getPoint(t),tan=stairCurve.getTangent(t),yaw=Math.atan2(tan.x,tan.z);
-      dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,yaw,0);dummy.scale.set(43,3.4,Math.max(14,stairCurve.getLength()/stairCount+3));dummy.updateMatrix();terraStairs.setMatrixAt(i,dummy.matrix);
-      stairPhysics.addFloor(p.x-21.5,p.x+21.5,p.z-12,p.z+12,p.y+1.7,4);
-    }
-    root.add(terraStairs);villagePhysicsList.push({physics:stairPhysics.data,offset:new THREE.Vector3()});
+    waypoint('Cung điện Thổ Hoàng',1650,-1220,palaceY+30);
+    waypoints.push({label:'Bay trên cao nguyên',x:1850,y:894,z:-780,yaw:.29,fly:true});
+    waypoint('Đại Sa Mạc',-2080,1560);
+    waypoint('Đại Hẻm Núi',1480,780);
+    waypoint('Đồng bằng Đất Mẹ',-1400,-485);
+    waypoint('Cao nguyên Địa Tầng',1850,-1060);
 
     // A half-buried sandstone archive and broken columns mark the ancient desert city.
     const ruinMat=new THREE.MeshStandardMaterial({color:0xb98255,roughness:0.94});
@@ -2649,42 +1972,6 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       column.position.set(ruinX+Math.cos(a)*r,ruinY+h*0.5-3,ruinZ+Math.sin(a)*r);column.rotation.z=(rand()-0.5)*0.12;root.add(column);
     }
     poiMarkers.push({x:ruinX,z:ruinZ,color:'#c88957',label:'Tàn Tích Thành Phố Bị Cát Vùi'});
-
-    // 45 3D Desert Livestock Animals (Camels / Sheep / Cattle Herds grazing around Oasis #2!)
-    const animalBodyGeo = new THREE.SphereGeometry(1, 10, 7).scale(0.66, 0.55, 1.09);
-    const animalHeadGeo = new THREE.SphereGeometry(1, 8, 6).scale(0.32, 0.37, 0.49);
-    const legs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.085, 0.9, 6), woodMat, 45*4);
-    const animalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
-    const aBodyIM = new THREE.InstancedMesh(animalBodyGeo, animalMat, 45);
-    const aHeadIM = new THREE.InstancedMesh(animalHeadGeo, animalMat, 45);
-    const animalCols = [0xf5ebd6, 0xc99c68, 0x8f6339, 0xe6d5b8];
-    for (let a = 0; a < 45; a++) {
-      const ang = rand() * Math.PI * 2;
-      const dist = 38 + rand() * 78;
-      const ax = -170 + Math.cos(ang) * dist;
-      const az = 100 + Math.sin(ang) * dist;
-      const ay = getHeight(ax, az);
-      const rot = rand() * Math.PI * 2;
-      const col = tmpColor.setHex(animalCols[a % animalCols.length]);
-      dummy.position.set(ax, ay + 0.9, az);
-      dummy.rotation.set(0, rot, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      aBodyIM.setMatrixAt(a, dummy.matrix);
-      aBodyIM.setColorAt(a, col);
-
-      dummy.position.set(ax + Math.sin(rot) * 1.25, ay + 1.45, az + Math.cos(rot) * 1.25);
-      dummy.updateMatrix();
-      aHeadIM.setMatrixAt(a, dummy.matrix);
-      aHeadIM.setColorAt(a, col);
-      for (let k = 0; k < 4; k++) {
-        const dx = k%2 ? 0.34 : -0.34, dz = k<2 ? 0.6 : -0.6;
-        dummy.position.set(ax + dx*Math.cos(rot) + dz*Math.sin(rot), ay + 0.45, az + dz*Math.cos(rot) - dx*Math.sin(rot));
-        dummy.updateMatrix();
-        legs.setMatrixAt(4*a+k, dummy.matrix);
-      }
-    }
-    root.add(aBodyIM, aHeadIM, legs);
 
     // Keep the original three NPC locations on raised timber docks above the water.
     const docks = new THREE.Group();
@@ -2752,7 +2039,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       const zone=rand()<0.58?thoDistricts[2]:thoDistricts[3];
       const x=zone.cx+(rand()-0.5)*(zone===thoDistricts[2]?1500:1400);
       const z=zone.cz+(rand()-0.5)*(zone===thoDistricts[2]?1350:1250);
-      if(colliders.some(c=>Math.hypot(c.x-x,c.z-z)<c.r+20))continue;
+      if(occupied(x,z,20))continue;
       const y=getHeight(x,z),h=25+rand()*24,r=12+rand()*9;
       dummy.position.set(x,y+h*0.48,z);dummy.rotation.set(0,rand()*Math.PI,0);dummy.scale.set(1,h,1);dummy.updateMatrix();baobabTrunks.setMatrixAt(baobabIndex,dummy.matrix);
       dummy.position.set(x,y+h*0.92,z);dummy.scale.set(r,8+rand()*5,r);dummy.updateMatrix();baobabCrowns.setMatrixAt(baobabIndex,dummy.matrix);baobabCrowns.setColorAt(baobabIndex++,tmpColor.setHex(treeColors[attempt%treeColors.length]));
@@ -2761,7 +2048,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       const zone=rand()<0.72?thoDistricts[2]:thoDistricts[3];
       const x=zone.cx+(rand()-0.5)*(zone===thoDistricts[2]?1650:1450);
       const z=zone.cz+(rand()-0.5)*(zone===thoDistricts[2]?1450:1350);
-      if(colliders.some(c=>Math.hypot(c.x-x,c.z-z)<c.r+9))continue;
+      if(occupied(x,z,9))continue;
       const y=getHeight(x,z),h=8+rand()*12;
       dummy.position.set(x,y+h*0.5,z);dummy.rotation.set(0,rand()*Math.PI,0);dummy.scale.set(1,h,1);dummy.updateMatrix();acaciaTrunks.setMatrixAt(acaciaIndex,dummy.matrix);
       for(let crown=0;crown<2;crown++){
@@ -2788,6 +2075,18 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     desertFlowers.count=flowerIndex;root.add(desertFlowers);
   }
 
+  if(!sea) {
+    const paths=createLocalPhysicsCollector();
+    buildCauseways(root,paths,getHeight,kingdomId);
+    villagePhysicsList.push({physics:paths.data,offset:new THREE.Vector3()});
+  }
+  waypoint('Cổng về Thánh Đô',0,kingdomId==='tho'?18:12);
+  for(const point of waypoints) sites.push([point.x,point.z]);
+  const homes=buildSettlements({id:kingdomId,root,zones,height:getHeight,locate,occupied:
+    (x,z,r)=>occupied(x,z,r)||inDistrict(x,z,r),colliders,poiMarkers,rand,volcanoes:hoaVolcanoes,waterways});
+  features.finish();
+  const trackCover=populateBiomes({id:kingdomId,root,zones,height:getHeight,locate,rand,occupied,waypoints,vSpots,homes,animatedObjects});
+  weatherSurfaces(root,kingdomId);
   // --- 6. SPAWN TRIBAL NPCS SPECIFIC TO THIS KINGDOM ---
   const npcs = KINGDOM_NPCS[kingdomId] || [];
   npcs.forEach((npc) => {
@@ -2809,6 +2108,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const npcY = ny + (underwater ? 1.15 : 0);
     if (underwater) {
       const merfolk = buildMerfolk('thuy', isFemale, npc.id.includes('merchant') ? 2 : 4, true);
+      merfolk.group.visible=true;
       rig.group.add(merfolk.group);
       rig.leftLeg.visible = rig.rightLeg.visible = false;
       animatedObjects.push({ type: 'merfolk', merfolk });
@@ -2883,23 +2183,13 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   });
 
   // --- 7. ROAMING KINGDOM RESIDENTS ---
-  const thuyRoutes = kingdomId === 'thuy' ? [
-    { x: 46, z: 20, r: 31, count: compactScene ? 12 : 40 },
-    { x: 0, z: -92, r: 52, count: compactScene ? 4 : 16 },
-    { x: 0, z: -250, r: 68, count: compactScene ? 5 : 28 },
-    { x: -115, z: -210, r: 39, count: compactScene ? 4 : 28 },
-    { x: 135, z: -230, r: 44, count: compactScene ? 4 : 28 },
-    { x: 185, z: -350, r: 36, count: compactScene ? 3 : 24 },
-    { x: -185, z: -410, r: 40, count: compactScene ? 2 : 24 },
-    { x: 280, z: -405, r: 42, count: compactScene ? 2 : 12 }
-  ] : [];
-  // Residents are individual 3D characters. Building the full population during a
-  // teleport can stall the transition, especially on phones with tighter WebGL memory.
-  const densePopulationKingdom = kingdomId === 'thuy' || kingdomId === 'moc';
-  const desktopResidentCount = densePopulationKingdom
-    ? 200
-    : kingdomId === 'hoa' || kingdomId === 'tho' ? 40 : kingdomId === 'kim' ? 100 : 30;
-  const residentCount = compactScene ? (densePopulationKingdom ? 36 : 24) : desktopResidentCount;
+  const thuyRoutes = [
+    [39,19,34,24], [0,-92,52,24], [0,-250,68,28], [-115,-210,39,24],
+    [135,-230,44,24],[185,-350,36,20],[-185,-410,40,20],[280,-405,42,12],
+    [-465,260,64,8],[325,570,66,8],[-230,717,52,4],[612,-88,58,4]
+  ].map(([x,z,r,count])=>({x,z,r,count}));
+  const residentCount = sea?200:kingdomId==='moc'?(compactScene?36:200):
+    compactScene?24:kingdomId==='kim'?100:40;
   const kimResidentRoutes = [
     { x: -1200, z: -1900, r: 150, count: compactScene ? 5 : 25 },
     { x: 1370, z: -1030, r: 145, count: compactScene ? 5 : 20 },
@@ -2948,102 +2238,36 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       isHero: false,
       merfolk: kingdomId === 'thuy'
     });
-    let centerX = 0;
-    let centerZ = 0;
-    let baseR = 45 + (v % 6) * 32;
-    let baseA = (v / residentCount) * Math.PI * 2;
-    if (kingdomId === 'thuy') {
-      let routeStart = 0;
-      let route = thuyRoutes[0];
-      for (const candidate of thuyRoutes) {
-        if (v < routeStart + candidate.count) {
-          route = candidate;
-          break;
-        }
-        routeStart += candidate.count;
-      }
-      const routeIndex = v - routeStart;
-      centerX = route.x;
-      centerZ = route.z;
-      baseR = route.r * (0.6 + rand() * 0.36);
-      baseA = (routeIndex / route.count) * Math.PI * 2 + rand() * 0.2;
-    } else if (kingdomId === 'moc') {
-      let routeStart = 0;
-      let route = mocResidentRoutes[0];
-      for (const candidate of mocResidentRoutes) {
-        if (v < routeStart + candidate.count) {
-          route = candidate;
-          break;
-        }
-        routeStart += candidate.count;
-      }
-      const routeIndex = v - routeStart;
-      centerX = route.x;
-      centerZ = route.z;
-      baseR = route.r * (0.58 + rand() * 0.38);
-      baseA = (routeIndex / route.count) * Math.PI * 2 + rand() * 0.2;
-    } else if (kingdomId === 'kim') {
-      let routeStart = 0;
-      let route = kimResidentRoutes[0];
-      for (const candidate of kimResidentRoutes) {
-        if (v < routeStart + candidate.count) {
-          route = candidate;
-          break;
-        }
-        routeStart += candidate.count;
-      }
-      const routeIndex = v - routeStart;
-      centerX = route.x;
-      centerZ = route.z;
-      baseR = route.r * (0.52 + rand() * 0.42);
-      baseA = (routeIndex / route.count) * Math.PI * 2 + rand() * 0.18;
-    } else if (kingdomId === 'hoa') {
-      let routeStart = 0;
-      let route = hoaResidentRoutes[0];
-      for (const candidate of hoaResidentRoutes) {
-        if (v < routeStart + candidate.count) { route = candidate; break; }
-        routeStart += candidate.count;
-      }
-      const routeIndex = v-routeStart;
-      centerX = route.x;
-      centerZ = route.z;
-      baseR = route.r*(0.52+rand()*0.42);
-      baseA = (routeIndex/route.count)*Math.PI*2+rand()*0.18;
-    } else if (kingdomId === 'tho') {
-      let routeStart=0,route=thoResidentRoutes[0];
-      for(const candidate of thoResidentRoutes){
-        if(v<routeStart+candidate.count){route=candidate;break;}
-        routeStart+=candidate.count;
-      }
-      const routeIndex=v-routeStart;
-      centerX=route.x;centerZ=route.z;
-      baseR=route.r*(0.52+rand()*0.42);
-      baseA=(routeIndex/route.count)*Math.PI*2+rand()*0.18;
-    }
-    const merfolk = kingdomId === 'thuy' ? buildMerfolk('thuy', of.isFemale, 1 + (v % 6), true) : null;
-    if (merfolk) {
-      merfolk.group.visible = false;
-      rig.group.add(merfolk.group);
-    }
+    const routes={kim:kimResidentRoutes,moc:mocResidentRoutes,tho:thoResidentRoutes,hoa:hoaResidentRoutes,thuy:thuyRoutes}[kingdomId];
+    let index=v;
+    const route=routes.find(route=>{
+      if(index<route.count) return true;
+      index-=route.count;
+      return false;
+    });
+    const centerX=route.x, centerZ=route.z;
+    const baseR=route.r*(.57+rand()*.39), baseA=index/route.count*Math.PI*2+rand()*.19;
+    if(sea) rig.group.scale.setScalar(.88+.19*rand());
     root.add(rig.group);
     villagers.push({
       rig,
-      merfolk,
+      seaStyle:sea?v+1:0,female:of.isFemale,
       centerX,
       centerZ,
       r: baseR,
       phase: baseA,
-      speed: (v % 2 === 0 ? 1 : -1) * (kingdomId === 'thuy' ? 0.075 + (v % 4) * 0.018 : 0.04 + (v % 3) * 0.02),
+      speed: (v%2===0 ? 1:-1)*(1.24+rand()*.84)/baseR,
       walkT: v
     });
   }
 
   // --- 8. SIGNATURE LIVING ECOSYSTEM (Wildlife, Magical Creatures & Flora for this Kingdom!) ---
-  const eco = buildKingdomEcosystem(kingdomId, getHeight);
+  const eco = buildKingdomEcosystem(kingdomId, getHeight, rand, homes);
   root.add(eco.group);
 
   return {
     root,
+    trackCover,
     zones,
     getHeight,
     colliders,
@@ -3064,7 +2288,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     heroHouseName: heroVilla.themeConfig.buildingName,
     heroHouseDoors: allDoors,
     villagePhysicsList,
-    boundaryRadius: kingdomId === 'moc' || kingdomId === 'kim' || kingdomId === 'hoa' || kingdomId === 'tho' ? 3036 : 960,
+    boundaryRadius,homes,waypoints,
+    districtName:locate?(x,z)=>districts[kingdomId][locate(x,z)][0]:null,
     spawnPos: new THREE.Vector3(0, getHeight(0, kingdomId==='tho' ? 18 : 12), kingdomId==='tho' ? 18 : 12),
     info: {
       viName: el.kingdom.shortName.toUpperCase(),

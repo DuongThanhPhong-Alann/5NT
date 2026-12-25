@@ -1,5 +1,5 @@
-import { buildMerfolk } from '../world/merfolk.js';
-import { changeForm } from '../world/magicEffects.js';
+import { FLIGHT_LIMIT } from '../world/realmLayout.js';
+import { buildMerfolk, waterForm } from '../world/merfolk.js';
 import { FireCampaign } from './fireCampaign.js';
 import { astralGlass, buildFountainDetails, contactShadow, decorateStall, plazaMosaic } from '../world/sanctumDetails.js';
 import { makeJewel } from '../world/characterDetails.js';
@@ -435,7 +435,8 @@ export class HolyCapital3DScene {
 
     // Massive Sky Dome (Radius 4400m) to fit 10x Farmlands (R = 2,250m) & 100x Kingdoms cleanly!
     this.skyMat = createDynamicSkyShader();
-    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(4400, 36, 24), this.skyMat));
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(4400, 36, 24), this.skyMat);
+    this.scene.add(this.skyDome);
 
     const hemiLight = new THREE.HemisphereLight(0xb8dcff, 0x6b5c47, 0.56);
     this.scene.add(hemiLight);
@@ -661,7 +662,8 @@ export class HolyCapital3DScene {
       id: 'central_astral_orb',
       label: '🔮 Tung Chiêu Kích Hoạt Bản Đồ Ảo 3D Trên Trụ Quảng Trường (Đến 5 Vương Quốc)',
       pos: new THREE.Vector3(0, 0, 0),
-      radius: 16.0,
+      // Both the plaza shortcut and returning travellers arrive 19 m from the orb.
+      radius: 22,
       type: 'astral_orb'
     });
 
@@ -921,17 +923,11 @@ export class HolyCapital3DScene {
       rig.merfolk = buildMerfolk(this.hero.elementId, this.hero.gender === 'Nữ');
       rig.group.add(rig.merfolk.group);
     }
-    if (active !== !!rig.merfolk?.group.visible) {
-      rig.merfolk.group.visible = active;
-      rig.leftLeg.visible = rig.rightLeg.visible = rig.landOutfit.visible = !active;
-      changeForm(this,active);
-      soundEngine.playTone({freq:active?390:880,endFreq:active?880:390,duration:0.48,gain:0.085});
-      if (active) {
-        this.bannerEl.classList.add('hidden');
-        this._showToast('Hóa người cá · Đuôi vảy và lễ phục Hải Đô');
-      }
+    if(rig.merfolk) {
+      rig.merfolk.blend ??= 0;
+      const depth=active?THREE.MathUtils.smoothstep(-this.playerPos.y,.02,.82):0;
+      waterForm(rig,rig.merfolk,depth,dt,moving);
     }
-    if (active) rig.merfolk.swim(dt,moving);
   }
 
   _spawnHero(heroData) {
@@ -1356,7 +1352,7 @@ export class HolyCapital3DScene {
       if (this.isSitting) {
         this._standUpFromSeat();
       } else if (this.isFlying) {
-        this.playerPos.y = Math.min(180, this.playerPos.y + 4.5);
+        this.playerPos.y = Math.min(this.activeKingdom ? FLIGHT_LIMIT : 180, this.playerPos.y + 4.5);
         soundEngine.playWingFlapSFX();
       } else if (this.isGrounded) {
         this.playerVelY = 8.4;
@@ -1603,7 +1599,7 @@ export class HolyCapital3DScene {
     this.teleportLock = false;
     this.teleportLevitation = 0;
     soundEngine.playElementSelect(regionId === 'capital' ? 'kim' : regionId);
-    this.portalCooldown = 3.5;
+    this.portalCooldown = .65;
     this.skillMove = null;
 
     // Instant in-region fast travel (e.g. Plaza <-> Palace Gate <-> Market <-> Academy <-> Farms in Thánh Đô!)
@@ -1613,6 +1609,10 @@ export class HolyCapital3DScene {
       return;
     }
 
+    this.isSwimming=false;
+    this.swimLift=0;
+    this.btnFlyToggle?.classList.remove('active-mode');
+    this.btnMobileFly?.classList.remove('active-mode');
     this.curtainEl.classList.add('active');
     this.travelling = true;
     this.travelTimer = setTimeout(() => {
@@ -1675,7 +1675,7 @@ export class HolyCapital3DScene {
           this.campaign.refresh();
           this._updateZoneStreaming(true);
           this._snapCameraImmediate();
-          this._showToast('Could not load that kingdom. Returned to the capital; try again.');
+          this._showToast('Không thể mở vương quốc. Bạn đã trở về Thánh Đô.');
           setTimeout(() => this.curtainEl.classList.remove('active'), 160);
           return;
         }
@@ -1685,6 +1685,8 @@ export class HolyCapital3DScene {
         this.activeDoors = this.activeKingdom.heroHouseDoors || [];
         this._rebuildPhysicsForCurrentRegion();
         this.playerPos.copy(this.activeKingdom.spawnPos);
+        this.camPitch = ['kim','hoa','moc'].includes(regionId) ? -.142 : .025;
+        this.camDist = 7.8;
         this.playerVelY = 0;
         this.isGrounded = true;
         this.isFlying = false;
@@ -1756,7 +1758,23 @@ export class HolyCapital3DScene {
     this.isGrounded = true;
     this.introPanTimer = 0;
     // camYaw = 0 places camera SOUTH (+Z) of hero looking NORTH (-Z) straight into buildings & gates!
-    if (spot === 'plaza' || spot === 'plaza_orb') {
+    if (this.activeKingdom && spot.startsWith('site-')) {
+      this.bannerEl.classList.add('hidden');
+      const point=this.activeKingdom.waypoints[Number(spot.slice(5))];
+      if(!point) return;
+      this.isFlying=!!point.fly;
+      this.isGrounded=!point.fly;
+      this.wingGroup.visible=this.isFlying;
+      this.btnFlyToggle?.classList.toggle('active-mode',this.isFlying);
+      this.btnMobileFly?.classList.toggle('active-mode',this.isFlying);
+      this.swimLift=0;
+      this.playerPos.set(point.x,point.y,point.z);
+      this.camYaw=point.yaw;
+      this.camPitch = point.fly ? .24 : this.currentRegion === 'thuy' && point.y < 0 ? -.18 : -.085;
+      this.camDist=point.fly?14:8;
+      this.playerFacing=point.yaw+Math.PI;
+      this._showToast(point.label);
+    } else if (spot === 'plaza' || spot === 'plaza_orb') {
       this.playerPos.set(0, 0, 19);
       this.playerFacing = Math.PI;
       this.camYaw = this.camera.aspect < 0.9 ? 0 : -0.205;
@@ -1938,7 +1956,7 @@ export class HolyCapital3DScene {
         const el = ELEMENTS[id];
         const v = DARK_VILLAINS.find((d) => d.targetElementId === id);
         const ecoMap = {
-          kim: ['Làng Đá', 'Khai khoáng vàng', 'Ruộng bậc thang', 'Thương nghiệp đá'],
+          kim: ['Thiên Sơn', 'Tinh Thạch', 'Cung điện Hoàng Kim', 'Mạch quặng'],
           moc: ['Làng Tán Cây', 'Nông nghiệp thảo nguyên', 'Thương nghiệp thảo mộc', 'Ngư nghiệp sông'],
           thuy: ['Đảo Cánh Cổng', 'Trái Thần Kì', 'Làng Ngư Nghiệp', 'Hải Đô Dưới Đáy Biển'],
           hoa: ['5 Núi Lửa Chính', 'Lò Rèn Thương Nghiệp', 'Nông nghiệp đất bazan', 'Thị trấn Hỏa Sơn'],
@@ -1947,7 +1965,7 @@ export class HolyCapital3DScene {
         return {
           id,
           title: `${el.kingdom.shortName} (${el.name})`,
-          en: `${el.kingdom.enName} (100× Bản Đồ)`,
+          en: el.kingdom.enName,
           color: el.color,
           desc: `${el.kingdom.desc} ${v ? `Địch: ${v.icon} ${v.name}.` : ''}`,
           tags: ecoMap[id]
@@ -1956,7 +1974,12 @@ export class HolyCapital3DScene {
     ];
 
     const homeEl = this.hero?.element || ELEMENTS.kim;
+    const localStops=this.activeKingdom?.waypoints || [];
     this.worldMapBody.innerHTML = `
+      ${localStops.length ? `<div class="wm-quick-strip wm-local">
+        <strong>Đi trong vương quốc</strong>
+        ${localStops.map((point,i)=>`<button class="wm-quick-btn" data-quick-region="${this.currentRegion}" data-quick-spot="site-${i}">${point.label}</button>`).join('')}
+      </div>` : ''}
       <div class="wm-quick-strip">
         <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="plaza">🔮 Quả Cầu Trung Tâm</button>
         <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="palace_gate">👑 Hoàng Cung (20 Phòng)</button>
@@ -2109,7 +2132,9 @@ export class HolyCapital3DScene {
     this._refreshEnvHUD();
     if (heroData.initialDest) {
       const dest = heroData.initialDest;
-      if (dest === 'kingdom_house') {
+      if (ELEMENTS[dest]) {
+        this.travelToRegion(dest);
+      } else if (dest === 'kingdom_house') {
         this.travelToRegion(heroData.elementId, 'kingdom_house');
       } else {
         this._placePlayerAtSpot(dest);
@@ -2739,6 +2764,8 @@ export class HolyCapital3DScene {
   _openPlazaHoloMap() {
     if (!this.holoMap || this.currentRegion !== 'capital') return;
     this.holoMap.active = true;
+    this.introPanTimer = 0;
+    this.bannerEl.classList.add('hidden');
     this.holoMap.setHovered(null);
     soundEngine.playElementSelect(this.hero?.elementId || 'kim');
 
@@ -2751,10 +2778,9 @@ export class HolyCapital3DScene {
     }
 
     if (this.holoBannerTxt) {
-      this.holoBannerTxt.innerHTML = '✨ Bản Đồ Ảo trên Trụ Quảng Trường — <b>Click trực tiếp vào 1 trong 5 Vùng Không Gian 3D</b> để mở vòng tròn phép thuật (3 giây)!';
+      this.holoBannerTxt.innerHTML = 'Chọn <b>một vương quốc</b> để dịch chuyển sau 3 giây.';
     }
     this.holoBannerEl?.classList.remove('hidden');
-    this._showToast('🗺 Bản Đồ Ảo 3D đã hiện trên Trụ Quảng Trường! Hãy click vào 1 trong 5 Vùng Không Gian!');
   }
 
   _closePlazaHoloMap() {
@@ -3330,6 +3356,7 @@ export class HolyCapital3DScene {
 
     // 1. Live 24h Day/Night Cycle, Seasons, Weather Particles & Volumetric Sunbeams (Items 11 & 17!)
     if (this.envSystem) {
+      this.skyDome.position.copy(this.camera.position);
       this.envSystem.update({
         dt,
         t,
@@ -3370,7 +3397,7 @@ export class HolyCapital3DScene {
     if (this.currentRegion === 'capital' && this.capitalEcosystem) {
       updateEcosystemCreatures(this.capitalEcosystem.creatures, t, dt, null);
     } else if (this.activeKingdom?.ecosystemCreatures) {
-      updateEcosystemCreatures(this.activeKingdom.ecosystemCreatures, t, dt, this.activeKingdom.getHeight);
+      updateEcosystemCreatures(this.activeKingdom.ecosystemCreatures, t, dt, this.activeKingdom.getHeight,this.playerPos);
     }
 
     if (this.currentRegion === 'capital' && this.playerPos.lengthSq() < 16000) this.animateFountain(t);
@@ -3449,6 +3476,7 @@ export class HolyCapital3DScene {
 
     // Drifting sunlit blossom petals & golden motes
     if (this.ambientPetals) {
+      this.ambientPetals.visible=this.currentRegion==='capital'||this.currentRegion==='moc';
       this.ambientPetals.rotation.y = t * 0.022;
     }
 
@@ -3551,6 +3579,7 @@ export class HolyCapital3DScene {
     // Active 100x Kingdom Animations (villagers, floating crystals, return portal, windmills, swimming fish!)
     if (this.currentRegion !== 'capital' && this.activeKingdom) {
       const kd = this.activeKingdom;
+      kd.trackCover(this.playerPos);
       for (const ao of kd.animatedObjects) {
         if (ao.type === 'portal') ao.mat.uniforms.uTime.value = t;
         else if (ao.type === 'merfolk') ao.merfolk.swim(dt, false);
@@ -3571,8 +3600,11 @@ export class HolyCapital3DScene {
         const a = f.phase + t * f.speed;
         const fx = f.cx + Math.cos(a) * f.r;
         const fz = f.cz + Math.sin(a) * f.r;
-        f.mesh.position.set(fx, f.y + Math.sin(t * 2 + f.phase) * 0.8, fz);
-        f.mesh.rotation.y = -a;
+        const wave=Math.sin(t*3.2+f.phase);
+        const floor=kd.getHeight(fx,fz);
+        f.mesh.position.set(fx,Math.min(-3,Math.max(floor+1.8,f.y)+wave*.35),fz);
+        f.mesh.rotation.y = -a + .09*wave;
+        f.tail.rotation[f.vertical?'x':'y']=.47*Math.sin(t*3.2+f.phase-.5);
       }
       for (const v of kd.villagers) {
         v.walkT += dt * 6.5;
@@ -3580,27 +3612,26 @@ export class HolyCapital3DScene {
         const vx = (v.centerX || 0) + Math.cos(a) * v.r;
         const vz = v.centerZ + Math.sin(a) * v.r;
         const groundY = kd.getHeight(vx, vz);
-        const underwater = this.currentRegion === 'thuy' && groundY < -0.55;
-        const vy = groundY + (underwater ? 1.15 : 0);
-        v.rig.group.position.set(vx, vy, vz);
-        v.rig.group.visible = this.playerPos.distanceToSquared(v.rig.group.position) < (this.isPhone ? 2500 : 10000);
-        if (v.merfolk) {
-          v.merfolk.group.visible = underwater;
-          v.rig.leftLeg.visible = v.rig.rightLeg.visible = !underwater;
-          if (underwater && v.rig.group.visible) v.merfolk.swim(dt, true);
+        const depth=v.seaStyle?THREE.MathUtils.smoothstep(-groundY,.12,2.45):0;
+        const vy=groundY+depth*(1.18+.12*Math.sin(t*2+v.phase));
+        v.rig.group.position.set(vx,vy,vz);
+        v.rig.group.visible=this.playerPos.distanceToSquared(v.rig.group.position)<(this.isPhone?2500:10000);
+        if(!v.rig.group.visible) continue;
+        if(depth>0 && !v.merfolk){
+          v.merfolk=buildMerfolk('thuy',v.female,v.seaStyle,true);
+          v.rig.group.add(v.merfolk.group);
         }
+        const blend=v.merfolk?waterForm(v.rig,v.merfolk,depth,dt,true):0;
+        v.rig.group.rotation.order='YXZ';
+        v.rig.group.rotation.x=blend*(.53+.07*Math.sin(v.walkT*.75));
         const dir = v.speed >= 0 ? 1 : -1;
         v.rig.group.rotation.y = Math.atan2(-Math.sin(a) * dir, Math.cos(a) * dir);
         const sw = Math.sin(v.walkT) * 0.42;
-        if (!underwater) {
-          v.rig.leftLeg.rotation.x = sw;
-          v.rig.rightLeg.rotation.x = -sw;
-          v.rig.leftArm.rotation.x = -sw * 0.6;
-          v.rig.rightArm.rotation.x = sw * 0.6;
-        } else {
-          v.rig.leftArm.rotation.x = -0.16 + Math.sin(v.walkT * 0.65) * 0.12;
-          v.rig.rightArm.rotation.x = -0.16 - Math.sin(v.walkT * 0.65) * 0.12;
-        }
+        v.rig.leftLeg.rotation.x = sw*(1-blend);
+        v.rig.rightLeg.rotation.x = -sw*(1-blend);
+        const stroke=.12*Math.sin(v.walkT*.65);
+        v.rig.leftArm.rotation.x=THREE.MathUtils.lerp(-sw*.6,-.16+stroke,blend);
+        v.rig.rightArm.rotation.x=THREE.MathUtils.lerp(sw*.6,-.16-stroke,blend);
       }
     }
   }
@@ -3617,7 +3648,7 @@ export class HolyCapital3DScene {
     let moveX = 0;
     let moveZ = 0;
 
-    if (!modalOpen && !this.campaign.busy && !this.teleportLock && this.introPanTimer <= 0.6) {
+    if (!modalOpen && !this.campaign.busy && !this.teleportLock && !this.holoMap?.active && this.introPanTimer <= 0.6) {
       if (this.keys['w'] || this.keys['arrowup']) moveZ -= 1;
       if (this.keys['s'] || this.keys['arrowdown']) moveZ += 1;
       if (this.keys['a'] || this.keys['arrowleft']) moveX -= 1;
@@ -3705,7 +3736,7 @@ export class HolyCapital3DScene {
       if (this.keys[' ']) vy += 18.0;
       if (this.keys['x'] || this.keys['control']) vy -= 18.0;
       const landed = this.physics.flyAndCollide(this.playerPos, dx, vy * dt, dz,
-        (x, z) => this._getGroundHeight(x, z), extraBlockCheck);
+        (x, z) => this._getGroundHeight(x, z), extraBlockCheck, this.activeKingdom ? FLIGHT_LIMIT : 190);
       if (landed) this._toggleFlight();
       this.isGrounded = landed;
       this.isSwimming = false;
@@ -3713,7 +3744,9 @@ export class HolyCapital3DScene {
       this.physics.flyAndCollide(this.playerPos, dx, 0, dz,
         (x, z) => this._getGroundHeight(x, z), extraBlockCheck);
       const seabed = this._getGroundHeight(this.playerPos.x, this.playerPos.z);
-      const targetY = seabed < -0.25 ? Math.min(-0.85, seabed + 1.35) : Math.max(0, seabed);
+      const lift=(this.keys[' ']?1:0)-(this.keys.control||this.keys.x?1:0);
+      this.swimLift=THREE.MathUtils.clamp((this.swimLift||0)+lift*dt*7,0,Math.max(0,-seabed-4));
+      const targetY=seabed+(3.15+this.swimLift)*THREE.MathUtils.smoothstep(-seabed,1.15,5);
       this.playerPos.y += THREE.MathUtils.clamp(targetY - this.playerPos.y, -4.6 * dt, 4.6 * dt);
       this.playerVelY = 0;
       this.isGrounded = seabed >= -0.25 && Math.abs(targetY - this.playerPos.y) < 0.04;
@@ -3773,7 +3806,7 @@ export class HolyCapital3DScene {
       const underwater = inSea && this.playerPos.y < -0.8;
       if (underwater && this.canDive) {
         this.scene.fog.color.setHex(0x2fb3d9);
-        this.scene.fog.density = 0.006;
+        this.scene.fog.density = 0.009;
         this.skyMat.uniforms.uHorizon.value.setHex(0x2fb3d9);
         this.skyMat.uniforms.uMid.value.setHex(0x056694);
         this.skyMat.uniforms.uCloudCover.value = 0;
@@ -3968,13 +4001,19 @@ export class HolyCapital3DScene {
       if (this.currentRegion === 'thuy') {
         const palaceDistance = Math.hypot(this.playerPos.x, this.playerPos.z + 295);
         const ruinsDistance = Math.hypot(this.playerPos.x + 315, this.playerPos.z + 465);
-        if (palaceDistance < 105) distName = 'Cung Điện Hải Vương • Hải Đô';
+        const {x,z}=this.playerPos;
+        if (palaceDistance < 105) distName = 'Cung điện Thủy Tộc • Hải Đô';
+        else if(Math.hypot(x+414,z+355)<75) distName='Hang ngọc trai';
+        else if(Math.hypot(x-260,z+505)<130) distName='Rừng tảo biển';
+        else if(Math.hypot(x+175,z+320)<95) distName='Rạn san hô';
+        else if(this.playerPos.y < -180) distName='Thung lũng biển sâu';
+        else if(this.playerPos.y > -2 && Math.hypot(x,z)>140) distName='Quần đảo nhiệt đới';
         else if (ruinsDistance < 95) distName = 'Tàn Tích Đền Triều Cổ • Vực Thẳm';
         else if (this.playerPos.y < -140) distName = 'Đồng Bằng Vực Thẳm • Oceana Abyssal';
         else if (this.playerPos.y < -2.0) distName = 'Hải Đô Dưới Đáy Biển • Oceana Abyssal';
         else distName = 'Đảo Cánh Cổng & Làng Ngư Nghiệp • Gate Isle';
       } else {
-        distName = `${el.kingdom.shortName} • ${el.kingdom.enName}`;
+        distName = this.activeKingdom.districtName(this.playerPos.x,this.playerPos.z) + ' • ' + el.kingdom.shortName;
       }
     }
     if (distName !== this.lastDistrict) {
@@ -3992,6 +4031,7 @@ export class HolyCapital3DScene {
     const target = this.playerPos.clone();
     target.y += 1.65;
     const lookTarget = target.clone();
+    if(this.activeKingdom && !this.isSwimming) lookTarget.y+=THREE.MathUtils.smoothstep(-this.camPitch,0,.14)*1.16;
     const cast = this.castView;
     const strength = cast ? Math.min(1, cast.age*5, (cast.duration-cast.age)*3) : 0;
     let yaw = this.camYaw, pitch = this.camPitch;
@@ -3999,10 +4039,11 @@ export class HolyCapital3DScene {
     if (this.holoMap?.active && this.currentRegion === 'capital') {
       lookTarget.lerp(new THREE.Vector3(0,9.2,0),0.56);
     } else if (this.isSwimming && this.canDive) {
-      lookTarget.y -= 0.46;
+      const blend=this.playerRig.merfolk?.blend ?? 0;
+      lookTarget.y -= .46*blend;
       distance = Math.max(distance,6.8);
-      pitch += 0.24;
-      yaw += 0.27;
+      pitch += .13*blend;
+      yaw += .055*blend;
     } else if (this.campaign.inReach && !this.isFlying) {
       // Frame both actors without changing the player's movement axes.
       const pos = this.campaign.target.pos;
@@ -4029,6 +4070,18 @@ export class HolyCapital3DScene {
   }
 
   _updateCamera(dt) {
+    // The normal camera sees the floating disc almost edge-on. Frame it from
+    // above in either camera mode so the near nodes cannot mask the far ones.
+    if (this.holoMap?.active && !this.teleportLock && this.currentRegion === 'capital') {
+      const distance = Math.max(21, 17 / this.camera.aspect);
+      const center = this.holoMap.root.position.clone();
+      center.y += 1.5;
+      const eye = new THREE.Vector3(Math.sin(this.camYaw) * .8, .6, Math.cos(this.camYaw) * .8)
+        .multiplyScalar(distance).add(center);
+      this.camera.position.lerp(eye, Math.min(1, dt * 12));
+      this.camera.lookAt(center);
+      return;
+    }
     if (this.castView) {
       this.castView.age += dt;
       if (this.castView.age >= this.castView.duration) this.castView = null;

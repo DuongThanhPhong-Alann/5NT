@@ -6,6 +6,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [progressPlugin(loadEnv(mode, process.cwd(), 'MONGODB_'))],
   base: './',
   server: {
+    watch: { ignored: ['**/.tmp-cdp-*/**'] },
     host: true,
     port: 5173
   },
