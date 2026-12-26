@@ -1,3 +1,4 @@
+import {castleSentries} from '../sacredBeasts.js';
 import * as T from 'three';
 import {transportNetwork} from '../transit.js';
 import {scenery} from '../scenery.js';
@@ -29,6 +30,7 @@ export function buildDominion(progress,low=false){
  buildLandscape(k);
  for(const d of wards)buildWard(k,d);
  airways(k);populate(k);
+ castleSentries(k,wards);
  const origin=wards[0],v=origin.point(-10,153);
  k.use(v,'Quay về Thánh Đô',origin,'return');
  k.stop(v,'Cổng về Thánh Đô',origin);

@@ -1,3 +1,5 @@
+import { CapitalDefense } from './capitalDefense.js';
+import { stops } from '../world/imperialCity.js';
 import { townDialogue, updateWalkers } from '../world/townLife.js';
 import { passage } from '../world/transit.js';
 import { crafts,cultures,counters } from '../data/localGoods.js';
@@ -751,7 +753,7 @@ export class HolyCapital3DScene {
         pos: new THREE.Vector3(-4.2, 3.6, this.palaceOrigin.z - 14.5),
         lines: [
           'Chào mừng Người Được Chọn đến với Chánh Điện Ngai Vàng Hoàng Cung Luminaria! Ngai vàng này là trung tâm điều phối hòa bình giữa 5 Đại Vương Quốc.',
-          'Ta vừa mở rộng Thánh Đô gấp 100 lần: bên ngoài tường thành là vành đai Nông Nghiệp Xen Canh rộng 1/3 kinh đô, bên trong có Khu Chợ Hải Sản–Nông Sản–Thịt, Học Viện Nguyên Tố, Khu Giải Trí Hoa Anh Đào và Thảo Nguyên Chăn Nuôi!',
+          'Sau cung điện là Bạch Nguyên Thạch. Để hiểu sức mạnh của nó, hãy đến năm Thánh Địa và lắng nghe những Thánh Thú đang ngủ.',
           'Để đi tới 5 Vương Quốc Nguyên Tố, hãy tới Quảng Trường Trung Tâm và Bắn Tia Phép Thuật vào Quả Cầu Pha Lê Trung Tâm (nhấn E hoặc tung chiêu 1–5 gần Quả Cầu)!'
         ]
       },
@@ -911,6 +913,8 @@ export class HolyCapital3DScene {
     });
 
     // Save baseline capital lists & populate initial 3D physics world!
+    this.gateLeaves=city.gateLeaves;
+    this.defense=new CapitalDefense(this);
     this.capitalNeighbours = neighbourhood(cap, 'capital', null, this.isPhone);
     this.capitalInteractables = this.interactables.slice();
     this.capitalColliders = this.colliders.slice();
@@ -1069,7 +1073,7 @@ export class HolyCapital3DScene {
     if ((r > 44.8 && r < 55.2) || (r > 445.5 && r < 464.5)) {
       return -1.45;
     }
-    return 0;
+    return this.defense.ground(x,z);
   }
 
   _bindEvents() {
@@ -1126,6 +1130,11 @@ export class HolyCapital3DScene {
         return;
       }
 
+      if (key === 'b' && !e.repeat) {
+        if (this.defense.showing) this._closeWardrobe();
+        else this.defense.open();
+        return;
+      }
       if (key === 'm') {
         if (!this.worldMapModal.classList.contains('hidden')) this._closeWorldMap();
         else {
@@ -1514,7 +1523,7 @@ export class HolyCapital3DScene {
 
   _toggleFlight() {
     if (this.journey) return this._showToast('Hãy xuống bến trước khi bay.');
-    if (this.interior) return this._showToast('Hãy ra ngoài để bay.');
+    if (this.interior || (this.currentRegion==='capital' && this.playerPos.y< -3)) return this._showToast('Hãy ra ngoài để bay.');
     if (this.campaign.busy && !this.isFlying) return;
     if (this.isSitting) this._standUpFromSeat();
     this.isFlying = !this.isFlying;
@@ -1630,7 +1639,12 @@ export class HolyCapital3DScene {
     }
     if (this.farmGroup) this.farmGroup.visible = radius > 900 - this.streamRadius;
     for (const zone of this.streamingZones) {
-      zone.group.visible = Math.hypot(x - zone.x, z - zone.z) < zone.radius + Math.min(this.streamRadius, zone.maxDistance ?? Infinity);
+      const distance=Math.hypot(x-zone.x,z-zone.z);
+      zone.group.visible = distance < zone.radius + Math.min(this.streamRadius, zone.maxDistance ?? Infinity);
+      if (zone.rows && zone.group.visible) {
+        const near = distance < (this.qualityLevel==='low'?44:68);
+        zone.rows.count = near ? zone.fullCount : Math.ceil(zone.fullCount / (distance>99?8:4));
+      }
     }
     for (const { group } of this.npcRigs) {
       group.visible = Math.hypot(x - group.position.x, z - group.position.z) < (this.isPhone ? 44 : 88);
@@ -1660,6 +1674,7 @@ export class HolyCapital3DScene {
     this._closeDialogue();
     this._closePlazaHoloMap();
     this.campaign.cancelEffect();
+    this.defense.destination=null;
     this.journey = this.departures = null;
     this.castView = null;
     this.teleportLock = false;
@@ -1710,7 +1725,7 @@ export class HolyCapital3DScene {
         soundEngine.startAmbience('capital');
         this._updateZoneStreaming(true);
         if (spot) this._placePlayerAtSpot(spot);
-        else this._showLocationBanner('THÁNH ĐÔ NGUYÊN TỐ', 'LUMINARIA SANCTUM • 100× Đại Đô Thị • 7 Phân Khu');
+        else this._showLocationBanner('THÁNH ĐÔ NGUYÊN TỐ', 'LUMINARIA SANCTUM • BẢNG PHÒNG THỦ [B]');
       } else {
         this.capitalRoot.visible = false;
         try {
@@ -1832,7 +1847,12 @@ export class HolyCapital3DScene {
     this.isGrounded = true;
     this.introPanTimer = 0;
     // camYaw = 0 places camera SOUTH (+Z) of hero looking NORTH (-Z) straight into buildings & gates!
-    if (this.activeKingdom && (spot === 'nearby-home' || spot.startsWith('site-'))) {
+    if(this.activeKingdom && spot==='sanctuary'){
+      spot='site-'+this.activeKingdom.waypoints.findIndex(p=>p.label.startsWith('Thánh Địa '));
+    }
+    if (this.currentRegion==='capital' && (Object.hasOwn(stops,spot)||spot==='cellar')) {
+      this.defense.place(spot);
+    } else if (this.activeKingdom && (spot === 'nearby-home' || spot.startsWith('site-'))) {
       this.bannerEl.classList.add('hidden');
       const point = spot === 'nearby-home'
         ? residenceStop(this.activeKingdom, this.physics, this.playerPos)
@@ -1849,6 +1869,7 @@ export class HolyCapital3DScene {
       this.camYaw=point.yaw;
       this.camPitch = point.fly ? .24 : this.currentRegion === 'thuy' && point.y < 0 ? -.18 : -.085;
       this.camDist=point.fly?14:8;
+      if(point.label.startsWith('Thánh Địa ')){this.camDist=14;this.camPitch=.16;}
       this.playerFacing=point.yaw+Math.PI;
       this._showToast(point.label);
     } else if (spot === 'plaza' || spot === 'plaza_orb') {
@@ -2024,10 +2045,10 @@ export class HolyCapital3DScene {
       {
         id: 'capital',
         title: '🏛 Thánh Đô Nguyên Tố',
-        en: 'Luminaria Sanctum (100× Đại Đô Thị • 3.3km)',
+        en: 'Luminaria Sanctum',
         color: '#f5c542',
-        desc: 'Đại kinh đô gấp 100 lần với 7 phân khu quy hoạch: Quả Cầu Trung Tâm (bắn tia phép thuật đi 5 Vương Quốc), Hoàng Cung 20 Phòng, Tư Dinh 4 Tầng, Khu Chợ (Cá • Nông Sản • Thịt), Học Viện, Khu Giải Trí Hoa Anh Đào, Khu Chăn Nuôi & Vành Đai Nông Nghiệp Xen Canh 7 loại cây (1/3 diện tích).',
-        tags: ['7 Phân Khu + Cổng Dịch Chuyển', 'Nông nghiệp 1/3 thành', 'Chợ Cá/Thịt/Rau', 'Quả Cầu Trung Tâm']
+        desc: 'Từ quảng trường, theo đại lộ vào Hoàng Cung. Hai hành lang bên điện dẫn đến Ngũ Hành Thần Trận. Nhấn B để xem báo động, chọn cổng xuất quân hoặc tìm các Thánh Địa.',
+        tags: ['Bốn phòng tuyến', 'Ba Thánh Điện', 'Ngũ Hành Thần Trận', 'Đại Cổng Không Gian']
       },
       ...ELEMENT_ORDER.map((id) => {
         const el = ELEMENTS[id];
@@ -2066,6 +2087,10 @@ export class HolyCapital3DScene {
       return `<button class="wm-quick-btn" data-quick-region="${this.currentRegion}" data-quick-spot="site-${i}">${stations ? '◆ ' : ''}${point.label}</button>`;
     }).join('');
     this.worldMapBody.innerHTML = `
+      <div class="wm-quick-strip wm-local">
+        <strong>Thánh Đô · Hoàng thành và bốn phòng tuyến</strong>
+        ${Object.entries(stops).map(([spot,[name]])=>`<button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="${spot}">${name}</button>`).join('')}
+      </div>
       ${localStops.length ? `<div class="wm-quick-strip wm-local">
         <strong>Đi trong vương quốc</strong>
         <small>◆ Chọn bến, sau đó nhấn E hoặc chạm lời nhắc để chọn chuyến.</small>
@@ -2077,7 +2102,7 @@ export class HolyCapital3DScene {
       </div>` : ''}
       <div class="wm-quick-strip">
         <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="plaza">🔮 Quả Cầu Trung Tâm</button>
-        <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="palace_gate">👑 Hoàng Cung (20 Phòng)</button>
+        <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="palace_gate">👑 Hoàng Cung Quang Minh</button>
         <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="capital_house">🏡 Tư Dinh Thánh Đô</button>
         <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="market">🛒 Khu Chợ (Cá/Rau/Thịt)</button>
         <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="academy">🎓 Học Viện Nguyên Tố</button>
@@ -2125,7 +2150,7 @@ export class HolyCapital3DScene {
     const flags = Number(this.questState.talkedHerald) + 2 * Number(this.questState.inspectedAltar) +
       4 * Number(this.questState.resonatedPortal);
     this.progress.write({
-      version: 2, completed: this.campaign.completed, flags,
+      version: 2, completed: this.campaign.completed, flags, honors: {...this.defense.sim.honors},
       stage: this.campaign.stage, replay: this.campaign.replay,
       elementId: h.elementId, name: h.name, alt: !!h.useAltGender, weaponTier: h.weaponTier,
       outfit: this.selectedOutfit?.id || '', region: this.currentRegion,
@@ -2166,6 +2191,7 @@ export class HolyCapital3DScene {
   start(heroData) {
     const save = this.progress?.current;
     const resume = save && !heroData.initialDest;
+    this.defense.restore(save?.honors);
     this.campaign.completed = save?.completed || 0;
     this.campaign.stage = save?.stage ?? 0;
     this.campaign.replay = save?.replay ?? false;
@@ -2214,7 +2240,7 @@ export class HolyCapital3DScene {
 
     document.getElementById('btn-world-mute').textContent = soundEngine.muted ? '🔇' : '🔊';
     soundEngine.startAmbience('capital');
-    this._showLocationBanner('THÁNH ĐÔ NGUYÊN TỐ', 'LUMINARIA SANCTUM • 100× Đại Đô Thị • 7 Phân Khu');
+    this._showLocationBanner('THÁNH ĐÔ NGUYÊN TỐ', 'LUMINARIA SANCTUM • BẢNG PHÒNG THỦ [B]');
 
     if (!this.isPhone) this._showToast(`Chào mừng ${heroData.name}! Bắn tia phép vào Quả Cầu Trung Tâm đi 5 Vương Quốc, nhấn 👘 Thời Trang thử 50+ bộ đồ!`);
 
@@ -2365,6 +2391,9 @@ export class HolyCapital3DScene {
     soundEngine.playSkillSFX(el.id, idx === 4 ? 3 : idx >= 2 ? 2 : 1);
 
     const questCast = !this.interior && this.campaign.aimSkill(idx); // Align before capturing the spell direction.
+    const target = !this.interior && !questCast && this.currentRegion==='capital' &&
+      this.defense.sim.cast(this.playerPos,el.id,idx,this.hero.weaponTier);
+    if(target)this.playerFacing=Math.atan2(target.x-this.playerPos.x,target.z-this.playerPos.z);
     const castOrigin = this.playerPos.clone();
     const fwd = new THREE.Vector3(Math.sin(this.playerFacing), 0, Math.cos(this.playerFacing));
 
@@ -2409,7 +2438,7 @@ export class HolyCapital3DScene {
       vfxEffects: this.vfxEffects,
       element: el,
       skillIdx: idx,
-      focus: questCast ? this.campaign.focus : null,
+      focus: questCast ? this.campaign.focus : target ? new THREE.Vector3(target.x,1.35,target.z) : null,
       weaponTier:this.hero.weaponTier,
       travelDistance,
       groundAt: (x,z) => this.physics.getSupportHeight(x,z,castOrigin.y,this._getGroundHeight(x,z)),
@@ -2566,6 +2595,7 @@ export class HolyCapital3DScene {
   _triggerInteract(item) {
     if (this.campaign.busy || this.travelling || this.dialogueQueue) return;
     if (this.journey) return this.journey.leave();
+    if (this.defense.interact(item)) return;
     if (item.type === 'ride') return;
     if (item.type === 'station') return this._chooseTransit(item);
     if (item.type === 'crystalGate') {
@@ -2927,6 +2957,7 @@ export class HolyCapital3DScene {
   }
 
   _closeWardrobe() {
+    this.defense.showing=false;
     this.departures = null;
     if (!this.wardrobeModal?.classList.contains('hidden')) this._saveProgress();
     this.wardrobeModal?.classList.add('hidden');
@@ -2939,10 +2970,10 @@ export class HolyCapital3DScene {
    */
   _openAstralOrbModal() {
     if (!this.wardrobeModal || !this.wardrobeBody) return;
-    this.wardrobeTitle.textContent = '🔮 QUẢ CẦU PHA LÊ TRUNG TÂM — BẮN TIA PHÉP THUẬT ĐI 5 VƯƠNG QUỐC';
+    this.wardrobeTitle.textContent = 'ĐẠI CỔNG KHÔNG GIAN';
     this.wardrobeBody.innerHTML = `
       <p style="font-size:13px;color:#dbe4f8;margin-bottom:14px;line-height:1.5;">
-        Thay cho các cổng đứng cũ, hãy <strong>bắn tia phép thuật nguyên tố</strong> trực tiếp vào <b>Quả Cầu Pha Lê Trung Tâm Quảng Trường</b> để mở dòng dịch chuyển ánh sáng tới 1 trong 5 Đại Vương Quốc (100×):
+        Chọn một vương quốc để mở cổng. Khung cảnh vùng đất ấy sẽ hiện ra giữa các vòng ma thuật.
       </p>
       <div class="orb-beam-grid">
         ${ELEMENT_ORDER.map((id) => {
@@ -2950,12 +2981,17 @@ export class HolyCapital3DScene {
           const v = DARK_VILLAINS.find((d) => d.targetElementId === id);
           return `
             <button class="orb-beam-btn" data-orb-kingdom="${id}" style="--c:${el.color}">
-              <strong>⚡ Bắn Tia ${el.name} → ${el.kingdom.shortName}</strong>
+              <strong>✦ Mở cổng đến ${el.kingdom.shortName}</strong>
               <span>${el.kingdom.enName} • ${el.kingdom.landmark}</span>
               <span style="opacity:0.82;font-size:11px;">${v ? `Địch: ${v.icon} ${v.name}` : el.stoneName}</span>
             </button>
           `;
         }).join('')}
+        <button class="orb-beam-btn" data-orb-kingdom="${UMBRA_REALM_ID}" style="--c:${UMBRA_TELEPORT_DESTINATION.color}">
+          <strong>✦ Mở cổng đến Hắc Ám</strong>
+          <span>Umbra Dominion • Thung Lũng Xà Ảnh</span>
+          <span>Sáu lãnh chúa và sáu Thánh Thú trấn thành</span>
+        </button>
       </div>
     `;
     this.wardrobeModal.classList.remove('hidden');
@@ -2963,7 +2999,7 @@ export class HolyCapital3DScene {
       btn.addEventListener('click', () => {
         const kid = btn.dataset.orbKingdom;
         this._closeWardrobe();
-        this._fireBeamToAstralOrb(kid, true, 1.85);
+        this._begin3SecondTeleport(kid);
       });
     });
   }
@@ -2979,6 +3015,7 @@ export class HolyCapital3DScene {
     this.orbSpinBoost = 7.0;
 
     // Rotate hero smoothly to aim directly at the Central Orb (0, 7.4, 0) & frame camera cleanly!
+    if(doTravel)this.defense.destination=kingdomId;
     const angToOrb = Math.atan2(-this.playerPos.x, -this.playerPos.z);
     this.playerFacing = angToOrb;
     if (this.playerRig) this.playerRig.group.rotation.y = angToOrb;
@@ -3102,6 +3139,11 @@ export class HolyCapital3DScene {
     if (!el) return;
 
     this.teleportLock = true;
+    this.defense.destination=kingdomId;
+    if(this.playerPos.z< -8) {
+      this.camYaw=0;
+      this.camDist=20;
+    }
     this.teleportLevitation = 0;
     this.isSitting = false;
     this.isFlying = false;
@@ -3142,6 +3184,7 @@ export class HolyCapital3DScene {
       },
       onComplete: () => {
         this.teleportLock = false;
+        this.defense.destination=null;
         this.teleportLevitation = 0;
         this.orbSpinBoost = 1.0;
         if (this.astralOrbMesh?.material) {
@@ -3292,9 +3335,9 @@ export class HolyCapital3DScene {
     if(stall!==null){
       const selected=items.filter(it=>stall===0 ? ['rice','apple','meat','fish','potato'].includes(it.id)
         : stall===4 && ['lavender','rose','sunflower','tulip'].includes(it.id));
-      selected.push(...crafts.filter(it=>it.realm===this.currentRegion&&it.cat===stall));
+      selected.push(...crafts.filter(it=>(this.currentRegion==='capital'||it.realm===this.currentRegion)&&it.cat===stall));
       items.splice(0,items.length,...selected);
-      catMeta.title=cultures[this.currentRegion][0]+' • '+counters[stall];
+      catMeta.title=(cultures[this.currentRegion]?.[0]||'Chợ Thánh Đô')+' • '+counters[stall];
     }
     this.wardrobeTitle.textContent = catMeta.title;
     this.wardrobeBody.innerHTML = `
@@ -3648,6 +3691,7 @@ export class HolyCapital3DScene {
     if (!this.interior) this._updateWorldAnimations(dt, t);
     this._updatePlayer(dt, t);
     this._updateCamera(dt);
+    this.defense.camera(dt);
     this._updateVFX(dt);
     if (!this.interior) this.campaign.tick(t, dt);
     this._updateInteractables();
@@ -3679,6 +3723,7 @@ export class HolyCapital3DScene {
         ateMiracleFruit: this.canDive
       });
       if (this.currentRegion === UMBRA_REALM_ID) this.activeKingdom?.dusk?.(this, dt);
+      this.defense.update(dt,t);
       this.hudClockTimer += dt;
       if (this.hudClockTimer >= 0.4) {
         this.hudClockTimer = 0;
@@ -3812,6 +3857,7 @@ export class HolyCapital3DScene {
     const isNightRest = hr >= 21.5 || hr < 6.0;
     const isLunch = hr >= 11.5 && hr < 14.5;
     const isEveningFest = hr >= 18.0 && hr < 21.5;
+    const parade = this.defense.sim.festival>0;
 
     if (this.currentRegion === 'capital') for (const c of this.citizens) {
       let cx = 0;
@@ -3819,7 +3865,12 @@ export class HolyCapital3DScene {
       let facing = 0;
       let resting = false;
 
-      if (c.schedule && (isNightRest || isLunch || isEveningFest)) {
+      if (parade && c.role!=='guard') {
+        const a=c.phase+t*.17;
+        cx=Math.sin(a)*(25+c.phase%8);
+        cz=Math.cos(a)*(25+c.phase%8);
+        facing=a+Math.PI;
+      } else if (c.schedule && (isNightRest || isLunch || isEveningFest)) {
         const tgt = isNightRest ? c.schedule.home : isLunch ? c.schedule.eat : c.schedule.leisure;
         if (c.role === 'guard' && isNightRest) {
           // Royal Guards keep patrolling the Palace Gate at night!
@@ -3864,6 +3915,7 @@ export class HolyCapital3DScene {
       }
       c.rig.group.visible = this.playerPos.distanceToSquared(c.rig.group.position) < (this.isPhone ? 2500 : 10000);
       c.rig.group.rotation.y = facing;
+      if (!c.rig.group.visible) continue;
       if (resting) {
         c.rig.leftLeg.rotation.x = 0;
         c.rig.rightLeg.rotation.x = 0;
@@ -4098,7 +4150,7 @@ export class HolyCapital3DScene {
 
     // Use actual terrain under the character so dry cellars and canal bridges stay dry.
     const waterBed = this._getGroundHeight(this.playerPos.x, this.playerPos.z);
-    const inCanal = this.currentRegion === 'capital' && waterBed < 0 && this.playerPos.y < -0.25;
+    const inCanal = this.currentRegion === 'capital' && waterBed > -3 && waterBed < 0 && this.playerPos.y < -0.25;
     const inSea = this.currentRegion === 'thuy' && !this.isFlying && this.playerPos.y < 0.15 &&
       (waterBed < -0.25 || (oceanTransition && this.playerPos.y < -0.2));
     this.isSwimming = !this.isSitting && (inCanal || inSea);
@@ -4387,7 +4439,13 @@ export class HolyCapital3DScene {
     const target = this.playerPos.clone();
     target.y += 1.65;
     const lookTarget = target.clone();
+    if(!this.interior && this.currentRegion==='capital') {
+      const {x,z}=this.playerPos;
+      if(Math.hypot(x,z+264)<79)lookTarget.y+=Math.min(4.8,Math.hypot(x,z+264)*.1);
+      if(['light','wind','thunder'].some(id=>Math.hypot(x-stops[id][1],z-stops[id][3])<27))lookTarget.y+=2.5;
+    }
     if(this.activeKingdom && !this.isSwimming) lookTarget.y+=THREE.MathUtils.smoothstep(-this.camPitch,0,.14)*1.16;
+    if (this.activeKingdom?.sanctuaryPos?.distanceToSquared(this.playerPos)<950) lookTarget.y+=3.2;
     const cast = this.castView;
     const strength = cast ? Math.min(1, cast.age*5, (cast.duration-cast.age)*3) : 0;
     let yaw = this.camYaw, pitch = this.camPitch;
@@ -4431,6 +4489,12 @@ export class HolyCapital3DScene {
   }
 
   _updateCamera(dt) {
+    if(this.defense.destination && this.currentRegion==='capital' && this.teleportLock) {
+      const distance=Math.max(29,29/this.camera.aspect);
+      this.camera.position.lerp(new THREE.Vector3(3,11,-18-distance),Math.min(1,dt*7));
+      this.camera.lookAt(0,13,-18);
+      return;
+    }
     // The normal camera sees the floating disc almost edge-on. Frame it from
     // above in either camera mode so the near nodes cannot mask the far ones.
     if (this.holoMap?.active && !this.teleportLock && this.currentRegion === 'capital') {
@@ -4688,6 +4752,14 @@ export class HolyCapital3DScene {
         ctx.fill();
       });
 
+      for(const lane of this.defense.sim.lanes){
+        if(!lane.active) continue;
+        const {x,z}=lane.world(0,950);
+        ctx.fillStyle='#ff6a55';
+        ctx.beginPath();
+        ctx.arc(mid+x*.047,mid+z*.047,4.5,0,Math.PI*2);
+        ctx.fill();
+      }
       // Player Arrow
       const px = Math.max(14, Math.min(S - 14, mid + this.playerPos.x * scale));
       const pz = Math.max(14, Math.min(S - 14, mid + this.playerPos.z * scale));

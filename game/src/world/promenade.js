@@ -82,11 +82,16 @@ function findRoute(actor, world) {
 }
 
 export function moveNeighbours(actors, world, dt, t) {
+  const {x,z}=world.playerPos;
+  const restricted=world.currentRegion==='capital' ?
+    (Math.hypot(x,z)>895 && Math.hypot(x,z)<1100 && Math.min(Math.abs(x),Math.abs(z))<72) ||
+    (z < -170 && z > -440 && Math.abs(x)<230) || world.playerPos.y< -3 :
+    world.activeKingdom?.sanctuaryPos?.distanceToSquared(world.playerPos)<2400;
   for (const actor of actors) {
     const { rig, wings, index } = actor;
     const { group } = rig;
     if (actor.dust) actor.dust.cloud.visible = false;
-    if (world.journey) {
+    if (world.journey || restricted) {
       group.visible = false;
       actor.route = null;
       continue;

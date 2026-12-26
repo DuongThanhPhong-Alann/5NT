@@ -25,8 +25,13 @@ function validBag(value) {
   return value && typeof value === 'object' && !Array.isArray(value) &&
     Object.entries(value).every(([id,n]) => resources.includes(id) && count(n));
 }
+function validHonors(h) {
+  if (h === undefined) return true;
+  return h && ['xp','fame','trust','victories'].every(key=>count(h[key])) &&
+    count(h.rites,7) && count(h.bonds,31) && count(h.seals,15);
+}
 export function validSave(data) {
-  if (!data || ![1,2].includes(data.version) || !elements.includes(data.elementId) ||
+  if (!data || !validHonors(data.honors) || ![1,2].includes(data.version) || !elements.includes(data.elementId) ||
       typeof data.name !== 'string' || !data.name.trim() || data.name.length > 24 ||
       /[<>\x00-\x1f]/.test(data.name) || typeof data.alt !== 'boolean' ||
       !count(data.weaponTier,5) || data.weaponTier < 1 || !count(data.completed, data.version === 1 ? 20 : FINAL_STEP) ||

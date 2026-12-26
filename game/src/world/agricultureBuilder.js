@@ -22,6 +22,7 @@ export function buildFourCapitalCityGates({ wallStoneMat, marbleMat, roofMat, go
   const bannerMat = new THREE.MeshStandardMaterial({ color: 0x9e1b2c, roughness: 0.65, side: THREE.DoubleSide });
   const fireMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a });
 
+  const leaves=[];
   const gates = [
     { id: 'south', name: 'CỔNG THÀNH NAM', sub: 'Lối Vào Thánh Đô ↔ Đại Đồng Ruộng & Vườn Cây Ăn Trái', x: 0, z: 920, rotY: 0 },
     { id: 'north', name: 'CỔNG THÀNH BẮC', sub: 'Lối Vào Hoàng Cung ↔ Vành Đai Nông Trại Bắc', x: 0, z: -920, rotY: Math.PI },
@@ -111,6 +112,7 @@ export function buildFourCapitalCityGates({ wallStoneMat, marbleMat, roofMat, go
       });
       gateDoor.add(slab);
       g.add(gateDoor);
+      leaves.push({door:gateDoor,sign:dx<0?1:-1});
     });
 
     // 4. Huge Double-Sided Crisp Gatehouse Signboard visible from BOTH Farm & City sides!
@@ -125,7 +127,7 @@ export function buildFourCapitalCityGates({ wallStoneMat, marbleMat, roofMat, go
     group.add(g);
   });
 
-  return { group, colliders };
+  return { group, colliders, leaves };
 }
 
 /**
@@ -247,6 +249,7 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
       const fx = Math.cos(a) * fr;
       const fz = Math.sin(a) * fr;
       // Keep the 4 Cardinal Highways + Close-up South Showcase Corridor crisp & clear!
+      if (fr<1200 && Math.min(Math.abs(fx),Math.abs(fz))<110) continue;
       if (Math.abs(fx) < 32 || Math.abs(fz) < 32) continue;
       if (fz > 935 && fz < 1305 && Math.abs(fx) < 115) continue;
       const cropIdx = (Math.floor(i / 2) + ri * 3) % plantCatalog.length;
@@ -372,6 +375,13 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
     const plantCluster = new THREE.Group();
     plantCluster.position.y = 0.28;
     const plants = plantRows(ct, windTime, lowDetail, rand);
+    // Interleave rows so a short instance prefix still covers the whole plot.
+    // 107 is coprime with both the 13x68 and the mobile 8x48 plot sizes.
+    const matrices = plants.instanceMatrix.array, original = matrices.slice();
+    for(let i=0;i<plants.count;i++) {
+      const offset=(i*107 % plants.count)*16;
+      matrices.set(original.subarray(offset,offset+16),i*16);
+    }
     plantCluster.add(plants);
     stripGroup.add(plantCluster);
 
@@ -387,7 +397,8 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
 
     batchRigid(stripGroup, [plantCluster]);
     farmGroup.add(stripGroup);
-    zones.push({ group: plantCluster, x: bx, z: bz, radius: 43, maxDistance: lowDetail ? 64 : 145 });
+    zones.push({ group: plantCluster, x: bx, z: bz, radius: 43, maxDistance: lowDetail ? 64 : 145,
+      rows:plants, fullCount:plants.count });
     const cropRef = { ...ct, mesh: plantCluster, regrowTimer: 0 };
     harvestableCrops.push(cropRef);
     interactables.push({
@@ -436,6 +447,7 @@ export function buildMassiveRealisticFarmlands({ waterShaderMat, wallStoneMat, r
     const r = 965 + (t % 10) * 122;
     const tx = Math.cos(a) * r;
     const tz = Math.sin(a) * r;
+    if (Math.hypot(tx,tz)<1100 && Math.min(Math.abs(tx),Math.abs(tz))<73) continue;
     if (Math.abs(tx) < 34 || Math.abs(tz) < 34) continue;
     if (tz > 940 && tz < 1260 && Math.abs(tx) < 110) continue;
     orchardTrees.push({ x: tx, z: tz, fruitKind: t % 3 });

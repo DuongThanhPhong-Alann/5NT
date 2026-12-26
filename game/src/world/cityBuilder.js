@@ -27,8 +27,11 @@ import { buildWalkableVillageHouse3D } from './interiorProps3D.js';
  * Each major district has a glowing 3D District Waypoint Archway for instant intra-city travel!
  */
 export const CAPITAL_DISTRICT_GATES = [
+  { id:'mandala',name:'Ngũ Hành Thần Trận',icon:'✧',color:'#ffe5a6',pos:{x:13,z:-177} },
+  { id:'garrison',name:'Doanh Trại Hoàng Gia',icon:'⚔',color:'#ffc375',pos:{x:73,z:116} },
+  { id:'garden',name:'Vườn Thượng Uyển',icon:'❀',color:'#5efac5',pos:{x:-102,z:-174} },
   { id: 'plaza', name: 'Quảng Trường Quả Cầu Trung Tâm', icon: '🔮', color: '#f5c542', pos: { x: 0, z: 32 }, spawn: { x: 0, z: 22 } },
-  { id: 'royal', name: 'Khu Hoàng Gia (Hoàng Cung 20 Phòng)', icon: '👑', color: '#ffd166', pos: { x: 18, z: -64 }, spawn: { x: 0, z: -56 } },
+  { id: 'royal', name: 'Cổng Hoàng Cung Quang Minh', icon: '👑', color: '#ffd166', pos: { x: 18, z: -64 }, spawn: { x: 0, z: -56 } },
   { id: 'house', name: 'Khu Tư Dinh Nhân Vật Chính', icon: '🏡', color: '#34d399', pos: { x: 64, z: -22 }, spawn: { x: 76.4, z: -20.5 } },
   { id: 'market', name: 'Khu Chợ Đại Thương Mại (Cá • Nông Sản • Thịt)', icon: '🛒', color: '#fb923c', pos: { x: 132, z: -12 }, spawn: { x: 145, z: 0 } },
   { id: 'academy', name: 'Khu Trường Học — Học Viện Nguyên Tố', icon: '🎓', color: '#38bdf8', pos: { x: -224, z: 42 }, spawn: { x: -245, z: 44 } },
@@ -613,13 +616,18 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
   rings.forEach((ring, ri) => {
     for (let i = 0; i < ring.count; i++) {
       const a = (i / ring.count) * Math.PI * 2 + (ri % 2) * 0.08;
-      const r = ring.r + (rand() - 0.5) * 18;
+      const r = ring.r;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
 
       // Keep Highways, Royal Palace, Hero Villa, Market, Academy, Entertainment & Livestock Zones 100% CLEAR!
       if (Math.abs(x) < 22 || Math.abs(z) < 22) continue;
-      if (z < -52 && z > -182 && Math.abs(x) < 88) continue;
+      if (z < -58 && z > -348 && Math.abs(x) < 233) continue;
+      if (z > 59 && z < 195 && Math.abs(x)<151) continue;
+      if (z > 58 && Math.abs(x)<46) continue;
+      if (Math.abs(z)<100 && x>130 && x<290) continue;
+      if (Math.abs(x)<52 && z < -320 && z > -440) continue;
+      if (Math.hypot(x-112,z+26)<32 || Math.hypot(x+112,z-26)<32) continue;
       if (Math.hypot(x - 78, z + 34) < 32) continue;
       if (x > 130 && x < 280 && Math.abs(z) < 58) continue; // Grand Market District
       if (x < -170 && x > -315 && Math.abs(z) < 72) continue; // Academy District
@@ -630,7 +638,7 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
       const w = (10 + rand() * 5.5) * s;
       const h = (11 + rand() * 8.5) * s;
       const d = (9 + rand() * 4.8) * s;
-      const rotY = Math.atan2(-x, -z) + (rand() - 0.5) * 0.25;
+      const rotY = Math.atan2(-x, -z);
       housePositions.push({ x, z, w, h, d, rotY, style: i % 4, roof: (i + ri) % 4 });
       colliders.push({ x, z, r: Math.max(w, d) * 0.52, top: h + 5 });
     }
@@ -678,6 +686,7 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
   // =========================================================================
   const wallR = 920;
   const towerCount = 32;
+  let placed = 0;
   const segLen = 2 * wallR * Math.sin(Math.PI / towerCount) + 5;
   const towerIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(9, 11, 44, 12), wallStoneMat, towerCount);
   const towerRoofIM = new THREE.InstancedMesh(new THREE.ConeGeometry(12, 19, 12), roofMats[1], towerCount);
@@ -690,21 +699,25 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
-    towerIM.setMatrixAt(i, dummy.matrix);
+    if(i%8) towerIM.setMatrixAt(placed, dummy.matrix);
     dummy.position.set(Math.sin(a1) * wallR, 53, Math.cos(a1) * wallR);
     dummy.updateMatrix();
-    towerRoofIM.setMatrixAt(i, dummy.matrix);
+    if(i%8) towerRoofIM.setMatrixAt(placed++, dummy.matrix);
 
     // Keep 4 Cardinal Highway City Gate openings wide open so player walks straight out to the Farmlands!
-    const mx = Math.sin(midA) * wallR;
-    const mz = Math.cos(midA) * wallR;
-    if (Math.abs(mx) < 88 || Math.abs(mz) < 88) continue;
-    wallSegs.push({ mx, mz, midA });
+    const start = i%8 === 0 ? 22 : 0;
+    const end = (i+1)%8 === 0 ? 22 : 0;
+    const shift=(start-end)*.5;
+    const mx = Math.sin(midA)*wallR + Math.cos(midA)*shift;
+    const mz = Math.cos(midA)*wallR - Math.sin(midA)*shift;
+    wallSegs.push({ mx, mz, midA, scale:1-(start+end)/segLen });
   }
+  towerIM.count=towerRoofIM.count=placed;
   const wallIM = new THREE.InstancedMesh(new THREE.BoxGeometry(segLen, 26, 8), wallStoneMat, wallSegs.length);
   wallSegs.forEach((ws, idx) => {
     dummy.position.set(ws.mx, 13, ws.mz);
     dummy.rotation.set(0, ws.midA, 0);
+    dummy.scale.x=ws.scale;
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     wallIM.setMatrixAt(idx, dummy.matrix);
@@ -816,6 +829,8 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
       tx = Math.cos(a) * r;
       tz = Math.sin(a) * r;
     }
+    if (Math.abs(tx)<46) tx=tx<0?-49:49;
+    if (Math.abs(tz)<22) tz=tz<0?-26:26;
     dummy.position.set(tx, 3.1, tz);
     dummy.rotation.set(0, rand() * Math.PI, 0);
     dummy.scale.set(1, 1, 1);
@@ -1002,13 +1017,23 @@ export function buildSprawlingCapitalCity({ waterShaderMat, lowDetail = false })
     });
   });
 
-  return { cityGroup, homes: housePositions.map(({x,z,w,d}, style) => ({x,z,style,r:Math.max(w,d)*.52})), createFarms, colliders, barges, citizens, windmills, districtInteractables, streamingZones, harvestableCrops, doors, walkablePhysicsList };
+  return { cityGroup, gateLeaves:cityGates.leaves, homes: housePositions.map(({x,z,w,d}, style) => ({x,z,style,r:Math.max(w,d)*.52})), createFarms, colliders, barges, citizens, windmills, districtInteractables, streamingZones, harvestableCrops, doors, walkablePhysicsList };
 }
 
 export function getCapitalDistrictName(x, z) {
   const r = Math.hypot(x, z);
+  if (x > 142 && x < 267 && z > 45 && z < 82) return 'Khu Thương Mại • Phố kim hoàn';
+  if(Math.hypot(x,z+264)<99)return 'Thánh Địa Phép Thuật • Ngũ Hành Thần Trận';
+  if(Math.hypot(x,z+396)<41)return 'Phong Thần Điện';
+  if(Math.hypot(x-173,z+215)<42)return 'Lôi Thần Tháp';
+  if(Math.hypot(x+173,z+215)<42)return 'Thánh Điện Quang Minh';
+  if(Math.hypot(x-99,z-116)<45)return 'Doanh Trại Hoàng Gia';
+  if(Math.hypot(x+105,z+153)<42)return 'Vườn Thượng Uyển';
+  if(r>926 && r<1090 && Math.min(Math.abs(x),Math.abs(z))<36) return 'Tiền tuyến • Cổng '+(Math.abs(x)>36?(x>0?'Đông':'Tây'):(z>0?'Nam':'Bắc'));
+  if(Math.abs(x-99)<20 && Math.abs(z+118)<22)return 'Hoàng Cung • Biệt điện phía đông';
+  if(Math.abs(x+101)<20 && Math.abs(z+118)<22)return 'Hoàng Cung • Biệt điện phía tây';
   if (Math.hypot(x - 78, z + 34) < 22) return 'Tư Dinh Thánh Đô • Khu Biệt Phủ Nhân Vật Chính';
-  if (z < -56 && z > -182 && Math.abs(x) < 88) return 'Khu Hoàng Gia • Hoàng Cung Quang Minh (20 Phòng)';
+  if (z < -56 && z > -182 && Math.abs(x) < 88) return 'Khu Hoàng Gia • Hoàng Cung Quang Minh';
   if (r < 45) return 'Quảng Trường Quả Cầu Trung Tâm • Luminaria Plaza';
   if (r >= 45 && r <= 56) return 'Kênh Đào Nội Thành • Inner Canal';
   if (r > 925) return 'Khu Nông Nghiệp Xen Canh Ngoại Thành (1/3 Thánh Đô) • Farmlands';

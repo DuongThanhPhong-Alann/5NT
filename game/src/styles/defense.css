@@ -1,0 +1,134 @@
+.defense-status {
+  position: relative;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 168px;
+  gap: 3px;
+  padding: 9px 14px 11px;
+  border: 1px solid #ebce86a1;
+  border-radius: 8px;
+  background: linear-gradient(112deg, #081732ed, #183552de);
+  color: #ffe3a1;
+  box-shadow: 0 4px 16px #08153440;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.25;
+  cursor: pointer;
+  overflow: hidden;
+}
+.defense-status[hidden] {
+  display: none;
+}
+.defense-status span {
+  color: #daebff;
+  font-size: 12px;
+}
+.defense-status i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: #5fe6dc;
+}
+.defense-status:is([data-mode='alert'], [data-mode='siege'], [data-mode='critical']) {
+  border-color: #ffc583;
+  background: linear-gradient(120deg, #421936ed, #812a3cde);
+}
+.defense-status[data-mode='critical'] i {
+  background: #ff776a;
+}
+.defense-panel {
+  color: #d5e6ff;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.defense-panel h3,
+.defense-panel h4 {
+  color: #ffe3a3;
+  margin: 0;
+}
+.defense-panel h3 {
+  font-size: 20px;
+}
+.defense-panel h4 {
+  margin-top: 18px;
+}
+.defense-panel p {
+  margin: 5px 0 10px;
+}
+.defense-report {
+  padding: 16px 20px;
+  background: linear-gradient(112deg, #112d49, #203452);
+  border-radius: 12px;
+}
+.defense-report progress {
+  accent-color: #5be3d5;
+  height: 12px;
+  width: 100%;
+}
+.defense-report strong {
+  color: #f8d899;
+  font-size: 13px;
+}
+.defense-fronts,
+.defense-orders {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.defense-orders {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.defense-panel button {
+  font: inherit;
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  background: #19314d;
+  color: #fff0cc;
+  border: 1px solid #a9d2fc4a;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.defense-panel button small,
+.defense-panel button span {
+  color: #c0d8f6;
+  font-size: 12px;
+}
+.defense-panel .under-attack {
+  background: #692c3b;
+  border-color: #ffae71;
+}
+.defense-panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.defense-panel button:enabled:hover {
+  border-color: #ffe0a3;
+  background: #315580;
+}
+@media (max-width: 860px), (max-height: 600px) {
+  .defense-status {
+    min-width: 0;
+    max-width: 166px;
+    padding: 5px 7px 8px;
+    font-size: 10px;
+    gap: 1px;
+  }
+  .defense-status span {
+    font-size: 10px;
+  }
+  .defense-fronts {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .defense-panel {
+    font-size: 12px;
+  }
+  .defense-report {
+    padding: 10px;
+  }
+}

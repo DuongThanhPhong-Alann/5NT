@@ -1,4 +1,5 @@
 import { copyResident } from './costume.js';
+import { sanctuary, origins } from './sacredBeasts.js';
 import { vaultLevel, landforms, squares, mouth, groveStream, corridorGrid } from './realmPaths.js';
 import { buildCivilization } from './civilizations.js';
 import { staffWard } from './townLife.js';
@@ -44,6 +45,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   const waterways=[];
   const routes=[], corridors=corridorGrid(), shapeTerrain=landforms(kingdomId);
   const [sqX,sqZ]=squares[kingdomId];
+  const [,,,sx,sz]=origins.find(([id])=>id===kingdomId);
+  corridors.reserve(sx,sz,70);
   if(kingdomId!=='tho') corridors.reserve(sqX,sqZ,47);
   if(kingdomId==='tho')for(let i=0;i<7;i++)corridors.reserve(mouth.x,mouth.z-i*29,37);
   if(kingdomId==='moc')for(let i=0;i<12;i++)corridors.reserve(-225-i*54,-100,96);
@@ -2131,6 +2134,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     corridors,routes,waterShaderMat,animatedObjects,interactables});
   villagePhysicsList.push({physics:paths.data,offset:new THREE.Vector3()});
   waypoint('Cổng về Thánh Đô',0,kingdomId==='tho'?18:12);
+  const animateSanctuary=sanctuary(kingdomId,root,zones,getHeight,paths,interactables,waypoint);
   for(const point of waypoints) sites.push([point.x,point.z]);
   const homes=buildSettlements({id:kingdomId,root,zones,height:getHeight,locate,occupied:
     (x,z,r)=>occupied(x,z,r)||inDistrict(x,z,r),colliders,poiMarkers,rand,volcanoes:hoaVolcanoes,waterways});
@@ -2317,7 +2321,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
   return {
     root,
-    trackCover,community,routes,transit,
+    trackCover,community,routes,transit,animateSanctuary,
+    sanctuaryPos:interactables.find(it=>it.type==='bond').pos,
     vaultLevel:kingdomId==='tho'?vaultLevel:null,
     zones,
     getHeight,
