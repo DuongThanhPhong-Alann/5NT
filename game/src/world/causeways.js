@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { scenery } from './scenery.js';
+import { gradePass, mountainPass } from './realmPaths.js';
 
 // The same cross sections define the deck, parapets and walkable surface.
 // Interpolate only within the rotated ribbon so crossing underneath remains possible.
-export function buildCauseways(root, physics, height, id) {
+export function buildCauseways(root, physics, height, id, corridors, routes) {
   const pieces = scenery(root),
     { add, beam } = pieces.frame();
   const [stone, trim, light] = {
@@ -22,7 +23,9 @@ export function buildCauseways(root, physics, height, id) {
       colors.push(tint.r, tint.g, tint.b);
     }
   }
-  function connect(points, width, suspended = false) {
+  function connect(points, width, suspended = false, openings = []) {
+    routes.push({ points, width });
+    for (const [x, , z] of points) corridors.reserve(x, z, width * 0.6 + 4);
     let prev;
     for (let i = 0; i < points.length; i++) {
       const [x, y, z] = points[i],
@@ -44,7 +47,8 @@ export function buildCauseways(root, physics, height, id) {
             to = row[j].slice();
           from[1] += parapet;
           to[1] += parapet;
-          beam(from, to, suspended ? 0.13 : 0.43, trim);
+          if (openings.some((stop) => Math.abs(stop - i) <= 2)) continue;
+          beam(from, to, suspended ? 0.13 : 0.43, trim, id === 'kim' ? 'metal' : 'stone');
           if (i % 3 === 0) {
             beam(row[j], to, suspended ? 0.18 : 0.61, stone);
             add('gem', 'jewel', light, to[0], to[1] + 0.48, to[2], 0.54, 1, 0.54);
@@ -68,29 +72,17 @@ export function buildCauseways(root, physics, height, id) {
     const points = line.getSpacedPoints(sections).map(({ x, z }, i) => {
       const t = i / sections;
       let y = height(x, z) + 0.15 + Math.sin(Math.PI * t) * (suspended ? 3 : 10);
-      if (startHeight !== null) y = THREE.MathUtils.lerp(startHeight, y, THREE.MathUtils.smoothstep(t, 0, 0.15));
+      if (startHeight !== null)
+        y = THREE.MathUtils.lerp(startHeight, y, THREE.MathUtils.smoothstep(t, 0, 0.15));
       return [x, y, z];
     });
-    connect(points, width, suspended);
+    const grade = id === 'hoa' ? 1.23 : 0.52;
+    connect(gradePass(points, height, width, grade, id === 'hoa' ? 4 : 2.5), width, suspended);
   }
   if (id === 'kim') {
-    const top = height(0, -1580) + 31,
-      path = [];
-    for (let i = 0; i <= 700; i++) {
-      const t = i / 700,
-        a = t * Math.PI * 4,
-        r = 300 + t * 620,
-        x = Math.sin(a) * r,
-        z = -1580 + Math.cos(a) * r;
-      const ground = height(x, z);
-      path.push([
-        x,
-        THREE.MathUtils.lerp(top, ground + 24, THREE.MathUtils.smoothstep(t, 0, 0.19)) -
-          24 * THREE.MathUtils.smoothstep(t, 0.92, 1),
-        z
-      ]);
-    }
-    connect(path, 19);
+    const pass = mountainPass(height);
+    connect(pass.slice(0, 1001), 19, false, [0, 125, 375, 625, 875, 1000]);
+    connect(pass.slice(1000), 19, false, [0, 104]);
     road(
       [
         [-1560, -1040],
@@ -131,6 +123,8 @@ export function buildCauseways(root, physics, height, id) {
         [0, -1370],
         [0, -1160],
         [0, -660],
+        [0, -345],
+        [27, -232],
         [0, -160]
       ],
       28,

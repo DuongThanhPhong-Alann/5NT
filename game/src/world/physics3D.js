@@ -342,7 +342,9 @@ export class WorldPhysics3D {
   }) {
     const GRAVITY = 26.0;
     const dist = Math.hypot(dx, dz);
-    const steps = Math.max(1, Math.ceil(dist / 0.32));
+    // Keep vertical travel on the steepest graded deck under the 36 cm
+    // ledge threshold. Sample even the final substep before gravity.
+    const steps = Math.max(1, Math.ceil(dist / 0.25));
     const sx = dx / steps;
     const sz = dz / steps;
     let grounded = isGrounded;
@@ -371,7 +373,7 @@ export class WorldPhysics3D {
 
       // Follow walkable slopes at each substep. A sprint may cover several stair
       // treads per frame, even though each individual rise is within step height.
-      if (grounded && steps > 1) {
+      if (grounded && dist > 0) {
         const y = this.getSupportHeight(pos.x, pos.z, pos.y, getBaseTerrainY(pos.x, pos.z));
         const delta = y - pos.y;
         if (delta < -0.36) grounded = false;

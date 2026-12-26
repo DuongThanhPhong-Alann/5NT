@@ -49,6 +49,7 @@ const shapes = {
 };
 const finishes = {
   stone: { roughness: 0.92 },
+  glow: { basic: true },
   metal: { roughness: 0.31, metalness: 0.64 },
   jewel: { roughness: 0.14, metalness: 0.27, emissive: 0x29334b, flatShading: true },
   light: { roughness: 0.23, emissive: 0xffbb74, emissiveIntensity: 0.55 },
@@ -96,7 +97,8 @@ export function scenery(root, zones) {
     const tint = new THREE.Color();
     for (const { shape, finish, detail, items } of buckets.values()) {
       if (!geo.has(shape)) geo.set(shape, shapes[shape]());
-      if (!materials.has(finish)) materials.set(finish, new THREE.MeshStandardMaterial(finishes[finish]));
+      if (!materials.has(finish)) materials.set(finish, finishes[finish].basic
+        ? new THREE.MeshBasicMaterial() : new THREE.MeshStandardMaterial(finishes[finish]));
       const mesh = new THREE.InstancedMesh(geo.get(shape), materials.get(finish), items.length);
       items.forEach(([m, col], i) => {
         mesh.setMatrixAt(i, m);
@@ -105,7 +107,10 @@ export function scenery(root, zones) {
       mesh.castShadow = mesh.receiveShadow = true;
       root.add(mesh);
       if (detail && zones) splitInstances(mesh, 500, 420, zones);
-      else if (zones && items.length > 750) splitInstances(mesh, 1350, 1850, zones);
+      else if(zones && items.length>750){
+        const leaf=finish==='green', small=shape==='orb'||finish==='glow';
+        splitInstances(mesh,small?405:leaf?655:1200,small?680:leaf?1360:1760,zones);
+      }
     }
     buckets.clear();
   }

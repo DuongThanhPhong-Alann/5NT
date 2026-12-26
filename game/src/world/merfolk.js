@@ -16,6 +16,7 @@ const tailPalettes = [
   [0x065f46, 0x5eead4, 0xf0fdfa],
   [0x854d0e, 0xfacc15, 0xfffbeb],
   [0x164e63, 0x67e8f9, 0xf5d0fe],
+  [0x890d2a,0xff4031,0xffdfa5],
   [0x657a93,0xcbdfea,0xfff6ed], [0x1b588e,0x1dd2ab,0xf7a942]
 ];
 let scaleTexture;
@@ -54,8 +55,8 @@ function scales() {
 }
 
 export function buildMerfolk(elementId, female, style = 0, lightweight = false, outfit = null) {
-  const [deep, reef, pearl] = outfit ?? (style === 0 ? colors[elementId] : tailPalettes[(style - 1) % tailPalettes.length]);
-  const finStyle=style ? style%4 : {kim:'crystal',moc:'leaf',tho:'shell',thuy:'tide',hoa:'plume'}[elementId];
+  const [deep, reef, pearl] = style === 0 ? (outfit ?? colors[elementId]) : tailPalettes[(style - 1) % tailPalettes.length];
+  const finStyle=style ? ['crystal',0,'leaf',1,'tide',2,'shell',3,'plume'][style%9] : {kim:'crystal',moc:'leaf',tho:'shell',thuy:'tide',hoa:'plume'}[elementId];
   const variation=Math.sin(style*7.23);
   const group = new THREE.Group();
   group.name='merfolk';
@@ -103,6 +104,15 @@ export function buildMerfolk(elementId, female, style = 0, lightweight = false, 
       }
     }
     for(const side of [-1,1]) piece(new THREE.OctahedronGeometry(0.096,1),nacre,0,1.47,side*chest*0.82).scale.set(0.8,1.4,0.42);
+  }
+  if(style){
+    const rays=3+2*(style%3);
+    for(let i=0;i<rays;i++){
+      const a=(i/(rays-1)-.5)*2.46;
+      const jewel=piece(new THREE.OctahedronGeometry(.043),i%2?trim:nacre,.228*Math.sin(a),2.17+.055*Math.cos(a),.22*Math.cos(a));
+      jewel.scale.y=(female?2.3:1.45)+.82*Math.cos(6*a);jewel.rotation.z=-a*.5;
+    }
+    for(const s of [-1,1])piece(shell,nacre,s*.237,1.934,.03).scale.set(.022,.072,.025);
   }
   batchRigid(group);
 

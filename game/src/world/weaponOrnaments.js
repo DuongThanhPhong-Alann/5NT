@@ -85,32 +85,6 @@ export function ornamentWeapon(g, kind, gold, lit, forged) {
     }
     jewel(ink, 0, 0.348, 0, 0.131, 1.14);
     for (const z of [-1, 1]) jewel(pearl, 0, 0.267, z * 0.124, 0.049, 1.18);
-  } else if (kind === 'staff') {
-    // Stag antlers encircle a budding tree.
-    for (const s of [-1, 1]) {
-      stroke(
-        gold,
-        0.023,
-        [s * 0.022, 1.33, 0],
-        [s * 0.2, 1.65, 0.017],
-        [s * 0.401, 2.03, 0],
-        [s * 0.372, 2.245, 0]
-      );
-      point(gold, [s * 0.372, 2.235, 0], [s * 0.2, 2.52, 0], 0.024);
-      for (let i = 0; i < 3; i++) {
-        const x = s * (0.203 + i * 0.088),
-          y = 1.69 + i * 0.204;
-        point(gold, [x, y, 0], [x + s * (0.17 - i * 0.034), y + 0.23, 0], 0.022);
-        plume(leaf, x, y, 0, -s * (1.09 - i * 0.24), 0.249, 0.059, -s * 0.018);
-      }
-      stroke(gold, 0.006, [s * 0.398, 2, 0], [s * 0.435, 1.83, 0], [s * 0.421, 1.63, 0]);
-      jewel(lit, s * 0.421, 1.57, 0, 0.039);
-    }
-    for (let j = 0; j < 8; j++) {
-      const a = (j * Math.PI) / 4;
-      jewel(j % 2 ? lit : pearl, Math.sin(a) * 0.254, 2.02 + Math.cos(a) * 0.254, 0, 0.03).rotation.z = -a;
-    }
-    jewel(lit, 0, 2.38, 0, 0.072, 1.9);
   } else if (kind === 'trident') {
     // Sea dragon whiskers, swept fins and an opalescent pearl setting.
     for (const s of [-1, 1]) {

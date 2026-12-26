@@ -1,3 +1,4 @@
+import { shoals, flippers } from './shoals.js';
 import * as THREE from 'three';
 import { batchRigid } from '../graphics/sceneTools.js';
 import { islands, spring } from './realmLayout.js';
@@ -113,12 +114,24 @@ function swimmer([name, color, size, depth], kind) {
   }
   for (let s of [-1, 1]) {
     oval(mesh, eye, s * wide * 0.67, depth * 0.19, 0.711, 0.047, 0.056, 0.06);
-    if (kind === 5 || kind === 13)
-      oval(mesh, skin, s * wide * 1.4, 0, 0.08, kind === 5 ? 1.35 : 0.6, 0.078, 0.55).rotation.y = s * 0.51;
-    else if (kind === 14) {
+    if ([5, 9, 11, 13].includes(kind)) {
+      if (kind === 13) {
+        oval(mesh, skin, s * 0.48, -0.04, -0.68, 0.17, 0.08, 0.38).rotation.y = -s * 0.61;
+        oval(mesh, skin, 0, 0.04, 1, 0.23, 0.19, 0.32);
+        oval(mesh, eye, s * 0.147, 0.098, 1.21, 0.045, 0.053, 0.04);
+      }
+      if (kind === 9)
+        for (let k = 0; k < 6; k++)
+          oval(mesh, pale, s * (0.025 + k * 0.027), -0.26 + 0.002 * k * k, 0.24, 0.009, 0.027, 0.514);
+      if (kind === 11)
+        for (let k = 0; k < 5; k++)
+          oval(mesh, eye, s * 0.232, 0, 0.12 - k * 0.065, 0.012, 0.108, 0.013, 0.27);
+      if (kind === 5) oval(mesh, skin, s * 0.17, 0.02, 0.88, 0.067, 0.06, 0.29).rotation.y = s * 0.17;
+    } else if (kind === 14) {
       for (let n = 0; n < 4; n++) oval(mesh, skin, s * 0.074 * n, 0, -1.18, 0.056, 0.037, 0.59, n * 0.12);
     } else oval(mesh, skin, s * wide, 0.012, -0.14, 0.37, 0.056, 0.18).rotation.y = s * 0.61;
-    if (kind <= 4) oval(mesh, kind === 1 ? eye : pale, 0, 0, s * 0.35, wide * 0.96, depth * 0.99, 0.105, s * 0.12);
+    if (kind <= 4)
+      oval(mesh, kind === 1 ? eye : pale, 0, 0, s * 0.35, wide * 0.96, depth * 0.99, 0.105, s * 0.12);
   }
   if (kind === 8 || kind === 10 || kind === 13)
     oval(mesh, skin, 0, -0.02, 1.04, 0.112, 0.085, kind === 8 ? 0.87 : 0.37);
@@ -136,11 +149,30 @@ function swimmer([name, color, size, depth], kind) {
       }
     }
   }
+  if (kind === 13) {
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.4,
+        r = Math.sqrt(i / 14) * 0.82;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.157, 0.188, 0.065, 6), i % 2 ? skin : pale);
+      m.position.set(0.66 * r * Math.cos(a), depth * Math.sqrt(1 - r * r), r * Math.sin(a));
+      m.rotation.set(0.53 * m.position.z, a, -0.84 * m.position.x, 'ZXY');
+      mesh.add(m);
+    }
+  }
+  if ([5, 9, 12].includes(kind)) {
+    const glow = new THREE.MeshBasicMaterial({ color: 0x7cffff });
+    for (let i = 0; i < 26; i++) {
+      const z = 0.8 - (i % 13) * 0.124,
+        r = Math.sqrt(1 - z * z);
+      oval(mesh, glow, (i < 13 ? 1 : -1) * wide * 0.83 * r, depth * 0.6 * r, z, 0.019, 0.023, 0.031);
+    }
+  }
   mesh.name = name;
   batchRigid(mesh);
   mesh.add(batchRigid(tail));
   mesh.scale.setScalar(size);
-  return { mesh, tail, vertical: kind === 9 || kind === 10 };
+  const fins = [5, 9, 11, 13].includes(kind) ? flippers(mesh, kind, skin) : [];
+  return { mesh, tail, fins, vertical: kind === 9 || kind === 10 };
 }
 
 // One draw for sparse bubble trails, with a soft rim and a glint facing the sun.
@@ -188,7 +220,18 @@ function bubbles(root, height, time) {
   root.add(new THREE.Points(geo, shader));
 }
 
-export function buildReef(root, height, animatedObjects, fish, rand, compact) {
+export function buildReef(root, height, animatedObjects, fish, rand, compact, corridors, zones) {
+  shoals(root, animatedObjects, compact, zones);
+  for (const [kind, cx, cz, y, r, s] of [
+    [9, 13, -650, -194, 44, 23],
+    [5, -11, -566, -174, 41, 9],
+    [11, 73, -694, -190, 62, 6]
+  ]) {
+    const animal = swimmer(fishTypes[kind], kind);
+    animal.mesh.scale.setScalar(s);
+    root.add(animal.mesh);
+    fish.push({ ...animal, cx, cz, y, r, phase: kind, speed: 5 / r });
+  }
   for (let i = 0; i < (compact ? 35 : 83); i++) {
     const kind = i % fishTypes.length,
       animal = swimmer(fishTypes[kind], kind);
@@ -221,6 +264,7 @@ export function buildReef(root, height, animatedObjects, fish, rand, compact) {
       y = height(x, z);
     const col = coral[i % 7],
       r = rand() * 2.7 + 0.47;
+    if (corridors.contains(x, z, 6)) continue;
     if (i % 11 === 0) {
       // Cucumber with a line of tubercles in the reef sand.
       for (let j = -4; j <= 4; j++) {
@@ -249,7 +293,11 @@ export function buildReef(root, height, animatedObjects, fish, rand, compact) {
       }
     } else
       for (let j = -3; j <= 3; j++) {
-        const tip = [x + Math.sin(j * 0.45) * r, y + (1 + Math.cos(j * 0.45)) * r, z + Math.sin(j) * r * 0.26];
+        const tip = [
+          x + Math.sin(j * 0.45) * r,
+          y + (1 + Math.cos(j * 0.45)) * r,
+          z + Math.sin(j) * r * 0.26
+        ];
         beam([x, y, z], tip, 0.11 * r, col);
         add('orb', 'jewel', col, ...tip, r * 0.19, r * 0.27, r * 0.17);
       }

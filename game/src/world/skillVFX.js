@@ -722,7 +722,7 @@ function createHydroTrident(scale = 1.0) {
 }
 
 // The same articulated sea serpent swims with the twin currents and rides the tidal wave.
-function createSculptedWaterDragon(scale) {
+function createSculptedWaterDragon(scale,rank=1) {
   const g = new THREE.Group(), head = new THREE.Group(), lower = new THREE.Group();
   g.scale.setScalar(scale);
   const sapphire = new THREE.MeshStandardMaterial({color:0x064498,emissive:0x041d41,metalness:0.38,roughness:0.26});
@@ -765,6 +765,22 @@ function createSculptedWaterDragon(scale) {
     whisker(head,horn,[v(s*0.36,0.53,-0.34),v(s*0.55,0.79,-0.51),v(s*0.59,0.95,-0.76)],0.064);
     whisker(head,pearl,[v(s*0.24,-0.051,0.84),v(s*0.82,-0.26,0.77),v(s*1.06,0.13,0.03),v(s*1.32,0.1,-0.63)],0.032);
   }
+  // The tide king carries a branching ice diadem and paired swept gill fans.
+  g.userData.rank=rank;
+  g.name=['','Ấu Long','Thủy Long','Hải Vương Leviathan'][rank];
+  for(const s of [-1,1]){
+    for(let j=0;j<rank;j++){
+      const base=v(.23*s,.26,-.12-j*.12),tip=v(s*(.54+j*.28),.91-.12*j,-.52-j*.25);
+      whisker(head,j%2?horn:pearl,[base,v(s*.36,.55,-.34),tip],.083);
+      const jewel=new THREE.Mesh(new THREE.OctahedronGeometry(.091),teal);
+      jewel.position.copy(tip);jewel.scale.y=1.67;head.add(jewel);
+    }
+    for(let j=0;j<rank*3;j++){
+      const a=j*.33;
+      const fin=part(head,j%2?teal:pearl,s*(.45+.08*j),.31-.083*j,-.49,.084,.18,.46+.057*j);
+      fin.rotation.set(.6*Math.cos(a),-s*(.4+a*.32),s*.57);
+    }
+  }
   batchRigid(head);
   head.add(lower);
   g.add(head);
@@ -776,6 +792,8 @@ function createSculptedWaterDragon(scale) {
     piece.frustumCulled=false;
     g.add(piece);
   }
+  const web=new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),teal,n);
+  web.frustumCulled=false;g.add(web);
   const joint=new THREE.Object3D();
   g.userData.swim = t => {
     head.rotation.y=0.24*Math.sin(t);
@@ -799,9 +817,16 @@ function createSculptedWaterDragon(scale) {
         joint.rotation.x=-0.79;
         joint.updateMatrix();
         fins.setMatrixAt(i/2,joint.matrix);
+        for(const s of [-1,1]){
+          const spread=(.94+.47*rank)*r+.035+.31*u**9;
+          joint.position.set(x+s*spread*.76,y+.078,-5.68*u-.26);
+          joint.scale.set(.088,spread,.157);
+          joint.rotation.set(-.63,s*.18,-s*(1.23+.27*Math.sin(a)));
+          joint.updateMatrix();web.setMatrixAt(i+(s>0?1:0),joint.matrix);
+        }
       }
     }
-    joints.instanceMatrix.needsUpdate=plates.instanceMatrix.needsUpdate=fins.instanceMatrix.needsUpdate=true;
+    web.instanceMatrix.needsUpdate=joints.instanceMatrix.needsUpdate=plates.instanceMatrix.needsUpdate=fins.instanceMatrix.needsUpdate=true;
   };
   g.userData.swim(0);
   return g;
@@ -999,7 +1024,7 @@ function castFragments(addEffect, element, idx, origin, forward) {
   });
 }
 
-export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, playerPos, playerFacing, travelDistance, groundAt, focus }) {
+export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, playerPos, playerFacing, travelDistance, groundAt, focus,weaponTier=5 }) {
   const assets = getVFXAssets();
   const fwd = new THREE.Vector3(Math.sin(playerFacing), 0, Math.cos(playerFacing));
   const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
@@ -1010,8 +1035,9 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
     vfxEffects.push({ mesh, age: 0, maxAge, update });
   };
 
-  if (skillIdx === 3 && ['kim', 'moc', 'tho'].includes(element.id)) {
-    summonGuardian(addEffect, element.id, playerPos, playerFacing, groundAt);
+  const rank=skillIdx===4?3:skillIdx===3?(weaponTier>=4?2:1):1;
+  if (skillIdx>=3 && ['kim', 'moc', 'tho'].includes(element.id)) {
+    summonGuardian(addEffect, element.id, playerPos, playerFacing, groundAt,rank);
   }
   castFragments(addEffect, element, skillIdx, origin, fwd);
 
@@ -1630,6 +1656,17 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       addRuneGround(playerPos, 'thuy', 5.2, 1.85);
       const geyserMat = createFluidWaterShader();
       impact(0,0.1,6.3,'water');
+      const current=createSculptedWaterDragon(1.42,rank);
+      addEffect(current,2.15,(dt,t,life)=>{
+        const u=t/life,a=playerFacing+u*6.28;
+        current.userData.swim(t*7);
+        current.position.copy(playerPos).addScaledVector(fwd,4);
+        current.position.x+=3.2*Math.sin(a);
+        current.position.z+=3.2*Math.cos(a);
+        current.position.y+=1.34+4.6*Math.sin(Math.PI*u);
+        current.rotation.set(-.45*Math.cos(Math.PI*u),a+1.57,.24,'YXZ');
+        current.scale.setScalar((1+.3*rank)*Math.min(1,u*6,(1-u)*5));
+      });
       const geyser = new THREE.Group();
       geyser.position.copy(playerPos);
 
@@ -1673,7 +1710,7 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
       wallBody.position.set(0, 0.1, 0.5);
       tsunami.add(wallBody);
 
-      const leviathan = createSculptedWaterDragon(2.25);
+      const leviathan = createSculptedWaterDragon(2.25,3);
       leviathan.position.set(0, 6.8, 3.6);
       leviathan.rotation.x = 0.32;
       tsunami.add(leviathan);
@@ -1820,9 +1857,10 @@ export function spawnBespokeSkillVFX({ scene, vfxEffects, element, skillIdx, pla
         beamGroup.rotation.z += dt * 4.5;
       });
     } else if (skillIdx === 3) {
-      sendPhoenix(addEffect, playerPos, playerFacing, groundAt);
+      sendPhoenix(addEffect, playerPos, playerFacing, groundAt,rank);
     } else {
       // [R] Ngũ Hỏa Sơn Phun Trào: five sculpted volcanoes erupt with fire columns and 18 magma bombs.
+      sendPhoenix(addEffect,playerPos,playerFacing,groundAt,rank);
       impact(8.5,0.42,9,'fire');
       const epicenter = playerPos.clone().addScaledVector(fwd, 8.5);
       if (groundAt) epicenter.y=groundAt(epicenter.x,epicenter.z);

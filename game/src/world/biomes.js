@@ -45,7 +45,7 @@ function pine(rand) {
   return coloredGeometry(points, colors);
 }
 
-function groundCover({ id, root, height, homes, animatedObjects }) {
+function groundCover({ id, root, height, homes, animatedObjects,corridors }) {
   const points = [],
     colors = [];
   for (let i = 0; i < 11; i++) {
@@ -133,7 +133,7 @@ function groundCover({ id, root, height, homes, animatedObjects }) {
             z = 12 * (b + rand());
           const patch = Math.sin(0.82 * x + Math.sin(0.6 * z)) + Math.sin(z * 0.73 + x * 0.34);
           if (
-            patch < -0.4 ||
+            patch < -0.4 || corridors.contains(x,z) ||
             (z < 30 && z > -159 && Math.abs(x - 1.8 * Math.sin((z - 12) * 0.052)) < 3.35) ||
             close.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < 190) ||
             (Math.abs(x - 44) < 17 && Math.abs(z + 8) < 16)
@@ -262,6 +262,7 @@ export function populateBiomes(ctx) {
         y = height(x, z);
       const district = locate(x, z),
         h = 18 + rand() ** 2 * 125;
+      if(ctx.corridors.contains(x,z,h))continue;
       if ((alpine && Math.hypot(x, z + 1580) < 1000) || (r < 2300 && (fire || occupied(x, z, 45)))) continue;
       if (grove || (fire && district === 3) || (id === 'tho' && district === 2)) {
         if (grove && district === 2) {
@@ -283,6 +284,7 @@ export function populateBiomes(ctx) {
         const x = (i % 2 ? 1 : -1) * (125 + rand() * 870),
           z = -205 - rand() * 963,
           h = 32 + rand() ** 2 * 208;
+        if(ctx.corridors.contains(x,z,h*.77))continue;
         add(
           'rock',
           'stone',
@@ -339,6 +341,15 @@ export function populateBiomes(ctx) {
               -q * 0.38
             );
       }
+    }
+  }
+  if(grove){
+    // Cluster the middle canopy, leaving gaps along streams and trails.
+    for(let i=0;i<(compactDevice?1050:2370);i++){
+      const a=2.4*i,r=176+1850*rand(),x=r*Math.cos(a),z=r*Math.sin(a);
+      if(Math.hypot(x,z+350)<245 || Math.hypot(x-1450,z-1450)<737 || Math.hypot(x-1320,z+1250)<743 || occupied(x,z,10))continue;
+      if(ctx.waterways.some(([u,v,w])=>(x-u)**2+(z-v)**2<(w+4)**2))continue;
+      tree(x,z,9+rand()**2*55);
     }
   }
   if (conifers.length) {

@@ -1,4 +1,5 @@
 import { realmRadius, FLIGHT_LIMIT } from '../world/realmLayout.js';
+import { crafts } from '../data/localGoods.js';
 // The whole party shares the campaign. Weapon ownership follows the completed
 // story step, so inventory copies cannot grant extra stones or weapons.
 import { FIRE_QUESTS } from '../data/fireQuests.js';
@@ -17,7 +18,7 @@ export function upgradeSave(save) {
 const elements = ['kim','moc','thuy','hoa','tho'];
 const resources = ['rice','carrot','radish','potato','tomato','cucumber','pumpkin',
   'watermelon','strawberry','grape','apple','orange','peach','sunflower','lavender',
-  'rose','tulip','fish','meat'];
+  'rose','tulip','fish','meat',...crafts.map(it=>it.id)];
 const count = (n, max = 1e9) => Number.isSafeInteger(n) && n >= 0 && n <= max;
 function validBag(value) {
   return value && typeof value === 'object' && !Array.isArray(value) &&

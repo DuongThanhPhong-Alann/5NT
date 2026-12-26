@@ -1,3 +1,4 @@
+import { treeRelic, inlay, awaken } from './relics.js';
 import { ornamentWeapon } from './weaponOrnaments.js';
 import { batchRigid, compactDevice } from '../graphics/sceneTools.js';
 import { makeJewel } from './characterDetails.js';
@@ -62,10 +63,12 @@ export function buildStoryCharacter(options) {
  * Builds ARTISAN GENSHIN-STYLE SCULPTED 3D WEAPONS (Damascus Etched Metal, Curved Bezier Silhouettes,
  * Layered Filigree, Glowing Fresnel Energy Sheaths & Subtle Dark Anime Ink Outlines — ZERO blocky look!)
  */
-export function buildDetailedWeapon3D(element, { fireStone = true } = {}) {
+export function buildDetailedWeapon3D(element, { fireStone = true, tier=5 } = {}) {
   const g = new THREE.Group();
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5c873, roughness: .23, metalness: .66, emissive:0x8a5529,emissiveIntensity:.29 });
+  if(element.weaponClass==='staff')return treeRelic(g,tier,goldMat);
   const damascusTex = createWeaponDamascusTexture(
-    element.weaponClass === 'staff' ? 0x5c3e26 : element.weaponClass === 'hammer' ? 0x6b4728 : 0x26242c,
+    element.weaponClass === 'hammer' ? 0x6b4728 : 0x26242c,
     element.colorHex
   );
   const gemMat = new THREE.MeshPhysicalMaterial({
@@ -85,14 +88,15 @@ export function buildDetailedWeapon3D(element, { fireStone = true } = {}) {
     depthWrite: false,
     side: THREE.DoubleSide
   });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf2c95e, roughness: 0.18, metalness: 0.94 });
+
   const darkMetal = new THREE.MeshStandardMaterial({
     map: damascusTex,
     roughness: 0.28,
     metalness: 0.82
   });
 
-  ornamentWeapon(g, element.weaponClass, goldMat, gemMat, fireStone);
+  if(tier>=3)ornamentWeapon(g, element.weaponClass, goldMat, gemMat, fireStone);
+  inlay(g,element.id,tier,goldMat,gemMat);
   if (element.weaponClass === 'sword') {
     // 1. KIM THẠCH VƯƠNG THẦN KIẾM — Forged Damascus Rune Greatsword + Sweeping Winged Crossguard + Orbiting Runestones!
     const gripProfile = [
@@ -182,80 +186,6 @@ export function buildDetailedWeapon3D(element, { fireStone = true } = {}) {
       shard.rotation.z = Math.cos(a) * 0.22;
       g.add(shard);
     }
-  } else if (element.weaponClass === 'staff') {
-    // 2. THẾ GIỚI THỤ THÁNH TRƯỢNG — Sculpted Twisted Ancient World-Tree Wood + Blooming Lotus Crown + Emerald Spirit Heart!
-    const woodMat = createAnimeMaterial({ color: 0x7c5334, map: damascusTex, rimColor: 0x4ade80, rimStrength: 0.4 });
-    const leafMat = createAnimeMaterial({
-      color: 0x34d399,
-      emissive: 0x15803d,
-      emissiveIntensity: 0.65,
-      rimColor: 0xecfccb,
-      rimStrength: 0.65,
-      side: THREE.DoubleSide
-    });
-
-    for (let h = 0; h < 2; h++) {
-      const pts = [];
-      for (let s = 0; s <= 22; s++) {
-        const u = s / 22;
-        const a = u * Math.PI * 4.0 + h * Math.PI;
-        const r = 0.028 * Math.sin(u * Math.PI) + 0.006;
-        pts.push(new THREE.Vector3(Math.cos(a) * r, -0.32 + u * 2.02, Math.sin(a) * r));
-      }
-      const vine = new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, h === 0 ? 0.032 : 0.019, 10, false),
-        h === 0 ? woodMat : goldMat
-      );
-      addAnimeOutline(vine, 0.0045);
-      g.add(vine);
-    }
-
-    // Sweeping Curved Golden-Branch Crescent Crown framing the Floating Emerald Heart!
-    [-1, 1].forEach((side) => {
-      const arcCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 1.64, 0),
-        new THREE.Vector3(side * 0.26, 1.76, 0.05),
-        new THREE.Vector3(side * 0.34, 2.04, -0.02),
-        new THREE.Vector3(side * 0.14, 2.28, 0.03),
-        new THREE.Vector3(0, 2.40, 0)
-      ]);
-      const branch = new THREE.Mesh(new THREE.TubeGeometry(arcCurve, 30, 0.028, 10, false), goldMat);
-      addAnimeOutline(branch, 0.0045);
-      g.add(branch);
-
-      for (let l = 0; l < 4; l++) {
-        const leafShape = new THREE.Shape();
-        leafShape.moveTo(0, 0);
-        leafShape.bezierCurveTo(0.07, 0.05, 0.08, 0.14, 0, 0.20);
-        leafShape.bezierCurveTo(-0.08, 0.14, -0.07, 0.05, 0, 0);
-        const leafGeo = new THREE.ExtrudeGeometry(leafShape, { depth: 0.009, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004 });
-        const leaf = new THREE.Mesh(leafGeo, l % 2 === 0 ? leafMat : goldMat);
-        leaf.position.set(side * (0.20 + l * 0.055), 1.78 + l * 0.15, (l % 2 - 0.5) * 0.03);
-        leaf.rotation.z = -side * (0.55 + l * 0.24);
-        g.add(leaf);
-      }
-
-      // Hanging glowing silk spirit ribbon
-      const rib = createTaperedCurvedStrand(
-        [
-          new THREE.Vector3(side * 0.12, 1.66, 0),
-          new THREE.Vector3(side * 0.20, 1.42, 0.06),
-          new THREE.Vector3(side * 0.15, 1.18, -0.02)
-        ],
-        0.022, 0.018, 0.003, 12, 6, 0.35
-      );
-      g.add(new THREE.Mesh(rib, leafMat));
-    });
-
-    // Blooming glowing halo ring + faceted emerald crystal core!
-    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.012, 8, 32), gemMat);
-    haloRing.position.y = 2.02;
-    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 1), gemMat);
-    crystal.scale.set(0.75, 1.55, 0.75);
-    crystal.position.y = 2.02;
-    const aura = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 14), auraMat);
-    aura.position.y = 2.02;
-    g.add(haloRing, crystal, aura);
   } else if (element.weaponClass === 'trident') {
     // 3. HẢI VƯƠNG LEVIATHAN THẦN ĐINH BA — Sculpted Spiral Coral-Gold Polearm + Surging Triple Wave-Crest Tines!
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.040, 2.05, 18), goldMat);
@@ -347,7 +277,7 @@ export function buildDetailedWeapon3D(element, { fireStone = true } = {}) {
       const setting = new THREE.Mesh(new THREE.TorusGeometry(0.11,0.022,6,20),goldMat);
       setting.position.x = 0.12;
       g.add(grip, string, setting);
-      return batchRigid(g);
+      return awaken(batchRigid(g),element.id,tier);
     }
     // 4. NGŨ HỎA SƠN THÁI DƯƠNG THẦN CUNG — Sculpted Recurve Phoenix-Wing Warbow + Flaming Solar Arrow!
     const lavaGlow = new THREE.MeshStandardMaterial({ color: 0xff8c00, emissive: 0xff3b00, emissiveIntensity: 1.6, roughness: 0.16 });
@@ -399,7 +329,9 @@ export function buildDetailedWeapon3D(element, { fireStone = true } = {}) {
     arrowAura.scale.set(2.2, 0.8, 0.8);
     arrowAura.position.set(0.86, 0, 0);
     g.add(coreRuby, coreRing, flameString, solarArrow, arrowTip, arrowAura);
-    return batchRigid(g, [coreRuby]);
+    const handle=new THREE.Mesh(new THREE.CylinderGeometry(.046,.046,.29,10),darkMetal);
+    g.add(handle);
+    return awaken(batchRigid(g, [coreRuby]),element.id,tier);
   } else if (element.weaponClass === 'hammer') {
     // 5. ĐẤT MẸ THÁI CỔ THẦN CHÙY — Sculpted Carved Sandstone & Bronze Relic Warhammer + Glowing Earth Cracks & Oasis Sashes!
     const shaftPts = [
@@ -474,5 +406,5 @@ export function buildDetailedWeapon3D(element, { fireStone = true } = {}) {
     });
   }
 
-  return batchRigid(g);
+  return awaken(batchRigid(g),element.id,tier);
 }

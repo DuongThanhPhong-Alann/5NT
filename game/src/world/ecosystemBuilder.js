@@ -1,6 +1,6 @@
 import { mammal, birdWing } from './wildlife.js';
 import * as THREE from 'three';
-import { compactDevice } from '../graphics/sceneTools.js';
+import { compactDevice, batchRigid } from '../graphics/sceneTools.js';
 
 /**
  * ITEM 16: LIVING ECOSYSTEM BUILDER (Animated Wildlife, Magical Creatures & Signature Flora!)
@@ -295,8 +295,19 @@ function createOctopus(color) {
     eye.position.set(side * 0.36, 0.94, 0.63);
     const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), pupilMat);
     pupil.position.set(side * 0.36, 0.94, 0.75);
+    pupil.scale.set(1.41, 0.48, 0.86);
+    eye.position.z -= 0.1;
+    pupil.position.z -= 0.1;
     group.add(eye, pupil);
   }
+  const spots = new THREE.MeshStandardMaterial({color:0xffb19b, roughness:.27});
+  for(let i=0;i<28;i++) {
+    const a=i*2.4, t=.34+(i%7)*.195;
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(.053,7,5),spots);
+    dot.position.set(.58*Math.sin(t)*Math.cos(a),1+.79*Math.cos(t),.61*Math.sin(t)*Math.sin(a));
+    group.add(dot);
+  }
+  batchRigid(group);
   const tentacles = [];
   for (let i = 0; i < 8; i++) {
     const angle = (i / 8) * Math.PI * 2;
@@ -304,10 +315,31 @@ function createOctopus(color) {
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(Math.cos(angle) * 0.24, 0.54, Math.sin(angle) * 0.24),
       new THREE.Vector3(Math.cos(angle) * 0.66, 0.24, Math.sin(angle) * 0.66),
-      new THREE.Vector3(Math.cos(angle) * reach, 0.11 + (i % 2) * 0.08, Math.sin(angle) * reach)
+      new THREE.Vector3(Math.cos(angle) * reach, .13, Math.sin(angle) * reach),
+      new THREE.Vector3(Math.cos(angle+.18) * (reach+.25), .24+.13*(i%2), Math.sin(angle+.18) * (reach+.25)),
+      new THREE.Vector3(Math.cos(angle+.31) * reach, .33+.16*(i%2), Math.sin(angle+.31) * reach)
     ]);
-    const tentacle = new THREE.Mesh(new THREE.TubeGeometry(curve, 9, 0.105 - (i % 2) * 0.015, 6, false), mat);
-    tentacle.rotation.y = angle * 0.06;
+    const tentacle = new THREE.Group();
+    const tube = new THREE.TubeGeometry(curve, 18, 1, 7, false);
+    const vertices = tube.attributes.position, normal = tube.attributes.normal;
+    for (let j=0;j<=18;j++) {
+      const u=j/18, r=.022+.157*(1-u)**1.3;
+      const center=curve.getPointAt(u);
+      for(let n=0;n<=7;n++){
+        const k=j*8+n;
+        vertices.setXYZ(k,center.x+r*normal.getX(k),center.y+r*normal.getY(k),center.z+r*normal.getZ(k));
+      }
+      if(j>2 && j%2===0) {
+        const cup=new THREE.Mesh(new THREE.TorusGeometry(r*.42,r*.13,4,8),spots);
+        cup.rotation.x=Math.PI*.5;
+        cup.position.copy(center);
+        cup.position.y-=r;
+        tentacle.add(cup);
+      }
+    }
+    tube.computeVertexNormals();
+    tentacle.add(new THREE.Mesh(tube,mat));
+    batchRigid(tentacle);
     tentacles.push(tentacle);
     group.add(tentacle);
   }
@@ -366,13 +398,29 @@ function createJellyfish(color) {
   group.add(bell);
   const tendrils = [];
   const tendrilMat = new THREE.MeshStandardMaterial({ color: 0xdafaff, emissive: color, emissiveIntensity: 0.24, roughness: 0.32 });
-  for (let i = 0; i < 7; i++) {
-    const x = (i - 3) * 0.19;
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(x, 0.08, 0),
-      new THREE.Vector3(x * 0.88, -0.45, 0.07 * (i % 2 ? 1 : -1)),
-      new THREE.Vector3(x * 1.2, -1.05 - (i % 3) * 0.18, 0)
-    ]);
+  const veins = new THREE.MeshBasicMaterial({color:0xc0fffc});
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8;
+    const points=Array.from({length:9},(_,j)=>{
+      const t=j*Math.PI*.073, radius=.792*Math.sin(t);
+      return new THREE.Vector3(radius*Math.cos(a), .38+.565*Math.cos(t)+.05*Math.sin(a*5)*t*t/4, radius*Math.sin(a));
+    });
+    const rib=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),12,.012,5),veins);
+    const bud=new THREE.Mesh(new THREE.SphereGeometry(.047,8,6),veins);
+    bud.position.copy(points.at(-1));
+    group.add(rib,bud);
+  }
+  const heart=new THREE.Mesh(new THREE.SphereGeometry(.36,16,12),veins);
+  heart.scale.y=.69;
+  heart.position.y=.43;
+  group.add(heart);
+  batchRigid(group);
+  for (let i = 0; i < 9; i++) {
+    const angle=i*2.4, r=i%3?.56:.23, x=r*Math.cos(angle), z=r*Math.sin(angle);
+    const curve = new THREE.CatmullRomCurve3(Array.from({length:9},(_,j)=>{
+      const v=j/8;
+      return new THREE.Vector3(x+.12*Math.sin(angle+v*9),.34-v*(1.55+.4*(i%3)),z+.11*Math.cos(angle+v*8));
+    }));
     const tentacle = new THREE.Mesh(new THREE.TubeGeometry(curve, 9, 0.035, 5, false), tendrilMat);
     tendrils.push(tentacle);
     group.add(tentacle);
@@ -938,7 +986,8 @@ export function updateEcosystemCreatures(creatures, t, dt, getHeight = null, obs
         const step = Math.sin(t * 7 + c.phase) * 0.22;
         c.legs?.forEach((leg, i) => { leg.rotation.z = (i < 4 ? -1 : 1) * (0.5 + step * (i % 2 ? 1 : -1)); });
       } else if (c.animal === 'octopus') {
-        c.tentacles?.forEach((tentacle, i) => { tentacle.rotation.z = Math.sin(t * 1.7 + c.phase + i * 0.75) * 0.12; });
+        c.tentacles?.forEach((tentacle, i) => { tentacle.rotation.z = Math.sin(t * 1.7 + c.phase + i * 0.75) * 0.11;
+          tentacle.rotation.y = Math.cos(t*1.94+i*.79)*.13; });
       } else if (c.animal === 'jellyfish') {
         const pulse = 1 + Math.sin(t * 2.7 + c.phase) * 0.07;
         c.mesh.scale.set(pulse, 0.96 + (1 - pulse) * 0.7, pulse);

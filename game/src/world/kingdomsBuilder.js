@@ -1,4 +1,7 @@
 import { copyResident } from './costume.js';
+import { vaultLevel, landforms, squares, mouth, groveStream, corridorGrid } from './realmPaths.js';
+import { buildCivilization } from './civilizations.js';
+import { staffWard } from './townLife.js';
 import { weatherSurfaces } from './surfaces.js';
 import { buildReef, tidalCourt, islandSprings } from './oceanLife.js';
 import { decorateSummit, geodes, cascade, riverChannel } from './landmarks.js';
@@ -13,7 +16,7 @@ import { cutVillaStairwell, terrainSampler, terrainGrain, cragGeometry, buildApp
 import { buildDesertPalmTree, buildRealisticTree } from './natureBuilder.js';
 import { createLocalPhysicsCollector } from './physics3D.js';
 import { box } from './sanctumDetails.js';
-import { batchRigid, compactDevice, registerDetails } from '../graphics/sceneTools.js';
+import { batchRigid, compactDevice, registerDetails, splitInstances } from '../graphics/sceneTools.js';
 import * as THREE from 'three';
 import { ELEMENTS, KINGDOM_NPCS } from '../data/loreData.js';
 import { buildDetailedAnimeCharacter, buildStoryCharacter } from './heroBuilder.js';
@@ -39,6 +42,18 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   const locate = kingdomId==='thuy' ? null : districtAt(kingdomId);
   const root = new THREE.Group();
   const waterways=[];
+  const routes=[], corridors=corridorGrid(), shapeTerrain=landforms(kingdomId);
+  const [sqX,sqZ]=squares[kingdomId];
+  if(kingdomId!=='tho') corridors.reserve(sqX,sqZ,47);
+  if(kingdomId==='tho')for(let i=0;i<7;i++)corridors.reserve(mouth.x,mouth.z-i*29,37);
+  if(kingdomId==='moc')for(let i=0;i<12;i++)corridors.reserve(-225-i*54,-100,96);
+  if(kingdomId==='thuy'){
+    for(let i=-8;i<=8;i++)corridors.reserve(i*29,-295,23);
+    for(const side of [-1,1]){
+      corridors.reserve(side*221,-295,56);
+      corridors.reserve(side*65,-295,56);
+    }
+  }
   const waypoints=[];
   const waypoint=(label,x,z,y=getHeight(x,z),yaw=0)=>waypoints.push({label,x,z,y,yaw});
   const zones = [];
@@ -269,6 +284,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     if(kingdomId==='kim') y*=THREE.MathUtils.smoothstep(Math.hypot(x,z-250),170,245);
     if(kingdomId==='hoa') y*=THREE.MathUtils.smoothstep(Math.hypot(x,z-220),195,245);
+    y=shapeTerrain(x,z,y);
     pos.setXYZ(i,x,y,z);
     tGeo.attributes.uv.setXY(i,x/terrainSize+.5,.5-z/terrainSize);
 
@@ -319,7 +335,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     tGeo,
     new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, bumpMap: compactScene ? null : grain, bumpScale: 0.08, roughness: 0.91 })
   );
-  cutVillaStairwell(terrainMesh.material, houseSpot.x, houseSpot.z);
+  cutVillaStairwell(terrainMesh.material, houseSpot.x, houseSpot.z,kingdomId==='tho'?mouth:null);
   terrainMesh.receiveShadow = true;
   root.add(terrainMesh);
   buildApproach(root,kingdomId,getHeight);
@@ -372,7 +388,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   }
   if (kingdomId === 'thuy') sites.push([12,-14]);
   const nearSite = (x,z,r) => sites.some(([sx,sz]) => Math.hypot(sx-x,sz-z) < r);
-  const occupied = (x,z,r) => nearSite(x,z,r+6) ||
+  const occupied = (x,z,r) => corridors.contains(x,z,r) || nearSite(x,z,r+6) ||
     (kingdomId==='tho' && (Math.hypot(x-1650,z+1450)<r+310 || Math.hypot(x-2000,z+1110)<r+93)) ||
     (sea && waterways.some(([wx,wz,w])=>Math.hypot(x-wx,z-wz)<w+r)) ||
     Math.hypot(x-houseSpot.x,z-houseSpot.z) < r+17 ||
@@ -808,11 +824,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     poiMarkers.push({ x: 0, z: treeZ, color: '#75c969', label: 'Đại Cổ Thụ — Tâm Vương Quốc Mộc' });
 
     // A single winding stream links the forest spring, sacred tree, flower plain and farms.
-    const mocRiverPoints = [
-      [-2100, -2100], [-1850, -1550], [-1300, -900], [-600, -500],
-      [-300, -330], [450, -500], [1120, -950], [1500, -1250],
-      [2050, -700], [2180, 250], [1850, 1050], [1550, 1750], [900, 2250]
-    ];
+    const mocRiverPoints = groveStream;
     const riverCurve = new THREE.CatmullRomCurve3(mocRiverPoints.map(([x, z]) => new THREE.Vector3(x, getHeight(x, z) + 0.52, z)), false, 'centripetal');
     riverChannel(root,riverCurve,getHeight,waterways,animatedObjects,compactScene?890:1540,
       u=>31+10*Math.sin(u*Math.PI*5)**2,44);
@@ -883,6 +895,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       }
     }
     root.add(forestTrunks, forestCrowns);
+    for(const mesh of [forestTrunks,forestCrowns])splitInstances(mesh,580,compactScene?820:1430,zones);
 
     const bambooCount = compactScene ? 120 : 360;
     const bamboo = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.23, 0.36, 1, 8),
@@ -931,6 +944,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       const bloom = plantRows({ id }, fieldWind, compactScene, rand, { height:(u,v)=>getHeight(x+u,z+v), width: 248, depth: 222, rows: compactScene ? 12 : 22, cols: compactScene ? 34 : 58 });
       bloom.position.set(x, 0, z);
       root.add(bloom);
+      zones.push({group:bloom,x,z,radius:170,maxDistance:compactScene?250:620});
     });
     poiMarkers.push({ x: flowerCenter.x, z: flowerCenter.z, color: '#f9c8ef', label: 'Đồng Bằng 30 Loài Hoa' });
 
@@ -961,6 +975,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       const plants = plantRows({ id }, fieldWind, compactScene, rand, { height:(u,v)=>getHeight(x+u,z+v), width: 218, depth: 196, rows: compactScene ? 9 : 15, cols: compactScene ? 32 : 48 });
       plants.position.set(x, 0, z);
       root.add(plants);
+      zones.push({group:plants,x,z,radius:155,maxDistance:compactScene?240:500});
     });
     for (let i = -2; i <= 2; i++) {
       patch(fields[0]+i*262+131,fields[1],18,920,0x9b815e);
@@ -1512,7 +1527,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     root.add(tableTrunks, tableCaps);
 
     islandSprings(root,waterShaderMat,waterways);
-    buildReef(root,getHeight,animatedObjects,swimmingFish,rand,compactScene);
+    buildReef(root,getHeight,animatedObjects,swimmingFish,rand,compactScene,corridors,zones);
   } else if (kingdomId === 'hoa') {
     skyConfig = { zenith: 0x391823, mid: 0x9a3927, horizon: 0xf19a55, fog: 0x73372d, fogDensity: 0.00017 };
     const stoneSite = FIRE_QUESTS.find(q=>q.prop==='stone').at;
@@ -1529,14 +1544,24 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       const rock = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({ color:profile.rock, roughness:index===2?0.96:0.82, metalness:index===2?0.08:0.2 }));
       rock.position.set(profile.x,baseY+profile.height*0.5,profile.z);
       rock.material.vertexColors=true;
+      if(index===0){
+        // Match the additional rocky shell to the same pass as the height field.
+        const pos=geometry.attributes.position;
+        for(let i=0;i<pos.count;i++){
+          const x=pos.getX(i),z=pos.getZ(i)+profile.z;
+          if(z>-1400&&Math.abs(x)<155)pos.setY(i,Math.min(pos.getY(i),getHeight(x,z)-rock.position.y-5));
+        }
+        geometry.computeVertexNormals();
+      }
       root.add(rock);
       const lavaMat = new THREE.MeshStandardMaterial({ color:profile.lava,emissive:profile.lava,emissiveIntensity:index===0?2.2:1.65,roughness:0.2,metalness:0.08,side:THREE.DoubleSide });
       const craterFloorY = baseY+profile.height*0.78+3;
       const crater = new THREE.Mesh(new THREE.CircleGeometry(profile.vent*0.78,44),lavaMat);
       crater.rotation.x=-Math.PI/2;
       crater.position.set(profile.x,craterFloorY,profile.z);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(profile.vent*0.98,10,9,44),new THREE.MeshStandardMaterial({ color:profile.rock,roughness:0.82,metalness:0.2 }));
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(profile.vent*0.98,10,9,44,index===0?Math.PI*2-.49:Math.PI*2),new THREE.MeshStandardMaterial({ color:profile.rock,roughness:0.82,metalness:0.2 }));
       rim.rotation.x=Math.PI/2;
+      if(index===0)rim.rotation.z=Math.PI/2+.245;
       rim.position.set(profile.x,baseY+profile.height,profile.z);
       root.add(crater,rim);
       animatedObjects.push({ type:'lava',mat:lavaMat,base:index===0?2.2:1.65,phase:index*1.4,amplitude:0.42 });
@@ -1618,7 +1643,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       const water=new THREE.Mesh(new THREE.CircleGeometry(r,40),hotWaterMat);
       water.rotation.x=-Math.PI/2;water.position.set(x,y+2.5,z);
       const rim=new THREE.Mesh(new THREE.TorusGeometry(r*0.96,6,8,40),springRimMat);
-      rim.rotation.x=Math.PI/2;rim.position.set(x,y+3,z);
+      rim.rotation.x=Math.PI/2;
+      rim.position.set(x,y+3,z);
       root.add(water,rim);
     }
 
@@ -2076,17 +2102,17 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     desertFlowers.count=flowerIndex;root.add(desertFlowers);
   }
 
-  if(!sea) {
-    const paths=createLocalPhysicsCollector();
-    buildCauseways(root,paths,getHeight,kingdomId);
-    villagePhysicsList.push({physics:paths.data,offset:new THREE.Vector3()});
-  }
+  const paths=createLocalPhysicsCollector();
+  if(!sea) buildCauseways(root,paths,getHeight,kingdomId,corridors,routes);
+  const jobs=buildCivilization({id:kingdomId,root,zones,physics:paths,height:getHeight,waypoint,poiMarkers,
+    corridors,routes,waterShaderMat,animatedObjects,interactables});
+  villagePhysicsList.push({physics:paths.data,offset:new THREE.Vector3()});
   waypoint('Cổng về Thánh Đô',0,kingdomId==='tho'?18:12);
   for(const point of waypoints) sites.push([point.x,point.z]);
   const homes=buildSettlements({id:kingdomId,root,zones,height:getHeight,locate,occupied:
     (x,z,r)=>occupied(x,z,r)||inDistrict(x,z,r),colliders,poiMarkers,rand,volcanoes:hoaVolcanoes,waterways});
   features.finish();
-  const trackCover=populateBiomes({id:kingdomId,root,zones,height:getHeight,locate,rand,occupied,waypoints,vSpots,homes,animatedObjects});
+  const trackCover=populateBiomes({id:kingdomId,root,zones,height:getHeight,locate,rand,occupied,waypoints,vSpots,homes,animatedObjects,corridors,waterways});
   weatherSurfaces(root,kingdomId);
   // --- 6. SPAWN TRIBAL NPCS SPECIFIC TO THIS KINGDOM ---
   const npcs = KINGDOM_NPCS[kingdomId] || [];
@@ -2262,12 +2288,14 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   }
 
   // --- 8. SIGNATURE LIVING ECOSYSTEM (Wildlife, Magical Creatures & Flora for this Kingdom!) ---
+  const community=staffWard(kingdomId,jobs,villagers,root,interactables);
   const eco = buildKingdomEcosystem(kingdomId, getHeight, rand, homes);
   root.add(eco.group);
 
   return {
     root,
-    trackCover,
+    trackCover,community,routes,
+    vaultLevel:kingdomId==='tho'?vaultLevel:null,
     zones,
     getHeight,
     colliders,

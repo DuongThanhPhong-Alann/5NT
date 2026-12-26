@@ -621,7 +621,21 @@ export class EnvironmentSystem {
     sAttr.needsUpdate = true;
 
     // 7. Update Wind Gust Streaks during Wind weather
-    this.windLines.visible = isWind;
+    const vault=activeKingdom?.vaultLevel?.(playerPos.x,playerPos.z,playerPos.y)!=null && playerPos.y<1;
+    const deep=currentRegion==='thuy'&&playerPos.y<-.5;
+    if(vault){
+      this.scene.fog.color.setHex(0x241d32);
+      this.scene.fog.density=.00245;
+      this.sunLight.color.setHex(0xffaf76);
+      this.sunLight.intensity=.9;
+      this.rainPoints.visible=this.seasonPoints.visible=false;
+    }
+    if(this.hemiLight && (vault||deep)){
+      this.hemiLight.color.setHex(vault?0xffdbb3:0x8aeaff);
+      this.hemiLight.groundColor.setHex(vault?0x7768a4:0x356bb8);
+      this.hemiLight.intensity=vault?1.65:1.52-.86*THREE.MathUtils.smoothstep(-playerPos.y,170,239);
+    }
+    this.windLines.visible = isWind&&!vault&&!deep;
     if (isWind) {
       const wAttr = this.windLines.geometry.attributes.position;
       const wArr = wAttr.array;

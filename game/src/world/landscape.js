@@ -2,17 +2,18 @@ import * as THREE from 'three';
 
 // Cut the terrain at the villa stairwell. The floor and the steps are separate
 // meshes, so they continue to render while the player descends below ground.
-export function cutVillaStairwell(material, x, z) {
+export function cutVillaStairwell(material, x, z, mouth=null) {
   const center = new THREE.Vector2(x - 8.1, z - 3.6);
   material.onBeforeCompile = shader => {
     shader.uniforms.stairCenter = { value: center };
+    shader.uniforms.vaultDoor = { value: mouth?new THREE.Vector2(mouth.x,mouth.z-27):new THREE.Vector2(1e5,1e5) };
     shader.vertexShader = 'varying vec2 groundXZ;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
       '#include <project_vertex>\n groundXZ = (modelMatrix * vec4(transformed, 1.0)).xz;'
     );
-    shader.fragmentShader = 'varying vec2 groundXZ; uniform vec2 stairCenter;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = 'varying vec2 groundXZ; uniform vec2 stairCenter, vaultDoor;\n' + shader.fragmentShader.replace(
       '#include <clipping_planes_fragment>',
-      '#include <clipping_planes_fragment>\n if (all(lessThan(abs(groundXZ-stairCenter), vec2(1.9,4.2)))) discard;'
+      '#include <clipping_planes_fragment>\n if (all(lessThan(abs(groundXZ-stairCenter), vec2(1.9,4.2))) || all(lessThan(abs(groundXZ-vaultDoor),vec2(9.,27.)))) discard;'
     );
   };
 }

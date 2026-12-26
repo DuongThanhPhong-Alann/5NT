@@ -14,7 +14,8 @@ export function neighbourhood(root, realm, villagers, compact) {
     if (villagers) {
       // Each block of ten villagers cycles through the realm's ten outfits.
       const blocks = Math.floor(villagers.length / 10);
-      const resident = villagers[Math.floor((i * blocks) / count) * 10 + i];
+      const first = villagers[Math.floor((i * blocks) / count) * 10 + i];
+      const resident=first.local?villagers.find((v,j)=>!v.local&&j%10===i):first;
       resident.local = true;
       rig = resident.rig;
     } else {

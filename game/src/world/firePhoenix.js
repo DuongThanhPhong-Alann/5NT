@@ -57,7 +57,7 @@ function plumage(parent) {
   };
 }
 
-export function buildPhoenix() {
+export function buildPhoenix(rank=2) {
   const bird=new THREE.Group();
   bird.name='fire-phoenix';
   const gold=new THREE.MeshStandardMaterial({color:0xffb320,emissive:0xc94704,metalness:0.45,roughness:0.27});
@@ -80,6 +80,19 @@ export function buildPhoenix() {
   ]);
   bird.add(new THREE.Mesh(new THREE.TubeGeometry(neck,18,0.231,14),gold));
   const mantle = plumage(bird);
+  // Scalloped magma breastplate and a solar crown of split flame plumes.
+  for(const s of [-1,1]){
+    for(let i=0;i<5;i++){
+      const a=i*.282;
+      const medal=ellipsoid(bird,i%2?gold:red,s*(.14+.18*Math.sin(a)),-.28+.061*i,.65-.24*i,.151,.18,.364);
+      medal.rotation.set(.47,-s*.32,s*.24);
+      ellipsoid(bird,ivory,s*.34,-.198+.052*i,.52-.224*i,.047,.038,.19).rotation.x=-.52;
+    }
+    for(let i=0;i<rank*2;i++){
+      const d=i*.138;
+      mantle.add([.21*s,.17,.3-d],[s*(.38+d),.73,.02-d],[s*(.58+d),.96+.16*i,-.87-d],.139,.9-.055*i);
+    }
+  }
   const head=new THREE.Group();
   head.position.set(0,0.72,1.36);
   bird.add(head);
@@ -154,8 +167,8 @@ export function buildPhoenix() {
   mantle.finish();
   // Flexible streamers fan out behind the shorter tail feathers.
   const tails = [];
-  for(let i=-3;i<=3;i++) {
-    const n=i/3, len=4.55-Math.abs(n)*1.62;
+  for(let i=-2-rank;i<=2+rank;i++) {
+    const n=i/(rank+2), len=4.55-Math.abs(n)*1.62;
     const joint=new THREE.Group();
     joint.position.set(n*0.23,0,-0.77);
     const plumes=plumage(joint);
@@ -184,10 +197,12 @@ export function buildPhoenix() {
   }};
 }
 
-export function sendPhoenix(addEffect, player, facing, groundAt) {
-  const {bird,joints,tails,fly}=buildPhoenix();
+export function sendPhoenix(addEffect, player, facing, groundAt,rank=2) {
+  const {bird,joints,tails,fly}=buildPhoenix(rank);
+  const corona=new THREE.Mesh(new THREE.TorusGeometry(1.28,.041,7,40),new THREE.MeshBasicMaterial({color:0xffc537,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  corona.position.set(0,.79,-.42);bird.add(corona);
   const flight=new THREE.Group();
-  flight.add(bird);
+  flight.add(bird);flight.userData.rank=rank;flight.name='Chu Tước';
   flight.position.copy(player);
   flight.rotation.y=facing;
   const embers=new THREE.Group();
@@ -196,7 +211,7 @@ export function sendPhoenix(addEffect, player, facing, groundAt) {
   const point=new V();
   const streamers=[
     ...joints.map(({wrist})=>({joint:wrist,local:new V(2.95,0.75,0.27),update:trail(flight,0xff6411,0.16)})),
-    ...[-1,0,1].map(n=>({joint:tails[3+n*3].joint,local:new V(1.62*n,0.48+0.33*Math.abs(n),-4.55+Math.abs(n)*1.62),
+    ...[-1,0,1].map(n=>({joint:tails[(rank+2)*(1+n)].joint,local:new V(1.62*n,0.48+0.33*Math.abs(n),-4.55+Math.abs(n)*1.62),
       update:trail(flight,n===0?0xffb41b:0xff3505,0.14)}))
   ];
   // The bird banks across the sight line before diving. Leave space between the tail and the camera.
@@ -207,7 +222,9 @@ export function sendPhoenix(addEffect, player, facing, groundAt) {
     const floor=groundAt?.(point.x,point.z) ?? player.y;
     bird.position.set(x,floor-player.y+2.5+1.03*Math.sin(t*TAU)+0.15*Math.cos(age*8.45),z);
     bird.rotation.set(-0.23*Math.cos(t*TAU),0.33*Math.cos(TAU*t),-0.27*Math.sin(t*TAU),'YXZ');
-    bird.scale.setScalar(1.16*Math.min(1,t*5,(1-t)*7));
+    bird.scale.setScalar((.61+.25*rank)*Math.min(1,t*5,(1-t)*7));
+    corona.scale.setScalar(1+1.7*Math.sin(t*Math.PI)**9);
+    corona.material.opacity=.28+.66*Math.sin(t*Math.PI)**7;
     fly(age);
     flight.updateMatrixWorld();
     for(const {joint,local,update} of streamers) {
