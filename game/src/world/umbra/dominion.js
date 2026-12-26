@@ -44,7 +44,7 @@ export function buildDominion(progress,low=false){
  shield.position.y=720;root.add(shield);shield.visible=progress.step<CAPITAL_LOCK;
  for(const d of wards.slice(0,5)){
  const pos=d.point(0,472,0);pos.y=wards[5].y+(d.y-wards[5].y)*29/327;
- k.use(pos,'Kết giới Hắc Nguyệt','', 'barrier',{},9).ward=d;
+ if(progress.step<CAPITAL_LOCK)k.use(pos,'Kết giới Hắc Nguyệt','', 'barrier',{},9).ward=d;
  k.stop(pos,'Cầu vào thành · '+d.name,d);
  }
  batch.finish();
@@ -59,8 +59,9 @@ export function buildDominion(progress,low=false){
  const mist=new T.Points(particles,new T.PointsMaterial({color:0xdd90ff,size:.135,transparent:true,opacity:.7}));
  root.add(mist);
  const tint=new T.Color(0x9e7fc2),fog=new T.Color();
- k.trackCover=pos=>{shield.visible=progress.step<CAPITAL_LOCK;moon.position.copy(pos).add(new T.Vector3(550,671,-1870));mist.position.copy(pos)};
- k.transit.effects.push(t=>{shield.material.uniforms.t.value=t;mist.rotation.y=t*.041;mist.position.y+=6*Math.sin(.6*t)});
+ let coverY=0;
+ k.trackCover=pos=>{shield.visible=progress.step<CAPITAL_LOCK;moon.position.copy(pos).add(new T.Vector3(550,671,-1870));mist.position.x=pos.x;mist.position.z=pos.z;coverY=pos.y};
+ k.transit.effects.push(t=>{shield.material.uniforms.t.value=t;mist.rotation.y=t*.041;mist.position.y=coverY+6*Math.sin(.6*t)});
  k.dusk=(game,dt)=>{
  const {playerPos,skyMat,envSystem:env,scene}=game,d=closest(playerPos.x,playerPos.z);
  tint.lerp(fog.setHex(d.light),Math.min(1,dt*1.35));

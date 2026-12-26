@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { ELEMENTS, ELEMENT_ORDER } from '../data/loreData.js';
 
+const UMBRA_HOLO_DESTINATION = {
+  name: 'Hắc Ám',
+  color: '#c09aff',
+  colorHex: 0xc09aff,
+  kingdom: { shortName: 'Vương quốc Hắc Ám' }
+};
+
 function createHoloLabelTexture(title, sub, colorHex) {
   const c = document.createElement('canvas');
   c.width = 512;
@@ -152,6 +159,17 @@ function buildMiniKingdomSculpt(id, colorHex) {
     const flameCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
     flameCore.position.y = 1.35;
     g.add(volc, flame, flameCore);
+  } else if (id === 'umbra') {
+    const citadel = new THREE.Mesh(new THREE.ConeGeometry(0.77, 1.72, 6), new THREE.MeshBasicMaterial({ color: 0x171124 }));
+    citadel.position.y = 0.86;
+    const wire = new THREE.Mesh(new THREE.ConeGeometry(0.82, 1.78, 6), wireMat);
+    wire.position.y = 0.88;
+    const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.43, 1), holoMat);
+    crown.position.y = 1.96;
+    const eclipse = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.085, 8, 32), holoMat);
+    eclipse.rotation.x = Math.PI / 2;
+    eclipse.position.y = 1.42;
+    g.add(citadel, wire, crown, eclipse);
   } else {
     // Terrasand Desert Pyramids & Emerald Oasis
     const pyr = new THREE.Mesh(new THREE.ConeGeometry(0.82, 1.35, 4), holoMat);
@@ -233,11 +251,14 @@ export function buildPlazaHolographicMap() {
   // 5 Interactive Clickable 3D Floating Kingdom Space Nodes!
   const nodes = [];
   const hitTargets = [];
-  const icons = { kim: '⛰', moc: '🌿', thuy: '🌊', hoa: '🌋', tho: '🏜' };
+  const icons = { kim: '⛰', moc: '🌿', thuy: '🌊', hoa: '🌋', tho: '🏜', umbra: '🌑' };
 
-  ELEMENT_ORDER.forEach((id, idx) => {
-    const el = ELEMENTS[id];
-    const ang = (idx / 5) * Math.PI * 2 - Math.PI / 2;
+  const destinations = [
+    ...ELEMENT_ORDER.map((id) => ({ id, el: ELEMENTS[id] })),
+    { id: 'umbra', el: UMBRA_HOLO_DESTINATION }
+  ];
+  destinations.forEach(({ id, el }, idx) => {
+    const ang = (idx / destinations.length) * Math.PI * 2 - Math.PI / 2;
     const rad = 5.1;
     const nx = Math.cos(ang) * rad;
     const nz = Math.sin(ang) * rad;

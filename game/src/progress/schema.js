@@ -16,6 +16,7 @@ export function upgradeSave(save) {
   return { ...save, version: 2, completed, stage: 0, replay: false };
 }
 const elements = ['kim','moc','thuy','hoa','tho'];
+const regions = ['capital', ...elements, 'umbra'];
 const resources = ['rice','carrot','radish','potato','tomato','cucumber','pumpkin',
   'watermelon','strawberry','grape','apple','orange','peach','sunflower','lavender',
   'rose','tulip','fish','meat',...crafts.map(it=>it.id)];
@@ -30,7 +31,7 @@ export function validSave(data) {
       /[<>\x00-\x1f]/.test(data.name) || typeof data.alt !== 'boolean' ||
       !count(data.weaponTier,5) || data.weaponTier < 1 || !count(data.completed, data.version === 1 ? 20 : FINAL_STEP) ||
       !validBag(data.inventory) || !validBag(data.storageVault) || !count(data.playerGold) ||
-      !count(data.magicResearchLv) || !['capital',...elements].includes(data.region) ||
+      !count(data.magicResearchLv) || !regions.includes(data.region) ||
       typeof data.fruit !== 'boolean' || typeof data.flying !== 'boolean' ||
       !count(data.flags,7) || !Number.isFinite(data.facing) ||
       !Array.isArray(data.position) || data.position.length !== 3 || !data.position.every(Number.isFinite) ||

@@ -2,7 +2,8 @@
 export const LAND_RADIUS = 3036 * Math.sqrt(10);
 export const SEA_RADIUS = 960;
 export const FLIGHT_LIMIT = 1450;
-export const realmRadius = (id) => (id === 'thuy' ? SEA_RADIUS : LAND_RADIUS);
+export const SHADOW_REALM_RADIUS = 1030;
+export const realmRadius = (id) => id === 'thuy' ? SEA_RADIUS : id === 'umbra' ? SHADOW_REALM_RADIUS : LAND_RADIUS;
 
 // [district, central landmark x/z, area fraction, residential buildings]
 export const districts = {

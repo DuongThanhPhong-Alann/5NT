@@ -39,6 +39,9 @@ import {
   CAPITAL_DISTRICT_GATES
 } from '../world/cityBuilder.js';
 import { buildElementalKingdom } from '../world/kingdomsBuilder.js';
+import { buildDominion } from '../world/umbra/dominion.js';
+import { chamber as buildUmbraChamber } from '../world/umbra/rooms.js';
+import { CAPITAL_LOCK } from '../data/umbra.js';
 import { spawnBespokeSkillVFX, spawnAnimeMagicBeam } from '../world/skillVFX.js';
 import {
   ELEMENT_OUTFITS,
@@ -61,6 +64,15 @@ import {
   buildPlazaHolographicMap,
   spawn3SecondTeleportCircle
 } from '../world/hologramMap.js';
+
+const UMBRA_REALM_ID = 'umbra';
+const UMBRA_TELEPORT_DESTINATION = {
+  id: UMBRA_REALM_ID,
+  name: 'Vương quốc Hắc Ám',
+  color: '#c09aff',
+  colorHex: 0xc09aff,
+  kingdom: { name: 'Vương quốc Hắc Ám', shortName: 'Hắc Ám' }
+};
 
 // Animated Realistic Daylight Sky & Volumetric Clouds GLSL Shader (Dynamically tintable per Kingdom!)
 function createDaylightSkyShader() {
@@ -1631,7 +1643,7 @@ export class HolyCapital3DScene {
    */
   travelToRegion(regionId, spot = null, restore = null) {
     if (this.travelling) return;
-    if (regionId !== 'capital' && !ELEMENTS[regionId]) {
+    if (regionId !== 'capital' && !ELEMENTS[regionId] && regionId !== UMBRA_REALM_ID) {
       console.warn(`Unknown travel destination: ${regionId}`);
       return;
     }
@@ -1702,7 +1714,8 @@ export class HolyCapital3DScene {
       } else {
         this.capitalRoot.visible = false;
         try {
-          this.activeKingdom = buildElementalKingdom(regionId, {
+          if (regionId === UMBRA_REALM_ID) this.activeKingdom = buildDominion({ step: CAPITAL_LOCK }, this.isPhone);
+          else this.activeKingdom = buildElementalKingdom(regionId, {
             waterShaderMat: this.sharedWaterMat,
             createPortalVortexShader,
             ownerName: this.hero?.name || 'Người Được Chọn'
@@ -1735,7 +1748,9 @@ export class HolyCapital3DScene {
           return;
         }
         this.scene.add(this.activeKingdom.root);
-        this.activeKingdom.neighbours = neighbourhood(this.activeKingdom.root, regionId, this.activeKingdom.villagers, this.isPhone);
+        if (regionId !== UMBRA_REALM_ID) {
+          this.activeKingdom.neighbours = neighbourhood(this.activeKingdom.root, regionId, this.activeKingdom.villagers, this.isPhone);
+        }
         this.interactables = this.activeKingdom.interactables;
         this.colliders = this.activeKingdom.colliders;
         this.activeDoors = this.activeKingdom.heroHouseDoors || [];
@@ -1775,7 +1790,8 @@ export class HolyCapital3DScene {
         if (regionId === 'thuy') {
           this._showToast('Đi theo lối cát ngọc xuống biển. Khi vào nước, bạn sẽ tự biến thành người cá.');
         } else if (!spot) {
-          this._showToast(`✨ Đã dịch chuyển đến ${ELEMENTS[regionId].kingdom.name} (Gồm Tư Dinh Nguyên Tố 4 tầng của bạn)!`);
+          const destinationName = ELEMENTS[regionId]?.kingdom.name || UMBRA_TELEPORT_DESTINATION.kingdom.name;
+          this._showToast(`✨ Đã dịch chuyển đến ${destinationName}!`);
         }
       }
 
@@ -2031,7 +2047,15 @@ export class HolyCapital3DScene {
           desc: `${el.kingdom.desc} ${v ? `Địch: ${v.icon} ${v.name}.` : ''}`,
           tags: ecoMap[id]
         };
-      })
+      }),
+      {
+        id: UMBRA_REALM_ID,
+        title: '🌑 Vương quốc Hắc Ám',
+        en: 'Umbra Dominion',
+        color: UMBRA_TELEPORT_DESTINATION.color,
+        desc: 'Lãnh địa của Hắc Đế với Hắc Nguyệt Thành, sáu lãnh địa, pháo đài bóng đêm và những cây cầu vượt vực sâu.',
+        tags: ['Hắc Nguyệt Thành', '6 lãnh địa', 'Cổng về Thánh Đô', 'Bản đồ 3D riêng']
+      }
     ];
 
     const homeEl = this.hero?.element || ELEMENTS.kim;
@@ -2207,7 +2231,7 @@ export class HolyCapital3DScene {
     this._refreshEnvHUD();
     if (heroData.initialDest) {
       const dest = heroData.initialDest;
-      if (ELEMENTS[dest]) {
+      if (ELEMENTS[dest] || dest === UMBRA_REALM_ID) {
         this.travelToRegion(dest);
       } else if (dest === 'kingdom_house') {
         this.travelToRegion(heroData.elementId, 'kingdom_house');
@@ -2506,7 +2530,7 @@ export class HolyCapital3DScene {
       if (from === to) return;
       const button = document.createElement('button');
       button.className = 'orb-beam-btn';
-      button.style.setProperty('--c', ELEMENTS[this.currentRegion].color);
+      button.style.setProperty('--c', ELEMENTS[this.currentRegion]?.color || this.activeKingdom?.color || '#c09aff');
       button.innerHTML = '<strong>Đến ' + dest.label + '</strong><span></span>';
       button.dataset.stop = to;
       button.addEventListener('click', () => {
@@ -2555,6 +2579,7 @@ export class HolyCapital3DScene {
     if (item.type === 'home') return this._enterHome(item);
     if (item.type === 'leave_home' || item.type === 'original_home') return this._exitHome(item.type === 'original_home');
     if (item.type === 'fire_story') return this.campaign.interact(item);
+    if (item.type === 'umbra') return this._triggerUmbraInteraction(item);
     soundEngine.playUIClick();
     if (item.type === 'npc') {
       const lines = item.npc.getDialogue(this.hero);
@@ -2699,6 +2724,59 @@ export class HolyCapital3DScene {
       );
       this._showToast('🫧 Phép lặn đã theo bạn ra ngoài Vương Quốc Đại Dương.');
     }
+  }
+
+  _triggerUmbraInteraction(item) {
+    soundEngine.playUIClick();
+    if (item.what === 'return') {
+      this.travelToRegion('capital');
+    } else if (item.what === 'door') {
+      this._enterUmbraChamber(item);
+    } else if (item.what === 'leave') {
+      this._exitHome(true);
+    } else if (item.what === 'portalGate') {
+      const stopIndex = this.activeKingdom?.waypoints.findIndex((point) => point.ward === item.to) ?? -1;
+      if (stopIndex >= 0) this._placePlayerAtSpot(`site-${stopIndex}`);
+    } else if (item.what === 'barrier') {
+      this._showToast('Kết giới Hắc Nguyệt đang phong tỏa lối vào thành.');
+    } else {
+      this._showToast(item.label);
+    }
+  }
+
+  _enterUmbraChamber(entry) {
+    const room = buildUmbraChamber(entry);
+    room.building = entry.title;
+    room.outside = {
+      pos: this.playerPos.clone(), facing: this.playerFacing, flying: this.isFlying,
+      swimming: this.isSwimming, grounded: this.isGrounded, swimLift: this.swimLift,
+      yaw: this.camYaw, pitch: this.camPitch, distance: this.camDist,
+      physics: this.physics, interactions: this.interactables, door: entry,
+      hidden: [], fog: this.scene.fog
+    };
+    this._resetThreshold();
+    this.interior = room;
+    this.scene.fog = null;
+    for (const obj of this.scene.children) {
+      if (!obj.visible || obj.isLight || obj === this.playerRig.group || obj === this.footShadow) continue;
+      obj.visible = false;
+      room.outside.hidden.push(obj);
+    }
+    this.scene.add(room.root);
+    this.physics = room.physics;
+    this.interactables = room.items;
+    this.playerPos.set(0, 0, room.halfD - 6.5);
+    this.isFlying = this.isSwimming = false;
+    this.isGrounded = true;
+    this.playerFacing = Math.PI;
+    this.camYaw = 0;
+    this.camPitch = 0.085;
+    this.camDist = 5.8;
+    this.btnExitHome.classList.remove('hidden');
+    this.roomBadgeEl.classList.add('hidden');
+    this._syncFlightControls();
+    this._snapCameraImmediate();
+    soundEngine.playDoorSFX(true);
   }
 
   _openDialogue(speaker, role, lines, onDone, portrait = null, extraAction = null) {
@@ -3020,7 +3098,7 @@ export class HolyCapital3DScene {
    */
   _begin3SecondTeleport(kingdomId, holoWorldPos = null, doTravel = true) {
     if (this.teleportLock) return;
-    const el = ELEMENTS[kingdomId];
+    const el = ELEMENTS[kingdomId] || (kingdomId === UMBRA_REALM_ID ? UMBRA_TELEPORT_DESTINATION : null);
     if (!el) return;
 
     this.teleportLock = true;
@@ -3600,6 +3678,7 @@ export class HolyCapital3DScene {
         activeKingdom: this.activeKingdom,
         ateMiracleFruit: this.canDive
       });
+      if (this.currentRegion === UMBRA_REALM_ID) this.activeKingdom?.dusk?.(this, dt);
       this.hudClockTimer += dt;
       if (this.hudClockTimer >= 0.4) {
         this.hudClockTimer = 0;
@@ -4267,7 +4346,9 @@ export class HolyCapital3DScene {
       distName = getCapitalDistrictName(this.playerPos.x, this.playerPos.z);
     } else {
       const el = ELEMENTS[this.currentRegion];
-      if (this.currentRegion === 'thuy') {
+      if (this.currentRegion === UMBRA_REALM_ID) {
+        distName = this.activeKingdom.districtName(this.playerPos.x, this.playerPos.z) + ' • Vương quốc Hắc Ám';
+      } else if (this.currentRegion === 'thuy') {
         const palaceDistance = Math.hypot(this.playerPos.x, this.playerPos.z + 295);
         const ruinsDistance = Math.hypot(this.playerPos.x + 315, this.playerPos.z + 465);
         const {x,z}=this.playerPos;
@@ -4626,9 +4707,9 @@ export class HolyCapital3DScene {
     } else if (this.activeKingdom) {
       // 100x Kingdom Radar Minimap centered around Player (shows Wonders, Villages, Farms, Markets, NPCs & Return Portal!)
       const kScale = 0.22;
-      const el = ELEMENTS[this.currentRegion];
+      const color = ELEMENTS[this.currentRegion]?.color || this.activeKingdom?.color || '#c09aff';
 
-      ctx.strokeStyle = `${el.color}55`;
+      ctx.strokeStyle = `${color}55`;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(mid, mid, 54, 0, Math.PI * 2);
