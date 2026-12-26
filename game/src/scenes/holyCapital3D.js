@@ -2378,7 +2378,7 @@ export class HolyCapital3DScene {
   _skillMove(fwd, distance, duration) {
     const dx = fwd.x * distance, dz = fwd.z * distance;
     const fraction = this.physics.sweepFraction(this.playerPos, dx, dz, (x, z, y) => {
-      if (this.interior) return Math.abs(x)>this.interior.halfW||Math.abs(z)>this.interior.halfD;
+      if (this.interior) return this._outsideInterior(x,z);
       const r = Math.hypot(x, z);
       if (this.currentRegion !== 'capital') {
         return r > this.activeKingdom.boundaryRadius;
@@ -4109,7 +4109,7 @@ export class HolyCapital3DScene {
       if (move.elapsed >= move.duration) this.skillMove = null;
     }
     const extraBlockCheck = (nx, nz, footY) => {
-      if (this.interior) return Math.abs(nx) > this.interior.halfW || Math.abs(nz) > this.interior.halfD;
+      if (this.interior) return this._outsideInterior(nx,nz);
       const distFromCenter = Math.hypot(nx, nz);
       if (this.currentRegion === 'capital') {
         // City Wall solid up to y=26m (can walk cleanly through all 4 Monumental City Gates at |x|<15 or |z|<15, or fly over!)
@@ -4479,6 +4479,11 @@ export class HolyCapital3DScene {
     }
   }
 
+  _outsideInterior(x,z) {
+    const room=this.interior;
+    return Math.abs(x)>room.halfW || Math.abs(z)>room.halfD || (room.canWalk!=null && !room.canWalk(x,z,this.playerPos.y));
+  }
+
   _thirdPersonFrame() {
     const target = this.playerPos.clone();
     target.y += 1.65;
@@ -4725,9 +4730,20 @@ export class HolyCapital3DScene {
       const {halfW, halfD, items} = this.interior;
       const scale = 59 / Math.max(halfW,halfD);
       ctx.strokeStyle = '#e2be72';
-      ctx.strokeRect(mid-halfW*scale, mid-halfD*scale,halfW*2*scale,halfD*2*scale);
+      if(this.interior.depths){
+        ctx.save();
+        ctx.lineJoin=ctx.lineCap='round';
+        for(const [n,path] of this.interior.paths.entries()){
+          ctx.lineWidth=n===0?6:4;
+          ctx.strokeStyle=['#f2deb185','#6de6e9aa','#ffc46daa'][n];
+          ctx.beginPath();
+          for(const [x,,z] of path)ctx.lineTo(mid+x*scale,mid+z*scale);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }else ctx.strokeRect(mid-halfW*scale, mid-halfD*scale,halfW*2*scale,halfD*2*scale);
       for (const {type, pos} of items) {
-        ctx.fillStyle = type==='leave_home' ? '#5dfbd8' : '#ffdb98';
+        ctx.fillStyle = type==='leave_home' ? '#5dfbd8' : type==='relay' ? '#6de6e9' : '#ffdb98';
         ctx.fillRect(mid+pos.x*scale-3,mid+pos.z*scale-3,6,6);
       }
       ctx.fillStyle = '#ffffff';

@@ -7,6 +7,7 @@ import {palette,elements,ease} from '../world/altar.js';
 import {realms,guardianStates,Vigil,reserve} from '../world/depths/energy.js';
 import {guardian} from '../world/depths/guardians.js';
 import {hall} from '../world/depths/hall.js';
+import {plans,routes} from '../world/depths/plans.js';
 import {circuit,protectiveVeil} from '../world/depths/flow.js';
 import {soundEngine} from '../audio/soundEngine.js';
 
@@ -33,7 +34,7 @@ function inscription(w,i){
     msg.textContent=v.recharge?'Giữ vị trí để truyền phép':v.casting>0?'Đang cấp lại năng lượng cho vương quốc':
       v.state===4?'Thánh Thú đang giữ mạch. Hãy nạp đá ở chính điện.':
       d.altar.hearts.levels[i]<80?'Đến gần đá giữa điện để phục hồi.':
-      'Thang trái dẫn tới đài tiếp sức Thánh Đô. Thang phải dẫn tới đài gọi Thánh Thú.';
+      plans[i].hint;
   }};
 }
 
@@ -43,10 +44,10 @@ export function openDepths(w,i){
   const c=palette[i], v=new Vigil(i,simulation.altar.hearts);
   const physics=new WorldPhysics3D(),root=new T.Group(), fx=group(root);
   root.name=title;
-  const temple=hall(root,physics,i,w.isPhone);
+  const plan=plans[i],temple=hall(root,physics,i,w.isPhone);
   const beast=guardian(i,w.isPhone);
   root.add(beast.root);
-  physics.addCylinder(14,-17,[6.4,5.1,5.26,7.78,11.3][i],0,13);
+  physics.addCylinder(beast.root.position.x,beast.root.position.z,[6.4,5.1,5.26,7.78,11.3][i],0,13);
   const light=sanctuaryLight(w,vec(0,12,0));
   const {gem,u}=gemstone(fx,i,light);
   gem.scale.setScalar(1.31);
@@ -71,11 +72,11 @@ export function openDepths(w,i){
   bounce.position.set(12,18,-29);
   root.add(bounce);
   const items=[
-    {type:'leave_home',label:'Trở về Thánh Địa',pos:vec(0,0,80),radius:5},
+    {type:'leave_home',label:'Trở về Thánh Địa',pos:vec(...plan.entry[0]),radius:5},
     {type:'heart',label:'Truyền phép · Phục hồi '+elements[i]+' Thạch',pos:vec(0,0,0),radius:12.6},
-    {type:'relay',label:west+' · Chuyển '+reserve+'% sang Thánh Đô',pos:vec(-46,10,-17),radius:7.8},
-    {type:'summon',label:east+' · Gọi '+beastName,pos:vec(46,10,-17),radius:7.8},
-    {type:'watch',label:'Cảm nhận nhịp thở · '+beastName,pos:vec(14,0,-17),radius:i===4?15:11}
+    {type:'relay',label:west+' · Chuyển '+reserve+'% sang Thánh Đô',pos:vec(...plan.relay.at(-1)),radius:7.8},
+    {type:'summon',label:east+' · Gọi '+beastName,pos:vec(...plan.summon.at(-1)),radius:7.8},
+    {type:'watch',label:'Cảm nhận nhịp thở · '+beastName,pos:beast.root.position.clone(),radius:i===4?15:11}
   ];
   const hud=inscription(w,i);
   let viewpoint=null;
@@ -105,6 +106,7 @@ export function openDepths(w,i){
   let clock=0,nextHUD=0,approached=false,invocation=0;
   const room={
     depths:true,root,physics,items,halfW:69,halfD:81,v,beast,fog,gem,title,
+    paths:routes(plan),canWalk:temple.canWalk,
     enter(){
       scene.background=fog.color;
       scene.environmentIntensity=.36;
@@ -115,9 +117,11 @@ export function openDepths(w,i){
       sun.intensity=2.3;
       hemi.color.setHex(0xcedfff);
       hemi.intensity=.72;
-      w.camPitch=.23;
-      w.camDist=24;
-      w.playerPos.set(0,0,65);
+      w.camPitch=[.21,.25,.19,.31,.23][i];
+      w.camDist=[24,20,25,24,22][i];
+      w.playerPos.fromArray(plan.entry[1]);
+      w.camYaw=Math.atan2(w.playerPos.x,w.playerPos.z);
+      w.playerFacing=Math.PI+w.camYaw;
       w._showLocationBanner(title,'Địa Tâm · '+beastName);
       hud.refresh(v,simulation);
     },

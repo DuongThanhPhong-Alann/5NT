@@ -2,6 +2,9 @@ import * as T from 'three';
 import {group,mesh,sculpt,vec,tau,runes,mist,glow} from '../celestialArt.js';
 import {palette} from '../altar.js';
 import {circuit} from './flow.js';
+import {plans} from './plans.js';
+import {passages} from './passages.js';
+import {treasury,grove,ocean,caldera,citadel} from './architecture.js';
 
 
 const stone=[0x394256,0x405344,0x226680,0x302430,0x825639];
@@ -58,8 +61,7 @@ function crystal(a,x,y,z,h,c,tilt=0){
   a.add(g,c,x,y+.38*h,z,0,0,tilt);
 }
 
-// The two galleries have actual collision decks and continuous stairs.
-// Landings remain clear regardless of the architecture surrounding them.
+// Architecture, atmosphere and VFX share a small set of merged meshes.
 export function hall(root,physics,i,phone){
   const a=sculpt(root,.11),trim=sculpt(root,i===0?.78:.36),c=palette[i],metal=edge[i];
   const lines=circuit(root,c);
@@ -71,26 +73,33 @@ export function hall(root,physics,i,phone){
     rings.push(m);
     return m;
   };
-  a.box(rock[i],0,-1.2,0,166,2.32,196);
-  for(let j=-8;j<=8;j++)for(let k=-9;k<=9;k++){
-    const x=j*9,z=k*9;
-    a.box((j+k)%2?ground:new T.Color(ground).multiplyScalar(.83),x,-.23,z,8.96,.46,8.96);
-    if(j===0&&k>=3)trim.gem(metal,0,.015,z,.68,.05,1.82);
+  const animate=[];
+  const ctx={a,trim,root,physics,i,lines,metal,c,rune,animate};
+  const canWalk=passages(ctx,plans[i]);
+  [treasury,grove,ocean,caldera,citadel][i](ctx);
+  if(i===0){
+    a.box(rock[i],0,-1.2,0,166,2.32,196);
+    for(let j=-8;j<=8;j++)for(let k=-9;k<=9;k++){
+      const x=j*9,z=k*9;
+      a.box((j+k)%2?ground:new T.Color(ground).multiplyScalar(.83),x,-.23,z,8.96,.46,8.96);
+      if(j===0&&k>=3)trim.gem(metal,0,.094,z,.68,.05,1.82);
+    }
   }
   for(let j=0;j<56;j++){
     const t=tau*j/56, h=68+17*sin(j*24.32);
     const [x,,z]=radial(t,111+6*cos(13*j),0);
+    if(z>80&&Math.abs(x)<24)continue;
     const r=i===4?18:21;
     a.disc(j%3===0?ground:rock[i],x,h*.44,z,r,h,r*(1.05+.37*sin(5*j)),i===3?6:9);
     if(i===4)for(let k=0;k<9;k++)
       a.disc(k%3?trimColor:ground,x,4+k*7+sin(j*5),z,21,3.4+sin(k*2),23,10);
-    if(i===0||i===4)for(let n=0;n<4;n++)
+    if((i===0||i===4)&&z<75)for(let n=0;n<4;n++)
       crystal(trim,x*.82+n*1.1,0,z*.82,10+5*cos(j*n)+n*5,n%2?metal:0xa5c0c9,sin(j+n)*.28);
   }
   const vault=mesh(root,new T.SphereGeometry(154,64,32),new T.MeshBasicMaterial({side:T.BackSide,color:rock[i]}));
   vault.scale.y=.68;
-  const roofY=[54,58,63,66,55][i];
-  for(const s of sides){
+  const roofY=54;
+  if(i===0)for(const s of sides){
     const x=s*37;
     const inner=s>0?32:28;
     a.box(ground,(inner+64)*s*.5,9.43,-18,64-inner,1.14,44);
@@ -126,7 +135,7 @@ export function hall(root,physics,i,phone){
     for(let j=0;j<5;j++){
       const z=28+12*j,x=s*(j===0?19:14);
       const h=27+j%2*3;
-      a.disc(trimColor,x,h*.5,z,1.73,h,1.19,i===3?6:18);
+      a.disc(trimColor,x,h*.5,z,1.73,h,1.19,18);
       freestanding(x,z,1.69,h);
       for(const y of [1,3,h-2,h])trim.disc(metal,x,y,z,2.1,.61,2.08,16);
       trim.bar(metal,[x,1,z+1.64],[x,h,z+1.2],.1);
@@ -142,17 +151,45 @@ export function hall(root,physics,i,phone){
       for(let y=2;y<roofY;y+=8)trim.disc(metal,px,y,z,r*1.23,1.2,r*1.14);
     }
   }
-  // Base, concentric intarsia, and five different altar silhouettes.
-  const facets=[10,24,32,12,8][i];
-  for(let j=0;j<6;j++){
-    a.disc(j%2?trimColor:ground,0,.29+j*.58,0,7-j*.6,.58,6.9-j*.6,facets);
-    trim.disc(metal,0,.56+j*.58,0,7.04-j*.6,.092,7.03-j*.6,facets);
+  // Only the golden throne has the six tiers and concentric engraved dial.
+  if(i===0){
+    for(let j=0;j<6;j++){
+      a.disc(j%2?trimColor:ground,0,.29+j*.58,0,7-j*.6,.58,6.9-j*.6,10);
+      trim.disc(metal,0,.56+j*.58,0,7.04-j*.6,.092,7.03-j*.6,10);
+    }
+    for(const r of [8,10.6,13.1,19,22])trim.ring(metal,0,.07,0,r,.095,Math.PI/2,0,0,tau,112);
+  }else if(i===1){
+    a.disc(0x5d3925,0,1.71,0,6.4,3.42,3.3,11);
+    for(let k=0;k<12;k++){
+      const t=k*tau/12;
+      trim.oval(k%2?0xa6d972:0x4f9b58,...radial(t,3.9,3.27),1.39,.36,3.1,-.85,t);
+      trim.oval(0xffd1b2,...radial(t+.24,2.91,3.83),.91,.26,2.2,-.94,t+.24);
+    }
+  }else if(i===2){
+    a.disc(0xb6e9df,0,.65,0,6.71,1.3,2.81,32);
+    a.disc(0x4e93ab,0,2.44,0,2.81,2.28,5.2,32);
+    for(let k=0;k<18;k++){
+      const t=k*tau/18;
+      trim.oval(0xffead9,...radial(t,4.13,2.87),.81,.67,2.5,-.9,t);
+      trim.oval(c,...radial(t,5.58,4.85),.39,.39,.39);
+    }
+  }else if(i===3){
+    a.disc(0x180f22,0,1.66,0,6.91,3.32,4.8,6);
+    for(let k=0;k<12;k++){
+      const t=k*tau/12;
+      a.gem(0x3d2633,...radial(t,5.21,2.3),1.41,k%2?5.2:3.61,1.17,-.26,t);
+      trim.gem(0xff5d1a,...radial(t,5.5,2.42),.48,k%2?4.6:3.1,.94,-.26,t);
+    }
+  }else{
+    for(let k=0;k<4;k++){
+      const w=11.6-k*1.47;
+      a.box(k%2?0x52352a:0x965935,0,.46+.92*k,0,w,.92,w);
+      trim.box(metal,0,.9+.92*k,0,w+.16,.11,w+.16);
+    }
   }
   freestanding(0,0,6.8,4.2);
-  for(const r of [8,10.6,13.1,19,22]){
-    trim.ring(metal,0,.018,0,r,.095,Math.PI/2,0,0,tau,112);
-  }
-  for(const r of [9,15,21])rune(0,.18,0,r,r*4);
+  const circles=[[9,15,21],[10.5,19.6],[8.7,18,28],[8,12,21],[8.45,17.6]][i];
+  for(const r of circles)rune(0,.24,0,r,Math.round(r)*4);
   for(let j=0;j<16;j++){
     const angle=tau*j/16;
     const [x,,z]=radial(angle,6,0);
@@ -165,22 +202,23 @@ export function hall(root,physics,i,phone){
     }else if(i===2)trim.curve(0x70d4dc,[radial(angle,8,.15),radial(angle+.49,6,2),radial(angle+1,4,4.3)],.21);
     else if(i===3)trim.gem(0xff8024,x*1.8,.12,z*1.8,.47,.16,j%2?2:3.1,0,angle);
     else a.box(trimColor,x,1.4,z,1.77,2.8,1.05,0,angle);
-    const start=radial(angle,4,3.6);
-    const path=[start,radial(angle,7.6,.21),radial(angle,.1+14,.13),radial(angle+sin(2*j)*.05,23,.13),
-      radial(angle,50,.12),radial(angle+.03,81,.22),radial(angle,89,14),radial(angle+.2,90,47)];
-    lines.line(path,.14,6,86);
-    if(j%2===1){
-      const [u,,v]=radial(angle,21,0);
-      crystal(trim,u,0,v,4.13,c);
-      freestanding(u,v,.54,4);
-      lights.push(vec(u,3.78,v));
-    }
   }
-  rune(0,26,-51,18,56,true);
-  for(const r of [16.4,19.6,22.2])trim.ring(metal,0,26,-51,r,.36,0);
-  for(let j=0;j<16;j++){
-    const t=j*tau/16;
-    trim.gem(metal,22*cos(t),26+22*sin(t),-51,.69,2.93,1,0,0,t-Math.PI/2);
+  // Each sanctuary channels light through its own architectural supports.
+  const pylons=[
+    [[-8,19],[8,19],[-21,8],[21,8],[-19,-26],[28,-32]],
+    [[-17,-8],[25,-4],[-19,14],[12,18]],
+    [[-12,-19],[22,-10],[-23,5],[23,5],[-8,23],[8,23]],
+    [[-14,-18],[27,-11],[-19,17],[12,22]],
+    [[-13,16],[13,16],[-24,-14],[29,-17]]
+  ][i];
+  for(const [x,z] of pylons){
+    if(i===1){
+      a.disc(0x745132,x,1.03,z,.62,2.06,.45,7);
+      trim.oval(0xffcc82,x,2.21,z,1.36,.62,1.36);
+    }else if(i===2)trim.oval(0xfff0bf,x,1.36,z,1.06,1.36,1.06);
+    else crystal(trim,x,0,z,i===4?5.81:4.13,c);
+    freestanding(x,z,.79,4);
+    lights.push(vec(x,i===1||i===2?2.61:3.78,z));
   }
   if(i===0){
     // Ribbed gilded apse with fluted platinum supports and hanging pendants.
@@ -195,7 +233,7 @@ export function hall(root,physics,i,phone){
     }
     for(let j=0;j<20;j++){
       const t=tau*j/20,[x,,z]=radial(t,46,0);
-      if(z>16||Math.abs(x)>28&&z<6)continue;
+      if(z>16||Math.abs(x)>28&&z<6||j===10)continue;
       freestanding(x,z,3.12,54);
       for(let k=0;k<10;k++)trim.bar(k%2?metal:0xd6dce5,[x+2*sin(.628*k),0,z+2*cos(.628*k)],
         [x+1.64*sin(.628*k),53,z+1.64*cos(.628*k)],.66,.48,9);
@@ -210,6 +248,7 @@ export function hall(root,physics,i,phone){
         [50*x,3,-62+27*z],[70*x,.3,-62+32*z]];
       a.curve(j%3?0x5c3926:0x775237,rootPath,4.22);
       const crown=[[0,73,-62],[x*29,58,-35+z*26],[x*56,49,z*49],[x*74,29,z*71],[x*81,-3,z*75]];
+      if(z>.86&&Math.abs(x)<.33)continue;
       a.curve(0x67432b,crown,3.1);
       lines.line(crown.map(([x,y,z])=>[x,y-3,z]),.22,55,52);
       if(z>.38){
@@ -224,6 +263,7 @@ export function hall(root,physics,i,phone){
     }
     for(let j=0;j<26;j++){
       const t=tau*j/26;
+      if(sin(t)>.82||Math.abs(sin(t))<.15)continue;
       const b=group(root,cos(t)*25,.03,sin(t)*25),petals=sculpt(b);
       for(let k=0;k<8;k++){
         const f=k*tau/8;
@@ -242,9 +282,11 @@ export function hall(root,physics,i,phone){
     const glass=mesh(root,new T.SphereGeometry(81,72,32,0,tau,0,1.56),glow(0x54dcee,.064));
     glass.scale.y=.81;
     for(let j=0;j<18;j++){
-      const t=tau*j/18;
+      const t=tau*(j+.5)/18;
       trim.curve(0x4c9eab,[radial(t,81,0),radial(t,74,28),radial(t,49,52),radial(t,0,66)],.61,36);
       const x=sin(t)*76,z=cos(t)*76;
+      if(z>61&&Math.abs(x)<17)continue;
+      a.oval(0x447585,x,-2.3,z,6,4.1,7);
       for(let k=0;k<8;k++){
         const q=x+(k-4)*2;
         a.curve(k%2?0xf07182:0xd78e68,[[x,0,z],[x+k*.42,10,z+k],[q,15+k,z+3],[q+sin(k)*2,23+k*2,z]],1.12);
@@ -260,11 +302,12 @@ export function hall(root,physics,i,phone){
     for(let j=0;j<54;j++){
       const t=tau*j/54,h=19+19*(1+cos(j*5.3));
       const [x,,z]=radial(t,82,0);
-      a.disc(0x291f30,x,h*.5,z,5.77,h,5.25,6);
+      if(z>60&&Math.abs(x)<18)continue;
+      a.disc(0x291f30,x,h*.5-4,z,5.77,h+8,5.25,6);
       trim.disc(0xff6628,x,h,z,5.27,.54,5.21,6);
       if(j%2)continue;
-      const trail=[[x,h,z],[x*.97,h*.6,z*.95],[x*.91,.6,z*.91],
-        [x*.81,.17,z*.71],[x*.54,.16,z*.56],[x*.5,.15,z*.43]];
+      const trail=[[x,h,z],[x*.97,h*.6,z*.95],[x*.91,-4,z*.91],
+        [x*.81,-6,z*.71],[x*.54,-6,z*.56],[x*.5,-6,z*.43]];
       a.curve(0xc33813,trail,1.42);
       lines.line(trail,1.51,24+j,64);
     }
@@ -274,18 +317,9 @@ export function hall(root,physics,i,phone){
       rune(0,59-k*2,0,r-2,80);
     }
   }else{
-    // Suspended strata and multi-storey mining galleries cut across the cliff.
-    for(let k=0;k<5;k++){
-      const y=7+11*k;
-      a.box(k%2?trimColor:ground,0,y,-66,143,2.6,17);
-      for(let j=-8;j<=8;j++){
-        a.disc(ground,8*j,y+5,-61,1.61,11,1.03,8);
-        crystal(trim,8*j,y+1,-58,6,j%2?0x75dbde:metal);
-      }
-      lines.line([[-71,y,-57],[0,y,-57],[71,y,-57]],.39,4*k);
-    }
     for(let j=0;j<50;j++){
       const t=tau*j/50,[x,,z]=radial(t,74,0);
+      if(z>57&&Math.abs(x)<21)continue;
       const r=2+2*sin(j*.78)**2;
       a.disc(trimColor,x,36,z,r,72,r*.7,8);
       a.disc(rock[i],x,67,z,r,14,r*3,8);
@@ -308,22 +342,18 @@ export function hall(root,physics,i,phone){
     }
   }
   const pools=[];
-  for(const s of sides){
-    const water=mesh(root,new T.CircleGeometry(12,64),new T.MeshStandardMaterial({
-      color:i===3?0xa53312:0x247a8a,roughness:.15,metalness:.38,emissive:i===3?0xff3908:c
-    }),s*51,.066,21);
+  const ponds=i===1?[[-31,-29,13],[35,43,10],[-38,42,12]]:i===4?[[53,55,13],[-23,-18,9]]:[];
+  for(const [x,z,r] of ponds){
+    const water=mesh(root,new T.CircleGeometry(r,48),new T.MeshStandardMaterial({
+      color:0x247a8a,roughness:.15,metalness:.38,emissive:0x33a9a2
+    }),x,.084,z);
     water.rotation.x=-Math.PI/2;
-    water.visible=i!==0;
     pools.push(water);
-    if(i!==0){
-      trim.ring(metal,s*51,.08,21,12,.31);
-      freestanding(s*51,21,11.8,1);
-      for(let k=0;k<6;k++){
-        const u=tau*k/6;
-        const x=s*51+sin(u)*9,z=21+cos(u)*9;
-        lines.line([[x,.21,z],[s*51,.21,21],[s*51,.24,21+s*10]],.11,54);
-        if(i===4)crystal(trim,x,0,z,9,0x9cd3d3,u*.05);
-      }
+    freestanding(x,z,r-.3,1);
+    for(let k=0;k<24;k++){
+      const t=tau*k/24,u=x+sin(t)*r,v=z+cos(t)*r;
+      a.oval(i===4?0x584436:0x476131,u,0,v,r*.18,.49+.3*sin(8*k),1.3,0,t);
+      if(i===4&&k%3===0)crystal(trim,u,0,v,7+3*sin(k),0x9cd3d3,sin(t)*.36);
     }
   }
   const architecture=weather(a.finish(),.95);
@@ -332,14 +362,15 @@ export function hall(root,physics,i,phone){
   inlay.castShadow=false;
   const dust=mist(root,72,36,c,phone?360:880);
   const send=lines.finish();
-  return {lights,update(t,dt,v,pulse){
+  return {lights,canWalk,update(t,dt,v,pulse){
     const p=v.output;
     send(dt,p,pulse);
+    for(const tick of animate)tick(t,p);
     rings.forEach((r,j)=>{
       r.rotation.z+=(j%2?-1:1)*dt*(.031+.021*(j%7))*(.35+1.3*p+3*pulse);
       r.material.opacity=.12+.74*p+.12*sin(2*t+j);
     });
-    for(const m of pools)m.material.emissiveIntensity=(i===3?1.6:.24)*(.09+p)*(.9+.15*sin(t*3));
+    for(const m of pools)m.material.emissiveIntensity=.24*(.09+p)*(.9+.15*sin(t*3));
     inlay.material.emissive.setHex(c).multiplyScalar((.014+.048*p+.053*pulse)*(1+.26*sin(t*1.61)));
     blooms.forEach((b,j)=>{
       const growth=.3+.7*p+.17*pulse+.12*sin(t*.83+j);

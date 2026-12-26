@@ -20,10 +20,21 @@ function walk(g,dx,dz){
   end.x+=dx;end.z+=dz;
   for(let j=0;j<n;j++){
     const r=g.physics.moveAndCollide({pos:g.playerPos,velY:g.playerVelY,isGrounded:g.isGrounded,dx:dx/n,dz:dz/n,dt:.03,
-      getBaseTerrainY:(x,z)=>g._getGroundHeight(x,z),extraBlockCheck:()=>false});
+      getBaseTerrainY:(x,z)=>g._getGroundHeight(x,z),extraBlockCheck:(x,z)=>g._outsideInterior(x,z)});
     g.playerVelY=r.velY;g.isGrounded=r.isGrounded;
   }
   check(Math.hypot(end.x-g.playerPos.x,end.z-g.playerPos.z)<.4,'Blocked path to '+end.toArray()+' at '+g.playerPos.toArray());
+}
+function follow(g,path){
+  for(const [x,y,z] of path){
+    walk(g,x-g.playerPos.x,z-g.playerPos.z);
+    check(Math.abs(g.playerPos.y-y)<.4,'Missed landing '+[x,y,z]+' at '+g.playerPos.toArray());
+  }
+}
+function approach(path){
+  const [x,y,z]=path.at(-1),[u,,v]=path.at(-2);
+  const f=5/Math.hypot(x-u,z-v);
+  return [...path.slice(0,-1),[x+(u-x)*f,y,z+(v-z)*f]];
 }
 export async function checkDepths(g){
   const d=g.defense.sim, results=[];
@@ -50,11 +61,10 @@ export async function checkDepths(g){
     };
     advance(.15);
     check(room.v.state===0,'Sleep '+id);
-    walk(g,0,-19);
-    walk(g,-37,0);
-    walk(g,0,-58);
-    walk(g,-5,0);
-    check(Math.abs(g.playerPos.y-10)<.1,'Stair '+id);
+    const [entry,left,right]=room.paths,west=approach(left),east=approach(right);
+    check(g._outsideInterior(60,-60)===(id==='thuy'||id==='hoa'),'Bridge boundary '+id);
+    follow(g,entry.slice(2,-1));
+    follow(g,west);
     d.altar.hearts.levels[i]=100;
     for(let j=0;j<4;j++)use(g,'relay');
     advance(3);
@@ -65,19 +75,14 @@ export async function checkDepths(g){
     k.grid.update(6);
     check(shield.material.uniforms.strength.value<.3,'Weakened shield '+id);
     check(g.progress.current.hearts[i]===0,'Save drain '+id);
-    walk(g,5,0);
-    walk(g,0,58);
-    walk(g,37,0);
-    walk(g,0,-36);
+    follow(g,west.reverse());
+    follow(g,[entry.at(-1)]);
     use(g,'heart');
     advance(4.5);
     check(room.v.power===1&&room.v.output>.95,'Restore '+id);
     check(g.progress.current.hearts[i]===100&&validSave(g.progress.current),'Save '+id);
     check(Math.abs(g.progress.current.position[0]-p.x)<.01,'Interior saved as outside '+id);
-    walk(g,0,36);
-    walk(g,37,0);
-    walk(g,0,-58);
-    walk(g,5,0);
+    follow(g,east);
     use(g,'summon');
     advance(.4);
     check(room.v.state===3,'Awake '+id);
@@ -87,7 +92,9 @@ export async function checkDepths(g){
     room.camera();
     check(before.distanceTo(g.camera.position)>1,'Observer '+id);
     button.click();
-    g._exitHome();
+    follow(g,east.reverse());
+    follow(g,entry.slice(0,-1).reverse());
+    use(g,'leave_home');
     check(g.physics===physics&&p.distanceTo(g.playerPos)<.1&&k.root.visible,'Exit '+id);
     check(!document.querySelector('.depth-status'),'Leaked HUD '+id);
     k.grid.update(6);
