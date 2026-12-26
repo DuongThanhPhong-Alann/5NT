@@ -4,6 +4,7 @@ import { battleground, awakening } from '../world/battleground.js';
 import { elements, centerZ, sanctumFloor } from '../world/mandala.js';
 import { origins, shrines } from '../world/sacredBeasts.js';
 import { soundEngine } from '../audio/soundEngine.js';
+import { AltarView } from './altarView.js';
 import '../styles/defense.css';
 
 const count = (bits) => bits.toString(2).split('1').length - 1;
@@ -36,11 +37,12 @@ export class CapitalDefense {
     this.button.title = 'Bảng phòng thủ Thánh Đô (B)';
     this.button.onclick = () => this.open();
     game.questBoxEl.before(this.button);
+    this.altarView=new AltarView(this);
     this.restore();
   }
 
-  restore(honors) {
-    this.sim = new Defense({ ...newHonors(), ...honors }, (kind, data) => this.signal(kind, data));
+  restore(honors,stones,hearts) {
+    this.sim = new Defense({ ...newHonors(), ...honors }, (kind, data) => this.signal(kind, data),Math.random,stones,hearts);
     this.nextUI = 0;
     this.lastResult = '';
     this.destination = null;
@@ -55,6 +57,16 @@ export class CapitalDefense {
       return;
     }
     this.nextUI = 0;
+    if (kind === 'cancel' && here) w._showToast('Đã ngắt truyền phép trước khi chạm đá.');
+    if (kind === 'reinforce') {
+      w._saveProgress();
+      if (here) {
+        soundEngine.playSleepChime();
+        const prefix = data.reconnected ? 'Đã tái kết nối' : 'Đã nạp đầy';
+        w._showToast(prefix+' '+elements[data.index]+' Thạch · Giảm sát thương '+Math.ceil(this.sim.altar.boost[data.index])+' giây'+
+          (data.repair>0?' · +'+Math.round(data.repair)+' kết giới':''));
+      }
+    }
     if (kind === 'alarm') {
       this.lastResult = '';
       if (here) {
@@ -121,6 +133,7 @@ export class CapitalDefense {
     const d = this.sim,
       e = d.event,
       w = this.game;
+    this.altarView.refresh();
     const percent = Math.ceil(d.energy / 10);
     this.health.style.width = d.hp / 1.5 + '%';
     this.button.hidden = !e && w.currentRegion !== 'capital';
@@ -270,6 +283,7 @@ export class CapitalDefense {
       w.camera.position.copy(safePos);
       w.camera.lookAt(lookTarget);
     } else this.pan = 0;
+    this.altarView.camera();
     this.vision(w, this.sim);
   }
 
@@ -334,8 +348,14 @@ export class CapitalDefense {
         } else w._showToast(rite + ' · Đã nhận phúc lành của ' + name);
         break;
       }
+      case 'sanctum':
+        if(i!==5) {
+          this.altarView.start(i);
+          return true;
+        }
+        // The central stone and the local lore buttons share the same inscriptions.
       case 'bond':
-      case 'sanctum': {
+      case 'inscription': {
         if (i === 5) {
           w._openDialogue('Bạch Nguyên Thạch', 'Ngũ Hành Thần Trận', [
             'Xưa kia, cả năm Thánh Thú cùng đặt một phần sinh mệnh vào đá. Hoàng tộc đã mài một viên đá trắng rỗng ruột để ánh sáng của cả năm có thể gặp nhau.',

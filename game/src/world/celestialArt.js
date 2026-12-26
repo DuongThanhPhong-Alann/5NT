@@ -116,37 +116,51 @@ export function arch(a, x, y, z, w, h) {
   a.gem(aqua, x, y + h + w, z + w * 0.18, w * 0.16, w * 0.32, w * 0.15);
 }
 
-// Angular writing cut into a rotating annulus, rendered in a single draw.
+// Inscriptions use a sixteen-sign syllabary on an eight-unit grid. The first
+// five radicals depict a blade, a shoot, a tide, a flame and strata. The
+// remaining signs read as source, flow, gather, ward, sky, return and seals.
+const scripture=[
+  'M0 -4L2 0L0 3L-2 0Z M-3 1H3 M0 1V4',
+  'M0 4V-4 M-3 -2L0 1L3 -2 M-2 3L0 1L2 3',
+  'M-3 -2L-1 0L1 -2L3 0 M-3 1L-1 3L1 1L3 3 M0 -4V-2',
+  'M0 -4L3 1L0 4L-3 1Z M-1 2L0 0L1 2',
+  'M-3 3H3 M-3 1L0 -1L3 1 M-2 -2L0 -4L2 -2',
+  'M0 -4V-2L3 0L0 2L-3 0L0 -2 M0 2V4',
+  'M-2 -4L2 -1L-2 2L0 4 M2 -4V-1 M-3 -1H2',
+  'M-3 -3L0 0L3 -3 M-3 0L0 3L3 0 M0 0V4',
+  'M0 -4L3 -2V1L0 4L-3 1V-2Z M0 -1V2',
+  'M-3 -1L0 -4L3 -1 M-3 2L0 -1L3 2 M0 -1V4',
+  'M0 4V-4L-3 -1L0 1L3 -1L0 -4 M-2 3H2',
+  'M0 -4L2 -2L0 0L-2 2L0 4L2 2L0 0L-2 -2Z',
+  'M-3 -3L3 3 M-3 3L3 -3 M0 -4V4',
+  'M-3 0L0 -3L3 0L0 3Z M-3 0H3',
+  'M-3 -2H3L0 1L-3 -2 M-2 2L0 4L2 2 M0 -4V-2',
+  'M0 -4L3 0L0 4L-3 0Z M0 -1V1 M-1 0H1'
+];
+let atlas;
+export function glyphAtlas(){
+  if(atlas)return atlas;
+  const canvas=document.createElement('canvas');
+  canvas.width=1536;
+  canvas.height=112;
+  const ctx=canvas.getContext('2d');
+  ctx.lineJoin=ctx.lineCap='round';
+  ctx.strokeStyle='white';
+  ctx.lineWidth=.49;
+  ctx.shadowColor='#fff';
+  ctx.shadowBlur=4;
+  scripture.forEach((path,i)=>{
+    ctx.setTransform(11,0,0,11,(i+.5)*96,56);
+    ctx.stroke(new Path2D(path));
+  });
+  atlas=new T.CanvasTexture(canvas);
+  atlas.wrapS=T.RepeatWrapping;
+  atlas.anisotropy=4;
+  return atlas;
+}
 export function runes(root, r, y, color, n = 48, upright = false) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 2048;
-  canvas.height = 96;
-  const ctx = canvas.getContext('2d');
-  ctx.strokeStyle = 'white';
-  ctx.lineWidth = 4;
-  ctx.shadowColor = 'white';
-  ctx.shadowBlur = 5;
-  const width = canvas.width / 32;
-  for (let i = 0; i < 32; i++) {
-    ctx.save();
-    ctx.translate(width * (i + 0.5), 48);
-    ctx.beginPath();
-    ctx.moveTo(0, 34);
-    ctx.lineTo(0, -34);
-    for (let j = 0; j < 5; j++)
-      if ((i * 17 + 11) & (1 << j)) {
-        const v = 22 - j * 10,
-          s = j % 2 ? 1 : -1;
-        ctx.moveTo(0, v + 8);
-        ctx.lineTo(18 * s, v - 6);
-        ctx.lineTo((i + j) % 3 ? 0 : 18 * s, v - 20);
-      }
-    ctx.stroke();
-    ctx.restore();
-  }
-  const map = new T.CanvasTexture(canvas);
-  map.wrapS = T.RepeatWrapping;
-  map.repeat.set(n / 32, 1);
+  const map = glyphAtlas().clone();
+  map.repeat.set(n / 16, 1);
   const geo = new T.RingGeometry(r - (r * 4) / n, r + (r * 4) / n, 128);
   const uv = geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (i % 129) / 128, Math.floor(i / 129));

@@ -1,0 +1,99 @@
+// Run with a disposable save from the world stage, passing the live game.
+import {validSave} from '../src/progress/schema.js';
+import {realms} from '../src/world/depths/energy.js';
+const check=(ok,message)=>{if(!ok)throw Error(message);};
+async function arrive(g,id,spot){
+  g.travelToRegion(id,spot);
+  for(let n=0;n<500&&g.travelling;n++)await new Promise(r=>setTimeout(r,40));
+  check(!g.travelling&&!g.contextLost&&g.currentRegion===id,'Travel '+id);
+  g._updateInteractables();
+}
+function use(g,type){
+  g._updateInteractables();
+  check(g.nearestInteractable?.type===type,'Expected '+type+' near '+g.playerPos.toArray()+' got '+g.nearestInteractable?.type);
+  g._triggerInteract(g.nearestInteractable);
+}
+function walk(g,dx,dz){
+  const n=Math.ceil(Math.hypot(dx,dz)/.24);
+  const end=g.playerPos.clone();
+  end.x+=dx;end.z+=dz;
+  for(let j=0;j<n;j++){
+    const r=g.physics.moveAndCollide({pos:g.playerPos,velY:g.playerVelY,isGrounded:g.isGrounded,dx:dx/n,dz:dz/n,dt:.03,
+      getBaseTerrainY:(x,z)=>g._getGroundHeight(x,z),extraBlockCheck:()=>false});
+    g.playerVelY=r.velY;g.isGrounded=r.isGrounded;
+  }
+  check(Math.hypot(end.x-g.playerPos.x,end.z-g.playerPos.z)<.4,'Blocked path to '+end.toArray()+' at '+g.playerPos.toArray());
+}
+export async function checkDepths(g){
+  const d=g.defense.sim, results=[];
+  for(const [i,[id]] of realms.entries()){
+    await arrive(g,id,'depths');
+    for(let j=0;j<36;j++)g._updatePlayer(.05,g.clock.elapsedTime+j*.05);
+    const k=g.activeKingdom,p=g.playerPos.clone(),physics=g.physics;
+    check(k.grid.sites.length>6&&k.grid.i===i,'Grid '+id);
+    check(!g.physics.collidesHorizontal(p.x,p.z,p.y),'Blocked threshold '+id);
+    use(g,'depths');
+    const room=g.interior;
+    check(room?.depths&&room.v.i===i,'Interior '+id);
+    let elapsed=0;
+    const advance=seconds=>{
+      for(let k=0;k<seconds*20;k++)room.update(elapsed+=.05,.05);
+    };
+    advance(.15);
+    check(room.v.state===0,'Sleep '+id);
+    walk(g,0,-19);
+    walk(g,-37,0);
+    walk(g,0,-58);
+    walk(g,-5,0);
+    check(Math.abs(g.playerPos.y-10)<.1,'Stair '+id);
+    d.altar.hearts.levels[i]=100;
+    for(let j=0;j<4;j++)use(g,'relay');
+    advance(3);
+    check(room.v.state===4,'Protect '+id);
+    g.renderer.render(g.scene,g.camera);
+    check(g.renderer.info.programs.every(p=>p.diagnostics?.runnable!==false),'Shader '+id);
+    check(d.altar.hearts.levels[i]<20,'Depletion '+id);
+    check(g.progress.current.hearts[i]===0,'Save drain '+id);
+    walk(g,5,0);
+    walk(g,0,58);
+    walk(g,37,0);
+    walk(g,0,-36);
+    use(g,'heart');
+    advance(4.5);
+    check(room.v.power===1&&room.v.output>.95,'Restore '+id);
+    check(g.progress.current.hearts[i]===100&&validSave(g.progress.current),'Save '+id);
+    check(Math.abs(g.progress.current.position[0]-p.x)<.01,'Interior saved as outside '+id);
+    walk(g,0,36);
+    walk(g,37,0);
+    walk(g,0,-58);
+    walk(g,5,0);
+    use(g,'summon');
+    advance(.4);
+    check(room.v.state===3,'Awake '+id);
+    const button=document.querySelector('.depth-status button');
+    const before=g.camera.position.clone();
+    button.click();
+    room.camera();
+    check(before.distanceTo(g.camera.position)>1,'Observer '+id);
+    button.click();
+    g._exitHome();
+    check(g.physics===physics&&p.distanceTo(g.playerPos)<.1&&k.root.visible,'Exit '+id);
+    check(!document.querySelector('.depth-status'),'Leaked HUD '+id);
+    results.push([id,room.beast.count,k.grid.sites.length]);
+  }
+  await arrive(g,'capital','mandala');
+  for(let i=0;i<5;i++){
+    await arrive(g,'capital','stone-'+i);
+    d.altar.levels[i]=5;
+    use(g,'sanctum');
+    for(let j=0;j<211;j++){
+      d.tick(.05,g.envSystem.worldHour,g.playerPos);
+      if(j%20===0){
+        g.defense.city.update(.05,d.time,d,null);
+        g.defense.camera(.05);
+      }
+    }
+    check(!d.altar.ritual&&d.altar.levels[i]===100&&d.altar.boost[i]>0,'Capital reinforcement '+i);
+  }
+  return results;
+}

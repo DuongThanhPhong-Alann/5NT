@@ -13,6 +13,9 @@ import { FireCampaign } from './fireCampaign.js';
 import { astralGlass, buildFountainDetails, contactShadow, decorateStall, plazaMosaic } from '../world/sanctumDetails.js';
 import { makeJewel } from '../world/characterDetails.js';
 import { compactDevice, pixelRatio, batchRigid, releaseObject, registerDetails } from '../graphics/sceneTools.js';
+import { connectRealm } from '../world/depths/network.js';
+import { realms } from '../world/depths/energy.js';
+import { openDepths } from './depths.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -1638,9 +1641,13 @@ export class HolyCapital3DScene {
       this._rebuildPhysicsForCurrentRegion();
     }
     if (this.farmGroup) this.farmGroup.visible = radius > 900 - this.streamRadius;
+    const panorama=this.defense?.altarView.panorama>.12;
     for (const zone of this.streamingZones) {
       const distance=Math.hypot(x-zone.x,z-zone.z);
-      zone.group.visible = distance < zone.radius + Math.min(this.streamRadius, zone.maxDistance ?? Infinity);
+      // Retain the silhouettes of the houses and trees under the whole dome.
+      // Detailed trim and interiors still use their normal distance limits.
+      const skyline=panorama && zone.group.isInstancedMesh && zone.maxDistance>=330;
+      zone.group.visible = skyline || distance < zone.radius + Math.min(this.streamRadius, zone.maxDistance ?? Infinity);
       if (zone.rows && zone.group.visible) {
         const near = distance < (this.qualityLevel==='low'?44:68);
         zone.rows.count = near ? zone.fullCount : Math.ceil(zone.fullCount / (distance>99?8:4));
@@ -1762,6 +1769,9 @@ export class HolyCapital3DScene {
           setTimeout(() => this.curtainEl.classList.remove('active'), 160);
           return;
         }
+        if (regionId!==UMBRA_REALM_ID) {
+          this.activeKingdom.grid=connectRealm(this.activeKingdom,this.defense.sim.altar);
+        }
         this.scene.add(this.activeKingdom.root);
         if (regionId !== UMBRA_REALM_ID) {
           this.activeKingdom.neighbours = neighbourhood(this.activeKingdom.root, regionId, this.activeKingdom.villagers, this.isPhone);
@@ -1802,7 +1812,7 @@ export class HolyCapital3DScene {
           this.questState.resonatedPortal = true;
           this._renderQuestUI();
         }
-        if (regionId === 'thuy') {
+        if (regionId === 'thuy' && spot!=='depths') {
           this._showToast('Đi theo lối cát ngọc xuống biển. Khi vào nước, bạn sẽ tự biến thành người cá.');
         } else if (!spot) {
           const destinationName = ELEMENTS[regionId]?.kingdom.name || UMBRA_TELEPORT_DESTINATION.kingdom.name;
@@ -1850,7 +1860,12 @@ export class HolyCapital3DScene {
     if(this.activeKingdom && spot==='sanctuary'){
       spot='site-'+this.activeKingdom.waypoints.findIndex(p=>p.label.startsWith('Thánh Địa '));
     }
-    if (this.currentRegion==='capital' && (Object.hasOwn(stops,spot)||spot==='cellar')) {
+    if(this.activeKingdom?.grid && spot==='depths'){
+      spot='site-'+this.activeKingdom.waypoints.indexOf(this.activeKingdom.grid.waypoint);
+    }
+    if (this.currentRegion==='capital' && /^stone-[0-4]$/.test(spot)) {
+      this.defense.altarView.place(Number(spot.at(-1)));
+    } else if (this.currentRegion==='capital' && (Object.hasOwn(stops,spot)||spot==='cellar')) {
       this.defense.place(spot);
     } else if (this.activeKingdom && (spot === 'nearby-home' || spot.startsWith('site-'))) {
       this.bannerEl.classList.add('hidden');
@@ -2091,6 +2106,10 @@ export class HolyCapital3DScene {
         <strong>Thánh Đô · Hoàng thành và bốn phòng tuyến</strong>
         ${Object.entries(stops).map(([spot,[name]])=>`<button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="${spot}">${name}</button>`).join('')}
       </div>
+      <div class="wm-quick-strip wm-local">
+        <strong>Địa Tâm Ngũ Hành · Chọn lối vào, sau đó nhấn E hoặc chạm lời nhắc</strong>
+        ${realms.map(([id,title],i)=>`<button class="wm-quick-btn" data-quick-region="${id}" data-quick-spot="depths">${title} · ${Math.floor(this.defense.sim.altar.hearts.levels[i])}%</button>`).join('')}
+      </div>
       ${localStops.length ? `<div class="wm-quick-strip wm-local">
         <strong>Đi trong vương quốc</strong>
         <small>◆ Chọn bến, sau đó nhấn E hoặc chạm lời nhắc để chọn chuyến.</small>
@@ -2151,6 +2170,8 @@ export class HolyCapital3DScene {
       4 * Number(this.questState.resonatedPortal);
     this.progress.write({
       version: 2, completed: this.campaign.completed, flags, honors: {...this.defense.sim.honors},
+      stones: this.defense.sim.altar.snapshot(),
+      hearts: this.defense.sim.altar.hearts.snapshot(),
       stage: this.campaign.stage, replay: this.campaign.replay,
       elementId: h.elementId, name: h.name, alt: !!h.useAltGender, weaponTier: h.weaponTier,
       outfit: this.selectedOutfit?.id || '', region: this.currentRegion,
@@ -2191,7 +2212,7 @@ export class HolyCapital3DScene {
   start(heroData) {
     const save = this.progress?.current;
     const resume = save && !heroData.initialDest;
-    this.defense.restore(save?.honors);
+    this.defense.restore(save?.honors,save?.stones,save?.hearts);
     this.campaign.completed = save?.completed || 0;
     this.campaign.stage = save?.stage ?? 0;
     this.campaign.replay = save?.replay ?? false;
@@ -2357,6 +2378,7 @@ export class HolyCapital3DScene {
   _skillMove(fwd, distance, duration) {
     const dx = fwd.x * distance, dz = fwd.z * distance;
     const fraction = this.physics.sweepFraction(this.playerPos, dx, dz, (x, z, y) => {
+      if (this.interior) return Math.abs(x)>this.interior.halfW||Math.abs(z)>this.interior.halfD;
       const r = Math.hypot(x, z);
       if (this.currentRegion !== 'capital') {
         return r > this.activeKingdom.boundaryRadius;
@@ -2371,6 +2393,8 @@ export class HolyCapital3DScene {
 
   _castSkill(idx) {
     if (this.journey) return;
+    if (this.interior?.v?.recharge) return;
+    if (this.defense.sim.altar.ritual?.age < 1.1) return;
     if (this.campaign.busy || this.dialogueQueue || this.travelling || !this.hero || idx < 0 || idx >= 5 || this.cooldowns[idx] > 0) return;
     const el = this.hero.element;
     const sk = el.skills[idx];
@@ -2466,7 +2490,7 @@ export class HolyCapital3DScene {
 
   _enterHome(entry) {
     if (this.interior || this.teleportLock || this.campaign.busy) return;
-    const room = expandedHome(this.currentRegion, entry);
+    const room = entry.type==='depths' ? openDepths(this,entry.index) : expandedHome(this.currentRegion, entry);
     room.outside = {
       pos: this.playerPos.clone(), facing: this.playerFacing, flying: this.isFlying,
       swimming: this.isSwimming, grounded: this.isGrounded, swimLift: this.swimLift,
@@ -2476,7 +2500,7 @@ export class HolyCapital3DScene {
     };
     this._resetThreshold();
     this.interior = room;
-    this.scene.fog = null;
+    this.scene.fog = room.fog ?? null;
     for (const obj of this.scene.children) {
       if (!obj.visible || obj.isLight || obj === this.playerRig.group || obj === this.footShadow) continue;
       obj.visible = false;
@@ -2492,6 +2516,7 @@ export class HolyCapital3DScene {
     this.camYaw = 0;
     this.camPitch = .085;
     this.camDist = 5.8;
+    room.enter?.();
     this.btnExitHome.classList.remove('hidden');
     this.roomBadgeEl.classList.add('hidden');
     this._syncFlightControls();
@@ -2515,6 +2540,7 @@ export class HolyCapital3DScene {
   _exitHome(inner = false) {
     if (!this.interior) return;
     const { outside, root } = this.interior;
+    this.interior.dispose?.();
     this.interior = null;
     this._resetThreshold();
     releaseObject(root);
@@ -2596,9 +2622,12 @@ export class HolyCapital3DScene {
     if (this.campaign.busy || this.travelling || this.dialogueQueue) return;
     if (this.journey) return this.journey.leave();
     if (this.defense.interact(item)) return;
+    if (item.type==='depths') return this._enterHome(item);
+    if (this.interior?.depths && item.type!=='leave_home') return this.interior.use(item);
     if (item.type === 'ride') return;
     if (item.type === 'station') return this._chooseTransit(item);
     if (item.type === 'crystalGate') {
+      if(this.activeKingdom.grid)this.defense.sim.altar.hearts.load(this.activeKingdom.grid.i,1);
       soundEngine.playTransit('crystal',1);
       this._placePlayerAtSpot('site-' + item.target);
       this._saveProgress();
@@ -3690,18 +3719,25 @@ export class HolyCapital3DScene {
     }
     if (!this.interior) this._updateWorldAnimations(dt, t);
     this._updatePlayer(dt, t);
+    if (this.interior?.depths) this.interior.update(t,dt);
     this._updateCamera(dt);
     this.defense.camera(dt);
+    this.interior?.camera?.();
     this._updateVFX(dt);
     if (!this.interior) this.campaign.tick(t, dt);
     this._updateInteractables();
     this._updateCooldownUI(dt);
     this._drawMinimap();
 
-    if (!this.composer) {
-      this.renderer.render(this.scene, this.camera);
-    } else {
-      this.composer.render();
+    // Keep the city readable through the dome even in heavy weather.
+    const fog=this.scene.fog, density=fog?.density;
+    const panorama=this.defense.altarView.panorama;
+    if (fog && panorama) fog.density=Math.min(density,.36/Math.max(1,this.camera.position.length()*panorama));
+    try {
+      if (!this.composer) this.renderer.render(this.scene, this.camera);
+      else this.composer.render();
+    } finally {
+      if (fog) fog.density=density;
     }
   }
 
@@ -3947,6 +3983,7 @@ export class HolyCapital3DScene {
     // Active 100x Kingdom Animations (villagers, floating crystals, return portal, windmills, swimming fish!)
     if (this.currentRegion !== 'capital' && this.activeKingdom) {
       const kd = this.activeKingdom;
+      const supply = kd.grid?.update(dt,this.playerPos) ?? 1;
       kd.trackCover(this.playerPos);
       kd.transit.update(dt,this.playerPos,soundEngine,this.envSystem.worldHour);
       if (this.departures) this._refreshDepartures();
@@ -3956,21 +3993,28 @@ export class HolyCapital3DScene {
         else if (ao.type === 'lanterns') {
           const hour = this.envSystem.worldHour;
           ao.clock.value = t;
-          ao.flame.intensity = (hour >= 18 || hour < 6 ? 155 : 46) * (1 + 0.08 * Math.sin(t * 4.2));
+          ao.flame.intensity = supply * (hour >= 18 || hour < 6 ? 155 : 46) * (1 + 0.08 * Math.sin(t * 4.2));
           ao.festival.value = THREE.MathUtils.smoothstep(hour, 18, 18.25) *
             (1 - THREE.MathUtils.smoothstep(hour, 20.75, 21));
         }
         else if (ao.type === 'merfolk') ao.merfolk.swim(dt, false);
-        else if (ao.type === 'wind') ao.windTime.value += dt * 1.35;
-        else if (ao.type === 'lava') ao.mat.emissiveIntensity = ao.base + Math.sin(t * 2.1 + ao.phase) * ao.amplitude;
+        else if(ao.type==='grove'){
+          ao.canopy.color.setRGB(.66+.34*supply,.37+.63*supply,.46+.54*supply);
+          ao.bamboo.color.setHex(0x6ba95a).multiplyScalar(.4+.6*supply);
+        }
+        else if(ao.type==='petals'){
+          ao.mesh.material?.color?.setRGB(.68+.32*supply,.41+.59*supply,.43+.57*supply);
+        }
+        else if (ao.type === 'wind') ao.windTime.value += dt * 1.35*supply;
+        else if (ao.type === 'lava') ao.mat.emissiveIntensity = supply*(ao.base + Math.sin(t * 2.1 + ao.phase) * ao.amplitude);
         else if (ao.type === 'float') {
           ao.mesh.position.y = ao.baseY + Math.sin(t * 2.2 + ao.phase) * 0.45;
           ao.mesh.rotation.y += dt * 0.8;
         }
       }
-      for (const rot of kd.windmills) rot.rotation.z -= dt * 0.85;
+      for (const rot of kd.windmills) rot.rotation.z -= dt * 0.85*supply;
       if (kd.crystalOceanMat) {
-        kd.crystalOceanMat.uniforms.uTime.value = t;
+        kd.crystalOceanMat.uniforms.uTime.value += dt*supply;
         const targetVis = this.canDive ? 1.0 : 0.0;
         kd.crystalOceanMat.uniforms.uCrystalVision.value += (targetVis - kd.crystalOceanMat.uniforms.uCrystalVision.value) * Math.min(1, dt * 3.0);
       }
@@ -4393,7 +4437,7 @@ export class HolyCapital3DScene {
 
     // Update live District / Kingdom Zone Name HUD!
     let distName = '';
-    if (this.interior) distName = room?.building || 'Đại sảnh';
+    if (this.interior) distName = this.interior.title || room?.building || 'Đại sảnh';
     else if (this.currentRegion === 'capital') {
       distName = getCapitalDistrictName(this.playerPos.x, this.playerPos.z);
     } else {
@@ -4439,9 +4483,13 @@ export class HolyCapital3DScene {
     const target = this.playerPos.clone();
     target.y += 1.65;
     const lookTarget = target.clone();
+    if(this.interior?.depths){
+      const height=this.interior.v.i===1?.343:.284;
+      lookTarget.y+=Math.min(8.4,this.camDist*height);
+    }
     if(!this.interior && this.currentRegion==='capital') {
       const {x,z}=this.playerPos;
-      if(Math.hypot(x,z+264)<79)lookTarget.y+=Math.min(4.8,Math.hypot(x,z+264)*.1);
+      if(Math.hypot(x,z+264)<79)lookTarget.y+=Math.min(3.8,Math.hypot(x,z+264)*.1);
       if(['light','wind','thunder'].some(id=>Math.hypot(x-stops[id][1],z-stops[id][3])<27))lookTarget.y+=2.5;
     }
     if(this.activeKingdom && !this.isSwimming) lookTarget.y+=THREE.MathUtils.smoothstep(-this.camPitch,0,.14)*1.16;
@@ -4637,6 +4685,10 @@ export class HolyCapital3DScene {
       best = questTarget;
     }
     this.nearestInteractable = best;
+    if (best?.type==='sanctum' && this.defense.sim.altar.ritual || best?.type==='heart'&&this.interior?.v?.casting) {
+      this.interactPromptEl.classList.add('hidden');
+      return;
+    }
     if (best) {
       this.interactLabelEl.textContent = best.label;
       this.interactPromptEl.classList.remove('hidden');
@@ -4671,9 +4723,9 @@ export class HolyCapital3DScene {
 
     if (this.interior) {
       const {halfW, halfD, items} = this.interior;
-      const scale = 59 / halfW;
+      const scale = 59 / Math.max(halfW,halfD);
       ctx.strokeStyle = '#e2be72';
-      ctx.strokeRect(mid-59, mid-halfD*scale,118,halfD*2*scale);
+      ctx.strokeRect(mid-halfW*scale, mid-halfD*scale,halfW*2*scale,halfD*2*scale);
       for (const {type, pos} of items) {
         ctx.fillStyle = type==='leave_home' ? '#5dfbd8' : '#ffdb98';
         ctx.fillRect(mid+pos.x*scale-3,mid+pos.z*scale-3,6,6);

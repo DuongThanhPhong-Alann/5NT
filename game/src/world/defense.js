@@ -1,3 +1,5 @@
+import { Altar } from './altar.js';
+
 // Coordinates on each approach: u runs across the road, r runs out of town.
 export const WALL = 920,
   SHIELD = 945,
@@ -92,7 +94,7 @@ export function newGuard(role, i) {
 }
 
 export class Defense {
-  constructor(honors = newHonors(), signal = () => {}, random = Math.random) {
+  constructor(honors = newHonors(), signal = () => {}, random = Math.random, stones, hearts) {
     this.honors = honors;
     this.signal = signal;
     this.random = random;
@@ -100,7 +102,8 @@ export class Defense {
     this.time = this.day = this.festival = this.impact = this.vision = 0;
     this.energy = 1000;
     this.hp = 150;
-    this.feeds = [1, 1, 1, 1, 1];
+    this.altar = new Altar(stones,hearts);
+    this.feeds = this.altar.levels.map((_,i)=>this.altar.feed(i));
     this.lanes = fronts.map((f) => ({
       ...f,
       guards: units.map((_, i) => newGuard(i, f.i)),
@@ -175,6 +178,8 @@ export class Defense {
     this.state = 'siege';
     sectors.forEach((sector, k) => {
       const lane = this.lanes[sector];
+      const {x,z}=lane.world(0,SHIELD);
+      this.altar.drain(x,z,1+tier*.65);
       const size = [6, 8, 8 + wave, 10, 9 + wave][tier] + Math.floor(this.random() * 3);
       const boss = tier === 3 || (tier === 4 && (wave === 3 || (wave === 2 && k === 0)));
       for (let n = 0; n < size; n++) {
@@ -236,10 +241,12 @@ export class Defense {
   }
 
   hitShield(lane, m) {
-    const damage = m.power * (lane.node > 0 ? 1 : 1.5) * (this.vision > 0 ? 0.25 : 1);
+    const point = lane.world(m.u,SHIELD);
+    const force = m.power * (lane.node > 0 ? 1 : 1.5) * (this.vision > 0 ? 0.25 : 1);
+    const damage = force * this.altar.drain(point.x,point.z,force*.048);
     this.energy = Math.max(0, this.energy - damage);
     this.impact = 1;
-    this.signal('impact', { ...lane.world(m.u, SHIELD), power: damage });
+    this.signal('impact', { ...point, power: damage });
     if (this.energy <= 380 && this.energy > 0) this.awaken();
   }
 
@@ -406,14 +413,22 @@ export class Defense {
   tick(dt, hour, pos) {
     this.time += dt;
     this.schedule(hour);
+    const transition=this.altar.tick(dt,pos);
+    if (transition==='reinforce') {
+      const r=this.altar.ritual;
+      r.repair=Math.min(1000-this.energy,115+this.altar.core*.55);
+      this.energy+=r.repair;
+      if(this.event && (r.repair>0 || r.restored>0))this.event.assists++;
+      this.signal(transition,r);
+    }else if(transition)this.signal(transition);
     for (let i = 0; i < 5; i++)
       this.feeds[i] =
-        (1 + ((this.honors.bonds >> i) & 1) * 0.25) *
+        this.altar.feed(i) * (1 + ((this.honors.bonds >> i) & 1) * 0.25) *
         (this.state === 'critical' ? 1.65 : this.state === 'recovery' ? 1.28 : 1);
     this.impact = Math.max(0, this.impact - dt * 0.8);
     this.festival = Math.max(0, this.festival - dt);
     if (this.state === 'recovery') {
-      this.energy = Math.min(1000, this.energy + dt * this.supply * 11);
+      this.energy = Math.min(1000, this.energy + dt * Math.max(1.5,this.supply) * 11);
       for (const l of this.lanes) l.node = Math.min(100, l.node + dt * 12);
       if (this.energy >= 1000 && this.lanes.every((l) => l.node === 100)) this.state = 'stable';
     }

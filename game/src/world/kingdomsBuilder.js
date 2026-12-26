@@ -943,6 +943,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       bambooLeaves.setMatrixAt(i, dummy.matrix);
     }
     root.add(bamboo, bambooLeaves);
+    animatedObjects.push({type:'grove',canopy:forestCrowns.material,bamboo:bambooLeaves.material});
 
     const flowerNames = [
       'sunflower','lavender','rose','tulip','daisy','bluebell','poppy','peony','iris','orchid',
@@ -969,6 +970,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       patch(x,z,254,228,0x668640);
       const bloom = plantRows({ id }, fieldWind, compactScene, rand, { height:(u,v)=>getHeight(x+u,z+v), width: 248, depth: 222, rows: compactScene ? 12 : 22, cols: compactScene ? 34 : 58 });
       bloom.position.set(x, 0, z);
+      animatedObjects.push({type:'petals',mesh:bloom});
       root.add(bloom);
       zones.push({group:bloom,x,z,radius:170,maxDistance:compactScene?250:620});
     });

@@ -335,7 +335,7 @@ export function imperialCity(game) {
     const node = l.world(9, SHIELD + 5);
     physics.addCylinder(node.x, node.z, 1.4, 0, 2);
   }
-  const matrix = mandala(root, physics, items, zones),
+  const matrix = mandala(root, physics, items, zones,game),
     shell = shield(root);
   const temples = shrines.map((s, i) => temple(root, physics, items, zones, s, i));
   const core = group(root),
@@ -445,9 +445,10 @@ export function imperialCity(game) {
   }
   return {
     shell,
+    alignHand:matrix.alignHand,
     update(dt, t, d, dest) {
       shell.update(dt, d);
-      matrix(t, d);
+      matrix.update(t, d,dt);
       if (core.visible) portalTick(t, dest);
       for (const animate of temples) animate(t, d);
     }

@@ -9,22 +9,21 @@ import {
   sculpt,
   mesh,
   group,
-  glow,
+  glyphAtlas,
   mist,
   runes,
   tau,
   vec
 } from './celestialArt.js';
 import { SHIELD } from './defense.js';
+import {centerZ, vertices, elements, palette, ease, progress, ritualTime as times} from './altar.js';
+import {gemstone, sanctuaryLight} from './gemstone.js';
+import {stream,pillar,shockwave} from './aether.js';
+export {centerZ, vertices, elements, palette} from './altar.js';
 
-export const elements = ['Kim', 'Mộc', 'Thủy', 'Hỏa', 'Thổ'];
-export const palette = [0xffc025, 0x34eb85, 0x268fff, 0xff5325, 0xb87a38];
-export const centerZ = -264;
-export const vertices = palette.map((color, i) => ({
-  x: Math.sin((i * tau) / 5) * 53,
-  z: -Math.cos((i * tau) / 5) * 53,
-  color
-}));
+const height = .51;
+const zenith = height * Math.sqrt(SHIELD**2-centerZ**2);
+
 export function sanctumFloor(x, z) {
   const d = Math.hypot(x, z - centerZ);
   return Math.min(6, Math.max(0, Math.ceil((82 - d) / 1.25))) * 0.25;
@@ -39,6 +38,9 @@ export function shield(root) {
     time: { value: 0 },
     speed: { value: 0 },
     power: { value: 0 },
+    levels:{value:new Float32Array(5)},extra:{value:new Float32Array(5)},
+    script:{value:glyphAtlas()},ritual:{value:-1},element:{value:0},
+    pole:{value:vec(0,zenith/height,centerZ).normalize()},
     colors: { value: palette.map((c) => new T.Color(c)) }
   };
   let next = 0;
@@ -54,17 +56,75 @@ export function shield(root) {
       fragmentShader: `
       varying vec3 p;
       uniform vec4 hits[6]; uniform vec3 colors[5];
-      uniform float time,speed,power;
+      uniform float time,speed,power,ritual,levels[5],extra[5];
+      uniform vec3 pole;
+      uniform int element;
+      uniform sampler2D script;
       float strand(float f,float w) {return 1.-smoothstep(w,w+max(.001,fwidth(f)),abs(f));}
       void main(){
-        float a=atan(p.z,p.x), h=p.y, band=h*.036;
-        vec3 col=mix(vec3(1.,.86,.59),colors[int(mod(floor(a*.796+5.5),5.))],.48);
+        float a=atan(p.x,-p.z),h=p.y,band=h*.036;
+        float sector=mod(a*.795774715+5.,5.);
+        int i0=int(floor(sector));
+        int i1=(i0+1)%5;
+        vec3 tint=mix(colors[i0],colors[i1],fract(sector));
+        vec3 col=mix(vec3(1.,.90,.69),tint,.39);
+        float local=mix(levels[i0],levels[i1],fract(sector));
+        float strength=mix(extra[i0],extra[i1],fract(sector));
         float flow=sin(band*1.4-speed+sin(10.*a)*1.8);
         float wave=pow(.5+.5*flow,8.);
-        float grid=max(strand(sin(a*15.+band),.012),strand(sin(a*15.-band),.012));
-        vec2 mark=fract(vec2(a*31.831+speed*.1,h/96.))-.5;
-        float rune=strand(abs(mark.x)+abs(mark.y)-.225,.018) + strand(mark.x,.017)*step(abs(mark.y),.36);
-        float alpha=(.038+.055*wave+.22*grid+.16*rune)*power;
+        float m=sin(a*15.+band),n=sin(a*15.-band);
+        float grid=max(strand(m,.014),strand(n,.014));
+        float node=exp(-5.*length(vec2(m,n)));
+        float v=fract(h/138.+.38);
+        float rune=texture2D(script,vec2(a*1.27324+speed*.007,(v-.5)*2.9+.5)).a;
+        float alpha=(.022+.049*wave+.21*grid+.14*rune+.11*node)*power*(.22+.78*local);
+        alpha+=strength*(.042+.13*grid);
+        col=mix(col,vec3(1.,.9,.62),.25*strength);
+        // A broken sector flickers and develops discontinuous seams even
+        // without a new impact. Its angular weight also scales combat damage.
+        if(local<.3){
+          float gap=sin(5.*a+band*.7-time*3.);
+          alpha*=.35+.65*smoothstep(-.5,.03,gap);
+          float cracks=strand(sin(36.*a+sin(.07*h)*1.6+sin(.37*h)*.23),.035);
+          alpha+=(.07+.23*cracks)*(.56+.44*sin(time*6.+h*.11));
+          col=mix(col,vec3(1.,.22,.11),.7);
+        }
+        if(ritual>=0. && ritual<4.2){
+          // Geodesic wave on the sphere before scaling. Its pole is directly
+          // above the altar, not the geometric centre of the city.
+          float arc=acos(clamp(dot(normalize(p),pole),-1.,1.));
+          float front=ritual*.92;
+          float pulse=exp(-abs(front-arc)*23.);
+          float echo=exp(-abs(front-arc-.14)*41.);
+          float passed=smoothstep(-.035,.06,front-arc)*(1.-smoothstep(2.5,4.15,ritual));
+          float pattern=0.;
+          if(element==0){
+            float lattice=max(strand(sin(30.*a+band*1.36),.065),strand(sin(30.*a-band*1.36),.065));
+            pattern=lattice+.4*strand(sin(band*1.36),.042)+.32*pow(.5+.5*sin(band*3.+speed),8.);
+          }else if(element==1){
+            float stem=sin(a*19.+.72*sin(.61*band)+.19*sin(band*3.));
+            float root=abs(stem)-.72*abs(sin(.82*band+.6*sin(a*5.)));
+            pattern=strand(stem,.065)+.73*strand(root,.049)+.45*strand(root-.26*abs(sin(band*3.)),.046);
+          }else if(element==2){
+            float tide=sin(band*.87+1.1*sin(a*7.+time)+.43*sin(13.*a-speed)-time*1.45);
+            pattern=pow(.5+.5*tide,6.)+.54*strand(tide+.36,.061);
+          }else if(element==3){
+            float flame=(1.-smoothstep(.7,2.55,ritual))*(1.7*sin(a*12.+speed)+.6*sin(a*29.-speed*2.));
+            pattern=pow(.5+.5*cos(2.5*band+flame-6.*min(ritual,2.1)),8.)+pulse;
+          }else{
+            float strata=band*1.05+.49*sin(4.*a)+.22*sin(11.*a)+.07*sin(29.*a);
+            pattern=strand(sin(strata*2.),.13)+.52*strand(sin(strata*2.+.49),.075)+.26*step(.12,cos(strata*2.));
+          }
+          float rainbow=.5+.5*cos(5.*a+.44*band-speed);
+          vec3 lanes=colors[int(mod(floor(5.+sector+.14*band-ritual*.45),5.))];
+          vec3 blend=mix(colors[element],lanes,.12+.65*smoothstep(1.3,3.,ritual));
+          col=mix(col,blend,passed*(.49+.39*rainbow));
+          float ink=texture2D(script,vec2(a*.63662+ritual*.034,(fract(h/265.+.18)-.5)*2.5+.5)).a;
+          float ring=exp(-abs(h-940.*(1.-smoothstep(1.7,3.77,ritual)))*.042)*(1.-smoothstep(3.7,4.2,ritual));
+          col+=vec3(1.,.8,.42)*(pulse+echo+ring+.65*node*passed);
+          alpha+=passed*(.065+.27*pattern+.37*ink+.46*node+.12*grid)+.4*pulse+.28*echo+.55*ring;
+        }
+        alpha=min(.54,alpha);
         for(int i=0;i<6;i++){
           vec4 hit=hits[i];float age=time-hit.z;
           if(age>=0.&&age<1.65) {
@@ -82,7 +142,8 @@ export function shield(root) {
       }`
     })
   );
-  dome.scale.y = 0.51;
+  dome.scale.y = height;
+  dome.name='Kết giới Ngũ Hành';
   dome.material.forceSinglePass = true;
   return {
     dome,
@@ -90,59 +151,19 @@ export function shield(root) {
       hits[next++ % hits.length].set(x, z, u.time.value, 0.55 + power / 32);
     },
     update(dt, d) {
+      const {levels,boost,ritual,fortified}=d.altar;
+      for(let i=0;i<5;i++){
+        u.levels.value[i]=levels[i]/100*d.altar.hearts.supply(i);
+        u.extra.value[i]=Math.min(1,boost[i]/3);
+      }
+      u.ritual.value=ritual?ritual.age-times.dome:-1;
+      u.element.value=ritual?.index??0;
       u.time.value += dt;
       u.speed.value += dt * { stable: 0.42, alert: 2.8, siege: 2, critical: 4.2, recovery: 1.3 }[d.state];
       u.power.value =
-        (0.55 + (0.45 * d.energy) / 1000) * (d.state === 'critical' ? 1.65 : d.event ? 1.16 : 0.72) +
+        (fortified?1.15:1)*(0.55 + (0.45 * d.energy) / 1000) * (d.state === 'critical' ? 1.65 : d.event ? 1.16 : 0.72) +
         d.impact;
     }
-  };
-}
-
-function stone(root, color, index) {
-  const u = {
-    time: { value: 0 },
-    tone: { value: new T.Color(color) },
-    strength: { value: 1 },
-    kind: { value: index }
-  };
-  const crystal = mesh(
-    root,
-    new T.OctahedronGeometry(1, 1),
-    new T.ShaderMaterial({
-      uniforms: u,
-      vertexShader,
-      transparent: true,
-      fragmentShader: `varying vec3 p; uniform float time,strength,kind;uniform vec3 tone;
-      void main(){
-        vec3 n=normalize(cross(dFdx(p),dFdy(p)));
-        float x=atan(p.z,p.x),y=p.y;
-        float s=sin(x*3.+y*6.-time);
-        if(kind==0.) s=sin(5.*x+time);
-        if(kind==1.) s=sin(x*5.+sin(y*7.+x*2.)+y*3.+sin(time)*.3);
-        if(kind==2.) s=sin(y*14.+sin(3.*x+time)*2.-time*1.5);
-        if(kind==3.) s=sin(6.*x+sin(y*7.-time*2.)+sin(3.*x-y*10.+time));
-        if(kind==4.) s=sin(y*22.+sin(2.*x)+time*.3);
-        float trail=pow(abs(s),17.);
-        float facet=.48+.6*abs(dot(n,normalize(vec3(.2,1.,.6))));
-        vec3 light=(kind<0.?vec3(.66,.86,1.):tone)*facet+vec3(.72,.93,1.)*trail*.54*strength;
-        gl_FragColor=vec4(light,.94);
-        #include <colorspace_fragment>
-      }`
-    })
-  );
-  const scale = index < 0 ? 6 : 2.65;
-  crystal.scale.set(scale, scale * 1.85, scale);
-  const edges = new T.LineSegments(
-    new T.EdgesGeometry(crystal.geometry, 5),
-    new T.LineBasicMaterial({ color: 0xfff6cf, transparent: true, opacity: 0.54 })
-  );
-  crystal.add(edges);
-  return (t, power) => {
-    crystal.position.y = (index < 0 ? 16 : 8) + Math.sin(t * 1.7) * 0.52;
-    crystal.rotation.y = t * 0.27;
-    u.time.value = t * 1.4;
-    u.strength.value = power;
   };
 }
 
@@ -181,7 +202,7 @@ function sacredGarden(a) {
   }
 }
 
-export function mandala(city, physics, items, zones) {
+export function mandala(city, physics, items, zones, game) {
   const root = group(city, 0, 0, centerZ),
     a = sculpt(root);
   root.name = 'Thánh Địa Phép Thuật – Ngũ Hành Thần Trận';
@@ -225,27 +246,15 @@ export function mandala(city, physics, items, zones) {
   }
   arch(a, 0, 1.5, 72, 8, 12);
   const symbols = [runes(root, 68, 1.76, 0xffdf86, 96), runes(root, 23, 1.72, 0xfff4be, 50)];
-  const stones = [],
-    streams = [];
+  const light = sanctuaryLight(game);
+  const stones = [], streams = [], rays=[], seals=[];
+  const hand=stream(root,0,palette[0],true);
+  const wave=shockwave(root);
   for (const [i, v] of vertices.entries()) {
     const next = vertices[(i + 2) % 5];
     a.bar(gold, [v.x, 1.65, v.z], [next.x, 1.65, next.z], 0.64);
     a.bar(white, [v.x, 1.91, v.z], [next.x, 1.91, next.z], 0.43);
-    const path = group(root);
-    path.rotation.y = Math.atan2(v.x, v.z);
-    const conduit = new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { t: { value: 0 }, tint: { value: new T.Color(v.color) }, power: { value: 1 } },
-      vertexShader,
-      fragmentShader: `varying vec3 p;uniform vec3 tint;uniform float t,power;
-        void main(){float wave=pow(.5+.5*cos(1.12*p.z+5.*t),5.);
-        gl_FragColor=vec4(tint*power+vec3(wave*.75),1.-smoothstep(.3,1.2,abs(p.x))*.78);
-        #include <colorspace_fragment>
-      }`
-    });
-    mesh(path, new T.BoxGeometry(2.4, 0.08, 51), conduit, 0, 2.35, 26);
-    streams.push(conduit.uniforms);
+    streams.push(stream(root,i,v.color));
     for (const s of [-1, 1]) {
       const angle = Math.atan2(v.x, v.z) + s * 0.337,
         x = 48 * Math.sin(angle),
@@ -273,8 +282,11 @@ export function mandala(city, physics, items, zones) {
       a.disc(j % 2 ? gold : white, x, 1.78 + j * 0.52, z, r - j * r * 0.094, 0.53, r - j * r * 0.095, 10);
     physics.addCylinder(x, z + centerZ, r * 0.86, 1, 4.2);
     const base = group(root, x, 0, z);
-    stones.push(stone(base, color, big ? -1 : i));
-    symbols.push(runes(base, r * 1.26, 4.5, big ? 0xffe7a3 : color, 28));
+    const stone=gemstone(root,i,light);
+    stone.gem.position.set(x,big?16.4:10,z);
+    stones.push(stone);
+    rays.push(pillar(root,big?0xffdfa1:color,big?zenith:116));
+    seals.push(runes(base,r*1.26,4.5,big?0xffe7a3:color,32));
     if (big)
       for (const sign of [-1, 1]) {
         const g = group(base, 0, 15);
@@ -287,40 +299,99 @@ export function mandala(city, physics, items, zones) {
     items.push({
       type: 'sanctum',
       index: i,
-      label: big ? 'Bạch Nguyên Thạch · Nghe truyền thuyết' : elements[i] + ' Thạch · Cội nguồn',
+      label: big ? 'Bạch Nguyên Thạch · Nghe truyền thuyết' : 'Truyền phép vào ' + elements[i] + ' Thạch',
       pos: vec(x, 1.5, z + centerZ),
       radius: r + 4
     });
   }
   a.finish();
   const pulse = mist(root, 47, 25, 0xffde83, 240);
-  const rays = palette.concat(0xffffff).map((c, i) => {
-    const v = vertices[i] || { x: 0, z: 0 };
-    return mesh(
-      root,
-      new T.CylinderGeometry(i === 5 ? 1 : 0.3, i === 5 ? 5 : 1.8, 450, 18, 1, true),
-      glow(c),
-      v.x,
-      232,
-      v.z
-    );
+  const powerLight=new T.PointLight(0xffedb4,0,44);
+  powerLight.visible=false;
+  root.add(powerLight);
+  const handPos=vec();
+  const start=vec();
+  const shine=seals.map((s,i)=>{
+    const front={value:0};
+    s.material.onBeforeCompile=shader=>{
+      shader.uniforms.ignite=front;
+      shader.fragmentShader='uniform float ignite;\n'+shader.fragmentShader.replace(
+        '#include <map_fragment>',`#include <map_fragment>
+        float intensity=1.-smoothstep(ignite-.06,ignite,fract(vMapUv.x*.5));
+        diffuseColor.rgb+=vec3(1.,.85,.45)*intensity;
+        diffuseColor.a*=.61+.39*intensity;`);
+    };
+    return front;
   });
-  return (t, d) => {
-    if (!root.visible) return;
-    const amp = d.state === 'critical' ? 2.6 : d.event ? 1.6 : d.state === 'recovery' ? 1.35 : 1;
-    pulse.rotation.y = t * 0.09;
-    pulse.position.y = 2 + Math.sin(t);
-    symbols.forEach((m, i) => (m.rotation.z = t * (i % 2 ? 1 : -1) * (0.036 + i * 0.008)));
-    stones.forEach((fn, i) => {
-      const feed = i === 5 ? d.supply / 5 : d.feeds[i];
-      fn(t, amp * feed);
-      rays[i].material.opacity = 0.06 * amp * feed * (1 + 0.2 * Math.cos(t * 3));
-      rays[i].scale.set(amp, i === 5 ? 1 : 0.22, amp);
-      rays[i].position.y = i === 5 ? 240 : 58;
-      if (i < 5) {
-        streams[i].power.value = amp * feed;
-        streams[i].t.value = t;
+  const baseInk=symbols.map(m=>m.material.color.clone());
+  return {
+    update(t,d,dt) {
+      if(!root.visible)return;
+      light.update(root);
+      const {levels,core,ritual}=d.altar;
+      const age=ritual?.age??-1;
+      const amp=d.state==='critical'?1.8:d.event?1.21:d.state==='recovery'?1.11:1;
+      const absorb=ease(times.arrival-.34,times.arrival+.12,age)*(1-ease(5.45,6.12,age));
+      const flare=ease(4.86,times.burst,age)*(1-ease(5.44,6.62,age));
+      const ignite=ease(times.contact,times.launch,age)*(1-ease(4.62,5.61,age));
+      const sweep=ease(4.48,5.25,age)*(1-ease(6,7.81,age));
+      const packet=ease(times.burst,times.dome,age);
+      wave(age);
+      pulse.rotation.y=t*.09;
+      pulse.position.y=2+Math.sin(t);
+      pulse.material.size=.24+sweep*.29;
+      symbols.forEach((m,i)=>{
+        m.rotation.z+=dt*(i%2?1:-1)*(.036+i*.008)*(amp+ignite*2.7+sweep*6);
+        m.material.color.copy(baseInk[i]).multiplyScalar(.64+.43*core/100+3*sweep+.4*ignite);
+      });
+      stones.forEach(({gem,u},i)=>{
+        const big=i===5,active=i===ritual?.index;
+        const feed=big?d.supply/5:d.feeds[i];
+        const power=big?absorb+flare:active?ignite:0;
+        const shock=active?progress(times.contact,times.contact+.86,age):0;
+        const tremor=shock>0?(1-shock)*.125:0;
+        const p=gem.position;
+        p.set((big?0:vertices[i].x)+tremor*Math.sin(81*age),
+          (big?16.4:10)+Math.sin(t*1.38+.73*i)*.34+tremor*Math.cos(95*age)+power*.35,
+          (big?0:vertices[i].z)+tremor*Math.sin(64*age));
+        gem.rotation.y+=dt*(.10+i*.008)*(1+power*2);
+        u.spin.value=gem.rotation.y;
+        u.clock.value+=dt*(.48+feed*.61+power*3.12);
+        u.charge.value=big?core/100:levels[i]/100;
+        u.shine.value=power;
+        u.shock.value=shock;
+        u.absorb.value=absorb;
+        u.flare.value=flare;
+        seals[i].rotation.z+=dt*(i%2?-1:1)*.195*(feed+power*4+sweep*3);
+        seals[i].material.opacity=Math.min(1,.19+feed*.77+power+sweep);
+        shine[i].value=Math.max(active?ignite:0,sweep)*1.12;
+        const column=big?packet*(1-ease(7,8.02,age)):power;
+        rays[i](p,t,.065*feed*amp+column*(big?1.98:1.15),big && age>=times.burst ? packet : 1);
+      });
+      const center=stones[5].gem.position;
+      streams.forEach((s,i)=>s.update(stones[i].gem.position,center,d.feeds[i]*amp,
+        i===ritual?.index,age,dt));
+      hand.obj.visible=age>=.28&&age<=2.04;
+      powerLight.visible=age>=.35 && age<6.9;
+      if(powerLight.visible){
+        const i=ritual.index;
+        powerLight.color.setHex(age<times.arrival?palette[i]:0xffdeb0);
+        powerLight.position.lerpVectors(stones[i].gem.position,center,progress(times.launch,times.arrival,age));
+        powerLight.intensity=130*ignite+440*flare+30;
       }
-    });
+    },
+    alignHand(d){
+      if(!root.visible||!hand.obj.visible||!d.altar.ritual)return;
+      const {index,age}=d.altar.ritual;
+      const arm=game.playerRig.leftArm;
+      handPos.fromArray(arm.userData.grip);
+      arm.localToWorld(handPos);
+      root.worldToLocal(handPos);
+      const target=stones[index];
+      hand.u.tint.value.setHex(palette[index]);
+      hand.update(handPos,target.gem.position,1.2,true,age,0);
+      hand.u.clock.value=age*1.73;
+      target.u.contact.value.copy(start.subVectors(handPos,target.gem.position).normalize());
+    }
   };
 }
