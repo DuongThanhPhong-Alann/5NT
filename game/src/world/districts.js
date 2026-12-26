@@ -339,24 +339,6 @@ function caldera(ctx) {
       beam([x, 20, -208 + s * 43], [x + 12, 20, -208 + s * 43], 0.16, 0xffb13d, 'glow');
     }
   }
-  const shield = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 40, 20, 0, tau, 0, Math.PI / 2),
-    new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: { time: { value: 0 } },
-      vertexShader: `varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec2 v; uniform float time;void main(){
-        vec2 p=vec2(v.x*96.,v.y*23.); float a=abs(sin((p.x+p.y)*3.14159)*sin((p.x-p.y)*3.14159));
-        float wave=pow(max(0.,cos(12.*v.y-time)),8.);
-        gl_FragColor=vec4(1.,.5,.14,(.024+.13*wave+.088*(1.-smoothstep(.02,.09,a)))*(1.-v.y));}`
-    })
-  );
-  shield.position.set(-109, 13, -208);
-  shield.scale.set(71, 52, 67);
-  root.add(shield);
-  n.effects.push((t) => (shield.material.uniforms.time.value = t * 1.7));
   fountain(ctx, -104, 14, -185, 4.5, 12);
   jobs.push({ role: 'priest', x: -104, y: 14, z: -178, yaw: Math.PI });
   for (const s of [-1, 1]) jobs.push({ role: 'artist', x: -104 + s * 6, y: 14, z: -180, yaw: -s * 0.82 });

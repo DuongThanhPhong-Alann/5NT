@@ -1,6 +1,7 @@
 // Run with a disposable save from the world stage, passing the live game.
 import {validSave} from '../src/progress/schema.js';
 import {realms} from '../src/world/depths/energy.js';
+import {FLIGHT_LIMIT} from '../src/world/realmLayout.js';
 const check=(ok,message)=>{if(!ok)throw Error(message);};
 async function arrive(g,id,spot){
   g.travelToRegion(id,spot);
@@ -30,11 +31,19 @@ export async function checkDepths(g){
     await arrive(g,id,'depths');
     for(let j=0;j<36;j++)g._updatePlayer(.05,g.clock.elapsedTime+j*.05);
     const k=g.activeKingdom,p=g.playerPos.clone(),physics=g.physics;
-    check(k.grid.sites.length>6&&k.grid.i===i,'Grid '+id);
+    const {shield}=k.grid;
+    check(k.grid.i===i&&shield.parent===k.root&&k.root.getObjectsByProperty('name','realm-shield').length===1,'Single shield '+id);
+    check(!k.root.getObjectByName('temple-circuit'),'Outdoor circuit '+id);
+    shield.geometry.computeBoundingBox();
+    const {min,max}=shield.geometry.boundingBox;
+    check(min.y< -270&&max.y>FLIGHT_LIMIT&&Math.min(-min.x,max.x,-min.z,max.z)>=k.boundaryRadius,'Coverage '+id);
+    g.renderer.render(g.scene,g.camera);
+    check(g.renderer.info.programs.every(p=>p.diagnostics?.runnable!==false),'Shield shader '+id);
     check(!g.physics.collidesHorizontal(p.x,p.z,p.y),'Blocked threshold '+id);
     use(g,'depths');
     const room=g.interior;
     check(room?.depths&&room.v.i===i,'Interior '+id);
+    check(!k.root.visible&&room.root.getObjectByName('temple-circuit'),'Temple circuit '+id);
     let elapsed=0;
     const advance=seconds=>{
       for(let k=0;k<seconds*20;k++)room.update(elapsed+=.05,.05);
@@ -53,6 +62,8 @@ export async function checkDepths(g){
     g.renderer.render(g.scene,g.camera);
     check(g.renderer.info.programs.every(p=>p.diagnostics?.runnable!==false),'Shader '+id);
     check(d.altar.hearts.levels[i]<20,'Depletion '+id);
+    k.grid.update(6);
+    check(shield.material.uniforms.strength.value<.3,'Weakened shield '+id);
     check(g.progress.current.hearts[i]===0,'Save drain '+id);
     walk(g,5,0);
     walk(g,0,58);
@@ -79,7 +90,10 @@ export async function checkDepths(g){
     g._exitHome();
     check(g.physics===physics&&p.distanceTo(g.playerPos)<.1&&k.root.visible,'Exit '+id);
     check(!document.querySelector('.depth-status'),'Leaked HUD '+id);
-    results.push([id,room.beast.count,k.grid.sites.length]);
+    k.grid.update(6);
+    check(shield.material.uniforms.strength.value>.95&&shield.visible,'Restored shield '+id);
+    check(!g.scene.getObjectByName('temple-circuit'),'Circuit after exit '+id);
+    results.push([id,room.beast.count,Math.round(max.x)]);
   }
   await arrive(g,'capital','mandala');
   for(let i=0;i<5;i++){

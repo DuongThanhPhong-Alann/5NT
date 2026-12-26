@@ -3983,7 +3983,7 @@ export class HolyCapital3DScene {
     // Active 100x Kingdom Animations (villagers, floating crystals, return portal, windmills, swimming fish!)
     if (this.currentRegion !== 'capital' && this.activeKingdom) {
       const kd = this.activeKingdom;
-      const supply = kd.grid?.update(dt,this.playerPos) ?? 1;
+      const supply = kd.grid?.update(dt) ?? 1;
       kd.trackCover(this.playerPos);
       kd.transit.update(dt,this.playerPos,soundEngine,this.envSystem.worldHour);
       if (this.departures) this._refreshDepartures();

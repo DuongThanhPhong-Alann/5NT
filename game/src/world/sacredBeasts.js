@@ -521,7 +521,6 @@ export function sanctuary(id, root, zones, height, physics, items, waypoint) {
         a.ring(gold, u, 38, v, 5, 0.46);
       }
     }
-    mesh(land, new T.SphereGeometry(26, 32, 20, 0, tau, 0, Math.PI / 2), glow(aqua, 0.084));
     a.ring(white, 0, 29, 0, 32, 0.85);
   } else if (id === 'hoa') {
     a.disc(0x251f30, 0, -5, 0, 19, 10, 16, 9);

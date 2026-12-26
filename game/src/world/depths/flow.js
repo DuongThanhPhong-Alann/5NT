@@ -74,6 +74,7 @@ export function circuit(root,color){
         #include <colorspace_fragment>
       }`
     }));
+    m.name='temple-circuit';
     parts.length=0;
     let time=0;
     return (dt,power,pulse=0)=>{
