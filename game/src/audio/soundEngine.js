@@ -394,6 +394,38 @@ class SoundEngine {
     this.playTone({ freq: 240, endFreq: 420, type: 'sine', duration: 0.20, gain: 0.05, attack: 0.02 });
   }
 
+  // Local mechanical and environmental cues. Return the interval until the
+  // next pulse so distant props don't allocate Web Audio nodes every frame.
+  playTransit(kind, volume) {
+    const gain = volume * volume * .09;
+    const noise = (filterFreq, duration, delay=0) =>
+      this.playNoiseBurst({filterFreq,duration,delay,gain,filterType:'bandpass'});
+    const tone = (freq,endFreq,duration,type='sine') =>
+      this.playTone({freq,endFreq,duration,type,gain:gain*.64,attack:.018});
+    switch (kind) {
+      case 'rail': case 'thermal':
+        noise(1600,.12); noise(920,.13,.12);
+        tone(kind==='rail'?115:71,52,.28,'triangle');
+        if(kind==='thermal') noise(355,.49);
+        return .38;
+      case 'wood': case 'basket':
+        tone(kind==='wood'?202:135,94,.26,'triangle'); noise(640,.18);
+        return kind==='wood'?1.6:.58;
+      case 'water': noise(2600,1.2); noise(1230,.95,.21); return .54;
+      case 'bubble': tone(450+Math.random()*160,1210,.17); noise(920,.34); return .48;
+      case 'turtle': noise(580,.88); tone(134,89,.63); return 1.05;
+      case 'stone': tone(90,43,.47,'triangle'); noise(230,.58); return .37;
+      case 'heat': case 'lava':
+        noise(204,.99); noise(kind==='heat'?1450:530,.32,.21);
+        tone(64,36,.42); return .62;
+      case 'forge': noise(3140,.1); tone(987,762,.26,'triangle'); return 1.7;
+      case 'bell': tone(1240,1190,.65); return 1;
+      case 'crystal': case 'halo':
+        tone(kind==='halo'?688:1380,kind==='halo'?936:1190,1.14);
+        return kind==='halo'?.77:2.1;
+    }
+  }
+
   updateEnvironmentSound({ dt, weatherId, hour, nearWater, inMarket, inNature, flying, regionId }) {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
     if (!this._envTimers) {

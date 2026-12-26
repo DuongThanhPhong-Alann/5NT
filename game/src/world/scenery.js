@@ -49,6 +49,7 @@ const shapes = {
 };
 const finishes = {
   stone: { roughness: 0.92 },
+  inlay: { roughness: 0.85, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-2 },
   glow: { basic: true },
   metal: { roughness: 0.31, metalness: 0.64 },
   jewel: { roughness: 0.14, metalness: 0.27, emissive: 0x29334b, flatShading: true },

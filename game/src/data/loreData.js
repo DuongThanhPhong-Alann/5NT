@@ -34,8 +34,8 @@ export const ELEMENTS = {
       shortName: 'Vương quốc Kim',
       enName: 'Stonework Kingdom',
       direction: 'Phương Bắc',
-      landmark: 'Cung điện Hoàng Kim · Dãy Thiên Sơn',
-      desc: 'Stonework Kingdom tọa lạc giữa dãy núi đá hiểm trở, nơi cư dân mang năng lực điều khiển đá kiến tạo nên những pháo đài kỳ vĩ xung quanh Đỉnh Đá Mẹ bí ẩn.'
+      landmark: 'Thiên Kim Cung · Dãy Thiên Sơn',
+      desc: 'Từ chân Thiên Sơn, những phiến đá bay dẫn lên quảng trường Vân Kim và bảy tháp cung điện. Ở bến sườn núi, bục Quang Kim đưa thợ và hàng hóa lên chợ.'
     },
     fashionStyle: 'Giáp phiến đá chạm khắc hình học, viền kim loại vàng bóng, áo cổ đứng đen-trắng sắc gọn.',
     primaryArt: './assets/characters/01_he_kim_nam_kiem_si.jpg',
@@ -90,8 +90,8 @@ export const ELEMENTS = {
       shortName: 'Vương Quốc Thiên Nhiên',
       enName: 'Naturalia Kingdom',
       direction: 'Phương Đông',
-      landmark: 'Cây Siêu Đại Thụ — The World Tree',
-      desc: 'Naturalia Kingdom trải dài qua thảo nguyên, đồng bằng và rừng rậm nguyên sinh dưới tán Cây Thế Giới (World Tree) vĩ đại — nơi con người hòa hợp tuyệt đối với thiên nhiên.'
+      landmark: 'Đại Thụ Thần Mộc · Thành phố trên cây',
+      desc: 'Theo thang xoắn quanh Đại Thụ hoặc đón giỏ dây leo lên chợ Tán Mây. Phố trong thân cây dẫn tới làng phía bắc, còn cầu rễ phía tây nối với làng Mây.'
     },
     fashionStyle: 'Lụa xếp tầng dáng lá và cánh hoa màu lục bảo – trắng kem, dây leo sống thêu chỉ vàng thanh thoát.',
     primaryArt: './assets/characters/02_he_moc_nu_phap_su.jpg',
@@ -146,8 +146,8 @@ export const ELEMENTS = {
       shortName: 'Vương Quốc Đại Dương',
       enName: 'Oceana Kingdom',
       direction: 'Phương Tây',
-      landmark: 'Đảo Cánh Cổng (Gate Isle) & Hải Đô Biển Sâu',
-      desc: 'Oceana Kingdom trải dài từ Đảo Cánh Cổng đến thành phố san hô dưới đáy biển. Mọi người tự hóa người cá khi lặn và trở lại dáng người khi lên bờ.'
+      landmark: 'Hải Long Cung · Hải Đô San Hô',
+      desc: 'Lặn xuống từ Đảo Cánh Cổng để hóa người cá. Bong bóng Ngọc Triều đưa khách tới các vườn san hô. Từ bến phía đông, Huyền Quy chở khách xuống vực biển sâu.'
     },
     fashionStyle: 'Giáp vảy ánh xà cừ xanh sapphire – trắng ngọc trai, dải lụa vây cá mềm mại điểm san hô biển.',
     primaryArt: './assets/characters/03_he_thuy_nu_chien_binh.jpg',
@@ -202,8 +202,8 @@ export const ELEMENTS = {
       shortName: 'Vương Quốc Hỏa',
       enName: 'Ignis Caldera',
       direction: 'Phương Nam',
-      landmark: 'Ngũ Hỏa Sơn (Five Volcanoes Ring)',
-      desc: 'Ignis Caldera là vương quốc của năm núi lửa khổng lồ: Hỏa Sơn Đệ Nhất, Xích Diệm Sơn, Hắc Nham Sơn, Tử Viêm Sơn và Bạch Diệm Sơn.'
+      landmark: 'Hỏa Thần Điện · Ngũ Hỏa Sơn',
+      desc: 'Năm ngọn núi lửa bao quanh thành Hắc Diệu. Tàu nhiệt băng qua lò rèn và hẻm dung nham, tới bệ nâng dẫn lên Hỏa Thần Điện trên miệng núi.'
     },
     fashionStyle: 'Giáp hắc diện thạch bất đối xứng màu đỏ thẫm – than đen – vàng nóng chảy, áo choàng viền tàn lửa.',
     primaryArt: './assets/characters/04_he_hoa_nam_cung_thu.jpg',
@@ -258,8 +258,8 @@ export const ELEMENTS = {
       shortName: 'Vương Quốc Thổ',
       enName: 'Terrasand Oasis',
       direction: 'Tây Nam',
-      landmark: 'Cung Điện Thổ Hoàng & Ngũ Đại Phân Khu',
-      desc: 'Terrasand Oasis trải dài qua Đại Sa Mạc, Đại Hẻm Núi, Đồng Bằng Đất Mẹ, Cao Nguyên Địa Tầng và Thành Phố Thổ Hoàng; dòng sông từ cao nguyên chảy qua thành phố tới chuỗi ốc đảo.'
+      landmark: 'Thành Địa Tâm · Cung điện Thổ Hoàng',
+      desc: 'Bên dưới năm vùng đất là Thành Địa Tâm. Tàu mỏ băng qua vực từ Phố Đá tới mỏ kim cương. Ở ga giữa, thang đá đưa khách lên chợ ngầm ngay trước cung điện.'
     },
     fashionStyle: 'Trang phục du mục sa mạc nâu đất – vàng cát phối giáp đồng cổ và khăn thắt lưng xanh ngọc ốc đảo.',
     primaryArt: './assets/characters/05_he_tho_nam_dau_si.jpg',

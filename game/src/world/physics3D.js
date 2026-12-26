@@ -162,8 +162,8 @@ export class WorldPhysics3D {
             getY(px,pz){
               const along=((px-x)*dx+(pz-z)*dz)/span;
               const lateral=Math.abs((px-x)*dz-(pz-z)*dx)/span;
-              if(lateral>width*.5 || along<-.22 || along>span+.22) return -Infinity;
-              return s.ay+oy+(s.by-s.ay)*Math.max(0,Math.min(1,along/span));
+              if(lateral>(s.motion?.width ?? width)*.5 || along<-.22 || along>span+.22) return -Infinity;
+              return s.ay+oy+(s.by-s.ay)*Math.max(0,Math.min(1,along/span))+(s.motion?.offset ?? 0);
             }
           });
         } else if (s.type === 'ramp') {
@@ -541,9 +541,9 @@ export function createLocalPhysicsCollector() {
     addCylinder(x, z, r, minY = -20, maxY = 80) {
       data.solidCylinders.push({ x, z, r, minY, maxY });
     },
-    addDeck([ax,ay,az],[bx,by,bz],width) {
+    addDeck([ax,ay,az],[bx,by,bz],width,motion) {
       const dx=bx-ax,dz=bz-az,span=Math.hypot(dx,dz);
-      data.walkSurfaces.push({type:'deck',ax,ay,az,by,dx,dz,span,width,
+      data.walkSurfaces.push({type:'deck',ax,ay,az,by,dx,dz,span,width,motion,
         minX:Math.min(ax,bx)-width,maxX:Math.max(ax,bx)+width,
         minZ:Math.min(az,bz)-width,maxZ:Math.max(az,bz)+width});
     },

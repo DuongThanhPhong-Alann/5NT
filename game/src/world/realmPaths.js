@@ -133,6 +133,10 @@ export function landforms(id) {
       const d = Math.max(Math.abs(x - mouth.x) - 35, Math.abs(z - mouth.z + 45) - 110);
       return THREE.MathUtils.lerp(mouth.y, y, smooth(d, 0, 88));
     }
+    if (id === 'hoa' && z > -710 && z < -280) {
+      const trench = Math.max(Math.abs(x+109)-24, Math.abs(z+502)-161);
+      y = THREE.MathUtils.lerp(-36, y, smooth(trench, 0, 34));
+    }
     if (id === 'hoa' && z < -710 && z > -1440 && Math.abs(x) < 120) {
       // The citadel road passes through a notch in the southern crater rim.
       const t = THREE.MathUtils.clamp((z + 1360) / 640, 0, 1);

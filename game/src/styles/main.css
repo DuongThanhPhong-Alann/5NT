@@ -2548,6 +2548,11 @@ html, body, #app {
   background: rgba(245, 197, 66, 0.08);
   border: 1px solid rgba(245, 197, 66, 0.28);
 }
+.wm-local > small {
+  flex-basis: 100%;
+  color: #f6da95;
+  line-height: 1.45;
+}
 .wm-quick-btn {
   flex: 1 1 175px;
   padding: 9px 12px;

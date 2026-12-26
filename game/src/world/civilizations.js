@@ -4,6 +4,8 @@ import { gradePass, mouth, squares } from './realmPaths.js';
 import { compactDevice } from '../graphics/sceneTools.js';
 import { lanterns } from './lanterns.js';
 import { buildWard } from './townLife.js';
+import { buildDistricts } from './districts.js';
+import { transportNetwork } from './transit.js';
 
 const TAU = Math.PI * 2;
 const stone = 0x445261,
@@ -73,7 +75,7 @@ export function buildCivilization(ctx) {
       for (const s of [-1, 1])
         add(
           'block',
-          'stone',
+          'inlay',
           boards ? 0x341d19 : 0x41383b,
           x,
           y + 0.01,
@@ -89,7 +91,7 @@ export function buildCivilization(ctx) {
     }
     if (!boards)
       for (let j = -Math.floor(w / 8); j <= w / 8; j++)
-        add('block', 'stone', 0x41383b, x + j * 4, y + 0.009, z, 0.04, 0.014, d - 0.46, 0, 0, 0, true);
+        add('block', 'inlay', 0x41383b, x + j * 4, y + 0.009, z, 0.04, 0.014, d - 0.46, 0, 0, 0, true);
   }
   // A single line defines beams, handrails and player support, including the sag
   // between rope anchors. Use individually level stone treads for steep links.
@@ -112,12 +114,13 @@ export function buildCivilization(ctx) {
         prev = points[i - 1];
       points.push(here);
       if (!prev) continue;
-      p.addDeck(prev, here, width);
+      const living=id==='moc' && sag>0;
+      if (!living) p.addDeck(prev, here, width);
       const slope = y - prev[1],
         t = stairs ? 1.25 : sag ? 0.44 : 1.6;
       const pitch = stairs ? 0 : -Math.atan2(slope, span / n);
       const mid = [(x + prev[0]) / 2, (y + prev[1]) / 2, (z + prev[2]) / 2];
-      add(
+      if (!living) add(
         'block',
         'stone',
         i % 7 ? base : trim,
@@ -157,7 +160,8 @@ export function buildCivilization(ctx) {
       }
     }
     if (continuation) continuation.push(...points.slice(1));
-    else routes.push({ points, width });
+    else routes.push({ points, width, sag });
+    return points;
   }
   function gate(x, y, z, r, tall, angle = 0) {
     const f = batch.frame(x, y, z, angle);
@@ -256,7 +260,7 @@ export function buildCivilization(ctx) {
       const sea = id === 'thuy';
       f.add('column', 'stone', base, 0, h / 2, 0, r, h, r);
       f.add('plate', 'metal', trim, 0, h - 0.31, 0, r * 1.2, 0.74, r * 1.2);
-      const roof = sea ? 0x3c91a4 : id === 'moc' ? 0x437e47 : id === 'tho' ? 0xb85b39 : 0x405476;
+      const roof = sea ? 0x3c91a4 : id === 'moc' ? 0x437e47 : id === 'tho' ? 0xb85b39 : id === 'hoa' ? 0x271b2c : 0x405476;
       f.add(
         sea ? 'dome' : 'cone',
         id === 'moc' ? 'green' : 'stone',
@@ -298,6 +302,13 @@ export function buildCivilization(ctx) {
             Math.PI / 2 - a
           );
           f.beam([ux * r, h, uz * r], [ux * r * 1.16, h - 3 - (j % 4), uz * r * 1.16], 0.09, 0x3c7338);
+        } else if (sea && j%2===0) {
+          const q = batch.frame(u,y,v,yaw+Math.PI/2-a);
+          q.add('leaf','jewel',j%4?0xe98a9d:0xffbe9a,0,h+.4,r*.93,r*.53,2.48,1.08,0,.55);
+          q.add('orb','light',ivory,0,h+2.56,r*1.09,.34,.41,.34);
+        } else if (id==='hoa') {
+          f.add('shard','jewel',0x281c25,ux*r,h-2,uz*r,.71,4+j%3,.74,0,.22,Math.PI/2-a);
+          f.add('gem','glow',gem,ux*r*1.09,h+.32,uz*r*1.09,.28,1.34,.28);
         } else if (id === 'tho' || id === 'kim') {
           f.add(
             'block',
@@ -340,7 +351,7 @@ export function buildCivilization(ctx) {
       }
       p.addCylinder(u, v, r, y - 0.1, y + h + r);
       const title =
-        { kim: 'Nhà thợ bạc', moc: 'Nhà trên cây', tho: 'Nhà hang', thuy: 'Nhà vỏ trai' }[id] + ' ' + ++doors;
+        { kim: 'Nhà thợ bạc', moc: 'Nhà trên cây', tho: 'Nhà hang', thuy: 'Nhà vỏ trai', hoa: 'Nhà hắc diện thạch' }[id] + ' ' + ++doors;
       const pos = new THREE.Vector3(u + Math.sin(yaw) * (r + 1.12), y + 1.25, v + Math.cos(yaw) * (r + 1.12));
       ctx.interactables.push({
         type: 'home',
@@ -368,7 +379,8 @@ export function buildCivilization(ctx) {
     tower,
     street,
     jobs,
-    lights
+    lights,
+    transit: transportNetwork()
   };
   if (id === 'tho') buildVault(kit);
   if (id === 'kim') buildRidge(kit);
@@ -376,9 +388,10 @@ export function buildCivilization(ctx) {
   if (id === 'thuy') buildPelagicCity(kit);
   const [x, z, y] = squares[id];
   buildWard(kit, x, y, z);
+  buildDistricts(kit);
   lanterns(root, lights, squares[id], gem, ctx.animatedObjects);
   batch.finish();
-  return jobs;
+  return {jobs, transit:kit.transit};
 }
 
 function buildVault({

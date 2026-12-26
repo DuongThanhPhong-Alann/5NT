@@ -1,4 +1,5 @@
 import { townDialogue, updateWalkers } from '../world/townLife.js';
+import { passage } from '../world/transit.js';
 import { crafts,cultures,counters } from '../data/localGoods.js';
 import { heroWings } from '../world/regaliaWings.js';
 import { expandedHome, nearestHome, residenceStop } from '../world/expandedHome.js';
@@ -1500,6 +1501,7 @@ export class HolyCapital3DScene {
   }
 
   _toggleFlight() {
+    if (this.journey) return this._showToast('Hãy xuống bến trước khi bay.');
     if (this.interior) return this._showToast('Hãy ra ngoài để bay.');
     if (this.campaign.busy && !this.isFlying) return;
     if (this.isSitting) this._standUpFromSeat();
@@ -1646,6 +1648,7 @@ export class HolyCapital3DScene {
     this._closeDialogue();
     this._closePlazaHoloMap();
     this.campaign.cancelEffect();
+    this.journey = this.departures = null;
     this.castView = null;
     this.teleportLock = false;
     this.teleportLevitation = 0;
@@ -1805,6 +1808,7 @@ export class HolyCapital3DScene {
   }
 
   _placePlayerAtSpot(spot) {
+    this.journey = null;
     this._exitHome();
     this.playerVelY = 0;
     this.skillMove = null;
@@ -2013,11 +2017,11 @@ export class HolyCapital3DScene {
         const el = ELEMENTS[id];
         const v = DARK_VILLAINS.find((d) => d.targetElementId === id);
         const ecoMap = {
-          kim: ['Đường xoắn Thất Tháp','Pháo đài trong núi','Chợ Ngân Lĩnh','Khu lò đúc'],
-          moc: ['Điện Liên Hoa','Làng Mây','Chợ Tán Xanh','Rừng nấm Dạ Quang'],
-          thuy: ['Trái Thần Kì','Hải Vương','Đường hầm pha lê','Chợ Hải Châu'],
-          hoa: ['5 Núi Lửa Chính', 'Lò Rèn Thương Nghiệp', 'Chợ Hồng Liên', 'Hội Thắp Lửa'],
-          tho: ['Địa Đô','Điện Huyền Nham','Hồ gương','Cung Điện Thổ Hoàng']
+          kim: ['Thiên Kim Cung', 'Bậc bay Thiên Sơn', 'Bục nâng Quang Kim', 'Chợ Ngân Lĩnh'],
+          moc: ['Đại Thụ Thần Mộc', 'Giỏ dây leo', 'Làng Mây', 'Chợ Tán Mây'],
+          thuy: ['Hải Long Cung', 'Bong bóng Ngọc Triều', 'Huyền Quy', 'Chợ Hải Châu'],
+          hoa: ['Hỏa Thần Điện', 'Tàu nhiệt Ngũ Hỏa', 'Đại lò rèn Hắc Nham', 'Hội Thắp Lửa'],
+          tho: ['Thành Địa Tâm', 'Tàu mỏ Huyền Nham', 'Thang đá', 'Phường chạm ngọc']
         };
         return {
           id,
@@ -2031,12 +2035,21 @@ export class HolyCapital3DScene {
     ];
 
     const homeEl = this.hero?.element || ELEMENTS.kim;
-    const localStops=this.activeKingdom?.waypoints || [];
+    const localStops = this.activeKingdom?.waypoints || [];
+    // The original indices are used for quick travel and the paired crystal gates.
+    const localButtons = (stations) => localStops.map((point, i) => {
+      if (!!point.station !== stations) return '';
+      return `<button class="wm-quick-btn" data-quick-region="${this.currentRegion}" data-quick-spot="site-${i}">${stations ? '◆ ' : ''}${point.label}</button>`;
+    }).join('');
     this.worldMapBody.innerHTML = `
       ${localStops.length ? `<div class="wm-quick-strip wm-local">
         <strong>Đi trong vương quốc</strong>
+        <small>◆ Chọn bến, sau đó nhấn E hoặc chạm lời nhắc để chọn chuyến.</small>
+        ${localButtons(true)}
+      </div>
+      <div class="wm-quick-strip wm-local">
         <button class="wm-quick-btn" data-quick-region="${this.currentRegion}" data-quick-spot="nearby-home">Nhà dân gần nhất</button>
-        ${localStops.map((point,i)=>`<button class="wm-quick-btn" data-quick-region="${this.currentRegion}" data-quick-spot="site-${i}">${point.label}</button>`).join('')}
+        ${localButtons(false)}
       </div>` : ''}
       <div class="wm-quick-strip">
         <button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="plaza">🔮 Quả Cầu Trung Tâm</button>
@@ -2092,7 +2105,7 @@ export class HolyCapital3DScene {
       stage: this.campaign.stage, replay: this.campaign.replay,
       elementId: h.elementId, name: h.name, alt: !!h.useAltGender, weaponTier: h.weaponTier,
       outfit: this.selectedOutfit?.id || '', region: this.currentRegion,
-      position: (outside?.pos ?? this.playerPos).toArray().map(v => Math.round(v * 1000) / 1000),
+      position: (outside?.pos ?? this.journey?.line.stops[this.journey.from].pos ?? this.playerPos).toArray().map(v => Math.round(v * 1000) / 1000),
       facing: outside?.facing ?? this.playerFacing, flying: outside?.flying ?? this.isFlying, fruit: this.ateMiracleFruit,
       inventory: { ...this.inventory }, storageVault: { ...this.storageVault },
       playerGold: this.playerGold, magicResearchLv: this.magicResearchLv
@@ -2234,6 +2247,7 @@ export class HolyCapital3DScene {
   stop() {
     this._exitHome();
     this._saveProgress();
+    this.journey = null;
     clearInterval(this.autosaveTimer);
     clearTimeout(this.travelTimer);
     this.travelling = false;
@@ -2306,6 +2320,7 @@ export class HolyCapital3DScene {
   }
 
   _castSkill(idx) {
+    if (this.journey) return;
     if (this.campaign.busy || this.dialogueQueue || this.travelling || !this.hero || idx < 0 || idx >= 5 || this.cooldowns[idx] > 0) return;
     const el = this.hero.element;
     const sk = el.skills[idx];
@@ -2482,8 +2497,59 @@ export class HolyCapital3DScene {
     soundEngine.playDoorSFX(false);
   }
 
+  _chooseTransit({line, from}) {
+    const station = line.stops[from];
+    this.wardrobeTitle.textContent = line.name + ' • ' + station.label;
+    this.wardrobeBody.innerHTML = '<div class="orb-beam-grid"></div>';
+    const list = this.wardrobeBody.firstChild;
+    line.stops.forEach((dest,to) => {
+      if (from === to) return;
+      const button = document.createElement('button');
+      button.className = 'orb-beam-btn';
+      button.style.setProperty('--c', ELEMENTS[this.currentRegion].color);
+      button.innerHTML = '<strong>Đến ' + dest.label + '</strong><span></span>';
+      button.dataset.stop = to;
+      button.addEventListener('click', () => {
+        this._closeWardrobe();
+        this.skillMove = null;
+        this.isSitting = this.isFlying = false;
+        this.wingGroup.visible = false;
+        this.journey = passage(line, from, to);
+        this.nearestInteractable = null;
+        this._syncFlightControls();
+        soundEngine.playTransit('bell', 1);
+      });
+      list.append(button);
+    });
+    this.wardrobeModal.classList.remove('hidden');
+    this.departures = {line,from,list};
+    this._refreshDepartures();
+  }
+
+  _refreshDepartures() {
+    const {line,from,list} = this.departures;
+    if (!list.isConnected || this.wardrobeModal.classList.contains('hidden')) {
+      this.departures = null;
+      return;
+    }
+    for (const btn of list.children) {
+      const seconds = Math.ceil(line.wait(from,Number(btn.dataset.stop)));
+      const label = seconds ? 'Chờ tại bến • ' + seconds + ' giây' : 'Đang đón khách';
+      if (btn.lastChild.textContent !== label) btn.lastChild.textContent = label;
+    }
+  }
+
   _triggerInteract(item) {
     if (this.campaign.busy || this.travelling || this.dialogueQueue) return;
+    if (this.journey) return this.journey.leave();
+    if (item.type === 'ride') return;
+    if (item.type === 'station') return this._chooseTransit(item);
+    if (item.type === 'crystalGate') {
+      soundEngine.playTransit('crystal',1);
+      this._placePlayerAtSpot('site-' + item.target);
+      this._saveProgress();
+      return;
+    }
     if (item.type === 'miracle_fruit' && this.ateMiracleFruit) return;
     if (item.type === 'town') return townDialogue(this,item.actor);
     if (item.type === 'home') return this._enterHome(item);
@@ -2783,6 +2849,7 @@ export class HolyCapital3DScene {
   }
 
   _closeWardrobe() {
+    this.departures = null;
     if (!this.wardrobeModal?.classList.contains('hidden')) this._saveProgress();
     this.wardrobeModal?.classList.add('hidden');
   }
@@ -3750,6 +3817,8 @@ export class HolyCapital3DScene {
     if (this.currentRegion !== 'capital' && this.activeKingdom) {
       const kd = this.activeKingdom;
       kd.trackCover(this.playerPos);
+      kd.transit.update(dt,this.playerPos,soundEngine,this.envSystem.worldHour);
+      if (this.departures) this._refreshDepartures();
       kd.community.update(this.playerPos,dt,t,this.envSystem.worldHour);
       for (const ao of kd.animatedObjects) {
         if (ao.type === 'portal') ao.mat.uniforms.uTime.value = t;
@@ -3803,7 +3872,7 @@ export class HolyCapital3DScene {
     let moveX = 0;
     let moveZ = 0;
 
-    if (!modalOpen && !this.campaign.busy && !this.teleportLock && !this.holoMap?.active && this.introPanTimer <= 0.6) {
+    if (!this.journey && !modalOpen && !this.campaign.busy && !this.teleportLock && !this.holoMap?.active && this.introPanTimer <= 0.6) {
       if (this.keys['w'] || this.keys['arrowup']) moveZ -= 1;
       if (this.keys['s'] || this.keys['arrowdown']) moveZ += 1;
       if (this.keys['a'] || this.keys['arrowleft']) moveX -= 1;
@@ -3884,7 +3953,20 @@ export class HolyCapital3DScene {
     const oceanTransition = oceanRegion && !this.isSitting &&
       (currentSeaBed < -0.25 || nextSeaBed < -0.25 || (this.isSwimming && this.playerPos.y < -0.2));
 
-    if (this.isSitting && this.seatInfo) {
+    if (this.journey) {
+      const trip = this.journey;
+      trip.advance(dt);
+      this.camera.position.sub(this.playerPos).add(trip.pos);
+      this.playerPos.copy(trip.pos);
+      this.playerVelY = 0;
+      this.isGrounded = false;
+      if (trip.state === 'done') {
+        this.journey = null;
+        this.isGrounded = !oceanRegion;
+        if (oceanRegion) this.swimLift = Math.max(0,trip.pos.y - this._getGroundHeight(trip.pos.x,trip.pos.z) - 3.15);
+        this._showToast(trip.line.stops[trip.to].label);
+      }
+    } else if (this.isSitting && this.seatInfo) {
       this.playerPos.copy(this.seatInfo.pos);
       this.playerFacing = this.seatInfo.facing;
       this.playerVelY = 0;
@@ -3902,6 +3984,13 @@ export class HolyCapital3DScene {
       this.isGrounded = landed;
       this.isSwimming = false;
     } else if (oceanTransition) {
+      if (!modalOpen) {
+        const drift = this.activeKingdom?.transit.current?.(this.playerPos);
+        if (drift) {
+          dx += drift.x * dt;
+          dz += drift.z * dt;
+        }
+      }
       this.physics.flyAndCollide(this.playerPos, dx, 0, dz,
         (x, z) => this._getGroundHeight(x, z), extraBlockCheck);
       const seabed = this._getGroundHeight(this.playerPos.x, this.playerPos.z);
@@ -4182,7 +4271,7 @@ export class HolyCapital3DScene {
         const palaceDistance = Math.hypot(this.playerPos.x, this.playerPos.z + 295);
         const ruinsDistance = Math.hypot(this.playerPos.x + 315, this.playerPos.z + 465);
         const {x,z}=this.playerPos;
-        if (palaceDistance < 105) distName = 'Cung điện Thủy Tộc • Hải Đô';
+        if (palaceDistance < 105) distName = 'Hải Long Cung • Hải Đô';
         else if(Math.hypot(x+414,z+355)<75) distName='Hang ngọc trai';
         else if(Math.hypot(x-260,z+505)<130) distName='Rừng tảo biển';
         else if(Math.hypot(x+175,z+320)<95) distName='Rạn san hô';
@@ -4199,7 +4288,7 @@ export class HolyCapital3DScene {
     if(!this.interior && this.activeKingdom){
       const near=this.activeKingdom.waypoints.find(pt=>Math.abs(pt.y-this.playerPos.y)<8&&
         Math.hypot(pt.x-this.playerPos.x,pt.z-this.playerPos.z)<25);
-      if(room?.building==='Địa Đô')distName='Địa Đô • Vương Quốc Thổ';
+      if(room?.building==='Địa Đô')distName='Thành Địa Tâm • Vương Quốc Thổ';
       if(near)distName=near.label;
     }
     if (distName !== this.lastDistrict) {
@@ -4352,12 +4441,26 @@ export class HolyCapital3DScene {
 
     let best = null;
     let bestDist = Infinity;
+    if (this.journey) {
+      const {line,from,to,state} = this.journey;
+      const seconds = Math.ceil(line.wait(from,to));
+      const action = state === 'waiting' ? 'Chờ ' + seconds + ' giây • Hủy' :
+        state === 'landing' ? 'Đang xuống bến' : 'Xuống bến kế tiếp';
+      this.nearestInteractable = {type:'ride', label:action};
+      this.interactLabelEl.textContent = line.name + ' → ' + line.stops[to].label + ' • ' + action;
+      this.interactPromptEl.classList.remove('hidden');
+      return;
+    }
     for (const item of this.interactables) {
       if (item.type==='town'&&!item.actor.rig.group.visible)continue;
       if (item.type === 'miracle_fruit' && this.ateMiracleFruit) continue;
       const d = Math.hypot(this.playerPos.x - item.pos.x, this.playerPos.z - item.pos.z);
       const dy = Math.abs(this.playerPos.y - (item.pos.y || 0));
       if (dy > 3.2) continue;
+      if (item.type === 'station' && d <= 2.4) {
+        best = item;
+        break;
+      }
       // WALK DIRECTLY INTO PORTAL CENTER (< 2.6m) TO TELEPORT IMMEDIATELY!
       if (this.portalCooldown <= 0 && d < 2.6) {
         if (item.type === 'portal') {

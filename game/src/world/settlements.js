@@ -244,7 +244,9 @@ export function buildSettlements(ctx) {
         let ax = cx,
           az = cz;
         if (id === 'thuy')
-          radius = district === 0 ? 47 + rand() * 35 : district === 1 ? 87 + rand() * 63 : 40 + rand() * 76;
+          // Extend the underwater neighbourhoods around the new coral bridges.
+          radius = district === 0 ? 47 + rand() * 35 : district === 1 ? 87 + rand() * 175 :
+            district < 4 ? 40 + rand() * 138 : 40 + rand() * 76;
         else if (district === city && k < 5 && attempt < 12) {
           ax = az = 0;
           radius = 58 + rand() * 64;

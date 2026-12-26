@@ -4,35 +4,35 @@ export const cultures = {
     'Bánh hạt dẻ nướng',
     'Hội Rước Kiếm',
     'Hoàng tinh',
-    'Theo đường xoắn phía bắc làng để lên Thất Tháp. Từ cầu treo phía tây có thể sang pháo đài.'
+    'Theo bậc bay Thiên Sơn lên Thiên Kim Cung, hoặc đón bục nâng ở Bến sườn núi. Cổng Vân Kim mở thẳng sang pháo đài phía tây.'
   ],
   moc: [
     'Chợ Tán Xanh',
     'Trà sen và xôi lá',
     'Hội Hoa Nở',
     'Mầm cổ thụ',
-    'Qua bậc rễ phía tây chợ, cứ theo cầu dây là đến điện Liên Hoa.'
+    'Đón giỏ ở Gốc Thần Mộc để lên Chợ Tán Mây. Đi về phía tây qua cầu rễ rồi theo cầu dây là tới điện Liên Hoa.'
   ],
   thuy: [
     'Chợ Hải Châu',
     'Canh rong biển ngọc trai',
     'Lễ Triều Dâng',
     'Ngọc triều',
-    'Bơi về phía đông qua đường hầm san hô. Đằng sau mái vòm là đền Triều Tịch.'
+    'Bơi vào các vòng sáng trong hầm kính để đi theo hải lưu. Từ Bến Nông có bong bóng đưa bạn đến Bến Hải Quỳ.'
   ],
   hoa: [
     'Chợ Hồng Liên',
     'Thịt xiên đá nóng',
     'Hội Thắp Lửa',
     'Hồng thạch',
-    'Năm bếp lửa nằm rải rác quanh các miệng núi. Hãy tìm người giữ lửa của làng.'
+    'Tàu nhiệt từ Ga Thành Hắc Diệu dừng ở Lò Nham trước khi lên miệng núi. Đổi sang thang nhiệt ở đó để lên Hỏa Thần Điện.'
   ],
   tho: [
     'Chợ Địa Đô',
     'Bánh kê mật chà là',
     'Lễ Thắp Tinh Đăng',
     'Địa tinh',
-    'Phía đông có bậc xuống mỏ. Từ đó đi về nam, bạn sẽ đến hồ gương.'
+    'Thang đá ở phía bắc chợ đưa bạn xuống Sân chuyển quặng và Phường chạm ngọc. Từ Ga Địa Tâm có tàu đi Phố Đá và mỏ kim cương.'
   ]
 };
 export const counters = ['Thực phẩm', 'Trang sức', 'Vũ khí', 'Giáp trụ', 'Dược liệu', 'Sản vật'];

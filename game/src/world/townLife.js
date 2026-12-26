@@ -53,7 +53,11 @@ const titles = {
   grower: 'Người làm vườn',
   fisher: 'Ngư dân',
   keeper: 'Người chăm thú',
-  porter: 'Người vận chuyển'
+  porter: 'Người vận chuyển',
+  guard: 'Vệ binh tuần tra',
+  operator: 'Điều vận viên',
+  carver: 'Nghệ nhân điêu khắc',
+  priest: 'Chủ lễ'
 };
 const gold = 0xebbc68,
   red = 0xcd483e,
@@ -274,7 +278,10 @@ function handProp(rig, role, gem) {
     g.add(m);
     return m;
   };
-  if (['smith', 'miner', 'jeweler', 'grower', 'fisher', 'keeper', 'cook'].includes(role)) {
+  if (role === 'guard' || role === 'priest') {
+    part(new THREE.CylinderGeometry(.035,.045,2.5,8),gold,0,.61,0);
+    part(new THREE.OctahedronGeometry(.17),gem,0,1.93,0).scale.y=2;
+  } else if (['smith', 'miner', 'jeweler', 'grower', 'fisher', 'keeper', 'cook','carver','operator'].includes(role)) {
     const length = role === 'fisher' ? 1.8 : 0.69;
     part(new THREE.CylinderGeometry(0.036, 0.046, length, 7), oak, 0, 0.1, 0.07).rotation.x = 1.17;
     if (role !== 'fisher')
@@ -412,11 +419,12 @@ export function staffWard(id, jobs, villagers, root, interactables) {
     update(player, dt, t, hour) {
       const shift = townShift(hour);
       for (const a of actors) {
-        const { x, y, z, rig, role, stall, phase, prop } = a;
+        const { rig, role, stall, phase, prop, walker } = a;
+        const { x, y, z } = walker ? walker.pos : a;
         const g = rig.group,
           d = (x - player.x) ** 2 + (z - player.z) ** 2 + (y - player.y) ** 2;
         const rest =
-          shift === 'rest' && !['elder', 'resident', 'miner', 'cook', 'diner', 'bard'].includes(role);
+          !walker && shift === 'rest' && !['elder', 'resident', 'miner', 'cook', 'diner', 'bard','operator'].includes(role);
         g.visible = !rest && d < (compactDevice ? 2304 : 7056);
         a.work?.(t, a.phase, g.visible && shift === 'market');
         if (!g.visible) continue;
@@ -430,7 +438,17 @@ export function staffWard(id, jobs, villagers, root, interactables) {
           lean = 0;
         const beat = Math.sin(t * 3.7 + phase),
           chat = Math.sin(t * 1.83 + phase);
-        if (role === 'vendor' || role === 'buyer') {
+        if (walker) {
+          yaw = walker.yaw;
+          sw = walker.moving ? .57*Math.sin(t*8.7+phase) : 0;
+          left = -.21 + chat*.14;
+          right = role==='porter' ? -1.34 : role==='guard' ? -.22 : -.41 + .21*chat;
+          if (role==='porter') prop.visible = walker.deliveries%2===0;
+        } else if (role === 'priest') {
+          right = -.54 - Math.max(0,beat)*.96;
+          left = -1.8 + .52*chat;
+          lean = .21*(1+beat);
+        } else if (role === 'vendor' || role === 'buyer') {
           // Shared cycle for both ends of a sale. The parcel changes hands at
           // the midpoint, then the customer takes it back to the promenade.
           const u = (t * 0.068 + stall * 0.38) % 1;
@@ -541,7 +559,7 @@ export function staffWard(id, jobs, villagers, root, interactables) {
             g.add(a.form.group);
           }
           waterForm(rig, a.form, 1, dt, !!sw);
-          lift = 1.25 + 0.12 * chat;
+          lift = (role==='diner' ? .35 : walker?.ride ? .08 : 1.25) + 0.12 * chat;
         }
         g.position.set(px, y + lift, pz);
         g.rotation.set(lean + (sea ? 0.24 : 0), yaw, 0, 'YXZ');
@@ -590,11 +608,11 @@ export function townDialogue(game, a) {
       game._saveProgress();
       game._showToast('Đã thưởng thức ' + dish + '.');
     });
-  } else if (['smith', 'jeweler', 'keeper', 'grower', 'fisher', 'miner'].includes(role)) {
+  } else if (['smith', 'jeweler', 'keeper', 'grower', 'fisher', 'miner','carver'].includes(role)) {
     const [key, name] =
-      role === 'keeper' || role === 'fisher'
+      (role === 'keeper' || role === 'fisher') && id!=='moc'
         ? ['fish', 'cá']
-        : role === 'grower'
+        : role === 'grower' || role === 'keeper'
           ? ['lavender', 'oải hương']
           : [id + 'Gem', stone];
     const reward = key === 'fish' ? 74 : key === 'lavender' ? 57 : 85;
@@ -617,6 +635,13 @@ export function townDialogue(game, a) {
         game._saveProgress();
         game._showToast('Giao hàng thành công • +' + reward + ' vàng');
       });
+  } else if (role === 'operator') {
+    const train=game.activeKingdom.transit.lines.find(l=>l.kind==='thermal'||l.kind==='rail');
+    if(train)line=train.name+' dừng ở '+train.stops.map(s=>s.label).join(' → ')+'. Đứng trong vòng sáng dưới bảng ga rồi chọn bến. Bạn có thể xuống sớm ở ga kế tiếp.';
+  } else if (role==='porter' && a.walker) {
+    line='Tôi chuyển hàng theo tuyến '+a.walker.visits.join(' → ')+'. Chuyến tới tôi sẽ quay về lấy hàng.';
+  } else if (role==='priest') {
+    line='Mời bạn ở lại dự '+festival+'. Từ 18 giờ đến 21 giờ, chúng tôi thắp đèn và làm lễ ở quảng trường.';
   } else if (['artist', 'bard', 'child', 'diner'].includes(role)) {
     line =
       shift === 'festival'

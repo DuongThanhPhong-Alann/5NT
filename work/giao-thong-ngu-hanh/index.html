@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sổ tay lữ hành · Ngũ Hành Khởi Nguyên</title>
+<style>
+  * {box-sizing:border-box}
+  :root {color-scheme:dark;--ink:#f5f1df;--secondary:#bacbcd;--gold:#e8c985}
+  body {margin:0;background:radial-gradient(ellipse at 56% 0,#15303c,transparent 74%),#0a131c;color:var(--ink);
+        min-height:100vh;font:16px/1.55 "Segoe UI",sans-serif}
+  main {max-width:1440px;margin:auto;padding:clamp(18px,2.5vw,36px) clamp(18px,4vw,58px)}
+  small,footer {color:var(--secondary);font-size:.86rem}
+  header small {text-transform:uppercase;letter-spacing:.18em;font-weight:650;color:var(--gold)}
+  h1,h2 {font-family:"Times New Roman",serif;font-weight:normal;line-height:1.14;text-wrap:balance}
+  h1 {font-size:clamp(2.2rem,4vw,4.3rem);margin:.22em 0 .32em}
+  h2 {font-size:clamp(1.75rem,2.7vw,3rem);margin:0}
+  nav {display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid #51606b;margin-bottom:22px}
+  nav a {border-bottom:3px solid transparent;text-align:center;padding:10px 0;font-weight:600;color:var(--c);text-decoration:none}
+  nav a:hover,nav a[aria-current] {background:#ffffff0b;border-color:var(--c)}
+  article {display:grid;grid-template-columns:1.85fr minmax(330px,1fr);gap:clamp(20px,3vw,50px);align-items:center}
+  [hidden]{display:none}
+  img {width:100%;border-radius:6px;display:block;box-shadow:0 8px 30px #0005;cursor:zoom-in}
+  figure {margin:0}
+  figcaption {font-size:.86rem;color:var(--secondary);margin-top:.6rem}
+  p {margin:.8rem 0;color:#d3dfe1}
+  h3 {font-size:1rem;margin:.98rem 0 .2rem;color:var(--c)}
+  ol {list-style:none;margin:0;padding:0}
+  li {padding:0 0 .12em 1.45em;position:relative}
+  li:before {position:absolute;content:"";width:7px;height:7px;border:1px solid var(--c);transform:rotate(45deg);left:3px;top:.5em}
+  li:not(:last-child):after {position:absolute;content:"";top:calc(.5em + 10px);left:7px;width:1px;height:calc(100% - 11px);background:var(--c)}
+  aside {display:grid;grid-template-columns:repeat(3,1fr);gap:26px;border-top:1px solid #41515b;margin:18px 0 16px;padding-top:18px}
+  aside p {margin:0;font-size:.96rem}
+  kbd {display:inline-block;min-width:1.65rem;color:var(--gold);border:1px solid #988762;border-radius:4px;text-align:center;font:600 .92rem/1.5 "Segoe UI",sans-serif}
+  b {color:var(--gold)}
+  @media(max-width:900px) {article,aside {grid-template-columns:1fr;gap:16px} nav {margin-bottom:16px}}
+  @media print {body {background:white} * {color:#111!important} article[hidden],article {display:block;break-before:page} nav {display:none}}
+</style>
+<main>
+<header>
+  <small>Ngũ Hành Khởi Nguyên &nbsp; / &nbsp; Sổ tay lữ hành</small>
+  <h1>Qua 21 bến của năm vương quốc</h1>
+</header>
+<nav aria-label="Chọn vương quốc"></nav>
+<div id="pages"></div>
+<aside aria-label="Cách đi">
+  <p><kbd>M</kbd> Mở bản đồ trong vương quốc. Chọn một bến có dấu <b>◆</b> ở mục <strong>Đi trong vương quốc</strong>.</p>
+  <p><kbd>E</kbd> Đứng trong vòng sáng dưới bảng bến. Nhấn phím hoặc chạm lời nhắc rồi chọn nơi đến. Nhân vật tự lên và xuống.</p>
+  <p><kbd>E</kbd> Nhấn lần nữa để hủy khi đang đợi hoặc xuống sớm ở bến kế tiếp. Lưu giữa chuyến sẽ đưa bạn về bến xuất phát khi vào lại.</p>
+</aside>
+<footer>8 tuyến hai chiều · Chọn ảnh để xem kích thước gốc. Ảnh chụp trong game bằng góc máy quan sát, đã ẩn giao diện.</footer>
+</main>
+<script>
+const places = [
+  ['moc','Mộc','#9ce4b2','Đại Thụ Thần Mộc','Thành phố trên tán cây, thang xoắn và giỏ dây leo',
+    'Dừng ở Chợ Tán Mây để xem người làm vườn hái quả. Từ sân tán, đi về phía tây qua cầu rễ tới Làng Mây hoặc đi xuyên lõi thân cây sang khu nhà phía bắc.',
+    ['Giỏ dây leo','Gốc Thần Mộc','Chợ Tán Mây','Đại Thụ Thần Mộc']],
+  ['tho','Thổ','#efba8d','Thành Địa Tâm','Đoàn tàu chở khách và quặng trong hang đá',
+    'Xuống Ga Địa Tâm, theo lối ra Sân chuyển quặng. Đón thang đá lên chợ ngầm hoặc xuống xem thợ chạm ngọc ở tầng sâu nhất.',
+    ['Tàu mỏ Huyền Nham','Ga Phố Đá','Ga Địa Tâm','Ga Mỏ Kim Cương'],
+    ['Thang đá Địa Tâm','Phường chạm ngọc','Sân chuyển quặng','Thành Địa Tâm']],
+  ['kim','Kim','#f4da92','Thiên Kim Cung','Các phiến đá lơ lửng trên đường lên cung điện',
+    'Đi theo Bậc bay Thiên Sơn lên đỉnh núi. Để đến pháo đài phía tây, đón bục nâng lên quảng trường rồi dùng Cổng Vân Kim để sang Cổng Tây Sơn.',
+    ['Bục nâng Quang Kim','Bến sườn núi','Quảng trường Vân Kim']],
+  ['thuy','Thủy','#8eddf5','Hải Long Cung','Huyền Quy đón khách ở bến phía đông',
+    'Bơi vào các vòng sáng trong hầm kính để xuôi theo hải lưu. Từ Bến Hải Quỳ, theo cầu san hô sang phía đông để cưỡi Huyền Quy xuống vực.',
+    ['Bong bóng Ngọc Triều','Bến Nông','Bến Hải Long','Bến Hải Quỳ'],
+    ['Huyền Quy vượt vực','Bến Huyền Quy','Trạm Vực Xanh']],
+  ['hoa','Hỏa','#ff9c83','Hỏa Thần Điện','Cầu đá đen, lò rèn và đường ray nhiệt bên khe dung nham',
+    'Từ Ga Lò Nham, qua cầu đá đen đến Đại lò rèn Hắc Nham. Muốn lên điện, đi tàu đến Ga Miệng Lửa rồi chuyển sang thang nhiệt.',
+    ['Tàu nhiệt Ngũ Hỏa','Ga Thành Hắc Diệu','Ga Lò Nham','Ga Miệng Lửa'],
+    ['Thang nhiệt Hỏa Tâm','Bệ nhiệt','Hỏa Thần Điện']]
+];
+const nav = document.querySelector('nav'), pages = document.getElementById('pages');
+for (const [id,name,color,title,caption,hint,...lines] of places) {
+  nav.insertAdjacentHTML('beforeend', `<a href="#${id}" style="--c:${color}">${name}</a>`);
+  const routes = lines.map(([line,...stops]) =>
+    `<h3>${line}</h3><ol>${stops.map(stop=>'<li>'+stop+'</li>').join('')}</ol>`).join('');
+  pages.insertAdjacentHTML('beforeend', `<article style="--c:${color}" hidden>
+    <figure><a href="${id}.jpg" target="_blank" rel="noopener"><img src="${id}.jpg" alt="${caption}"></a>
+    <figcaption>${caption}</figcaption></figure><div><h2>${title}</h2><p>${hint}</p>${routes}</div></article>`);
+}
+function select() {
+  const current = Math.max(0,places.findIndex(([id])=>location.hash==='#'+id));
+  places.forEach((_,i)=>{
+    pages.children[i].hidden = i!==current;
+    if(i===current) nav.children[i].setAttribute('aria-current','page');
+    else nav.children[i].removeAttribute('aria-current');
+  });
+}
+window.addEventListener('hashchange',select);
+select();
+</script>
+</html>

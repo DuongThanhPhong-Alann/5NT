@@ -48,6 +48,14 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
   if(kingdomId==='tho')for(let i=0;i<7;i++)corridors.reserve(mouth.x,mouth.z-i*29,37);
   if(kingdomId==='moc')for(let i=0;i<12;i++)corridors.reserve(-225-i*54,-100,96);
   if(kingdomId==='thuy'){
+    for(const s of [-1,1]){
+      corridors.reserve(s*150,-480,99);
+      for(let j=0;j<8;j++)corridors.reserve(s*181.5,-302-j*17,15);
+      for(let j=0;j<12;j++)corridors.reserve(s*(100+j*7),-240-j*22,26);
+    }
+    for(let j=0;j<16;j++)corridors.reserve(-150+20*j,-480,21);
+    corridors.reserve(10,-610,50);
+    corridors.reserve(-64,-138,29);
     for(let i=-8;i<=8;i++)corridors.reserve(i*29,-295,23);
     for(const side of [-1,1]){
       corridors.reserve(side*221,-295,56);
@@ -753,6 +761,16 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       trunkPos.setXYZ(i,x*swell,y,z*swell);
     }
     trunkGeo.computeVertexNormals();
+    // Open the eighth ring of bark on both faces of the trunk. The timber
+    // passage in districts.js uses the same ring height for its floor.
+    const barkIndex=trunkGeo.index.array, kept=[];
+    for(let i=0;i<barkIndex.length;i+=3){
+      const tri=[barkIndex[i],barkIndex[i+1],barkIndex[i+2]];
+      const midY=tri.reduce((n,j)=>n+trunkPos.getY(j),0)/3+227.5;
+      if(midY>455/4 && midY<455*9/32 && tri.some(j=>Math.abs(trunkPos.getX(j))<8.8))continue;
+      kept.push(...tri);
+    }
+    trunkGeo.setIndex(kept);
     const wtTrunk = new THREE.Mesh(
       trunkGeo,
       new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.88 })
@@ -801,7 +819,9 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     const {add,beam}=features.frame(0,wtGroup.position.y,treeZ);
     for(let i=0;i<48;i++){
-      const a=i*2.4,r=169-i*.94,x=Math.sin(a)*r,z=Math.cos(a)*r,y=24+i*5.6;
+      const a=i*2.4,r=169-i*.94,y=24+i*5.6;
+      const angle=Math.abs(Math.sin(a))<.27 && y>88 && y<176?a+.58:a;
+      const x=Math.sin(angle)*r,z=Math.cos(angle)*r;
       const leaf=canopyColors[i%canopyColors.length];
       beam([x*.63,y-16,z*.63],[x,y,z],3.2,0x71402a);
       add('plate','stone',0x8b5a40,x,y,z,18,2.6,18);
@@ -820,8 +840,11 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     wtGroup.add(canopyIM);
     root.add(batchRigid(wtGroup));
-    colliders.push({ x: 0, z: treeZ, r: 150, top: 470 });
-    poiMarkers.push({ x: 0, z: treeZ, color: '#75c969', label: 'Đại Cổ Thụ — Tâm Vương Quốc Mộc' });
+    // Keep the hollow trunk reserved while its segmented walls allow entry.
+    corridors.reserve(0,treeZ,185);
+    corridors.reserve(0,-98,80);
+    corridors.reserve(0,-589,80);
+    poiMarkers.push({ x: 0, z: treeZ, color: '#75c969', label: 'Đại Thụ Thần Mộc' });
 
     // A single winding stream links the forest spring, sacred tree, flower plain and farms.
     const mocRiverPoints = groveStream;
@@ -2104,7 +2127,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
   const paths=createLocalPhysicsCollector();
   if(!sea) buildCauseways(root,paths,getHeight,kingdomId,corridors,routes);
-  const jobs=buildCivilization({id:kingdomId,root,zones,physics:paths,height:getHeight,waypoint,poiMarkers,
+  const {jobs,transit}=buildCivilization({id:kingdomId,root,zones,physics:paths,height:getHeight,waypoint,poiMarkers,waypoints,
     corridors,routes,waterShaderMat,animatedObjects,interactables});
   villagePhysicsList.push({physics:paths.data,offset:new THREE.Vector3()});
   waypoint('Cổng về Thánh Đô',0,kingdomId==='tho'?18:12);
@@ -2294,7 +2317,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
   return {
     root,
-    trackCover,community,routes,
+    trackCover,community,routes,transit,
     vaultLevel:kingdomId==='tho'?vaultLevel:null,
     zones,
     getHeight,

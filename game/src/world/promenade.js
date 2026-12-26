@@ -86,6 +86,11 @@ export function moveNeighbours(actors, world, dt, t) {
     const { rig, wings, index } = actor;
     const { group } = rig;
     if (actor.dust) actor.dust.cloud.visible = false;
+    if (world.journey) {
+      group.visible = false;
+      actor.route = null;
+      continue;
+    }
     if (
       !actor.route ||
       Math.hypot(world.playerPos.x - actor.route.x, world.playerPos.z - actor.route.z) > 42 + index * 3

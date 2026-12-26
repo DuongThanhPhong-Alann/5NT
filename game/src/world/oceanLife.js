@@ -82,7 +82,7 @@ const fishTypes = [
   ['Rùa biển', 0x4c8166, 1.32, 0.41],
   ['Mực', 0xbc7899, 0.84, 0.43]
 ];
-function swimmer([name, color, size, depth], kind) {
+export function swimmer([name, color, size, depth], kind) {
   const mesh = new THREE.Group(),
     tail = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({
@@ -113,12 +113,13 @@ function swimmer([name, color, size, depth], kind) {
     oval(mesh, skin, 0, 0.67, 1, 0.09, 0.08, 0.34);
   }
   for (let s of [-1, 1]) {
-    oval(mesh, eye, s * wide * 0.67, depth * 0.19, 0.711, 0.047, 0.056, 0.06);
+    if (kind !== 13) oval(mesh, eye, s * wide * 0.67, depth * 0.19, 0.711, 0.047, 0.056, 0.06);
     if ([5, 9, 11, 13].includes(kind)) {
       if (kind === 13) {
         oval(mesh, skin, s * 0.48, -0.04, -0.68, 0.17, 0.08, 0.38).rotation.y = -s * 0.61;
         oval(mesh, skin, 0, 0.04, 1, 0.23, 0.19, 0.32);
         oval(mesh, eye, s * 0.147, 0.098, 1.21, 0.045, 0.053, 0.04);
+        oval(mesh, pale, s * .157, .117, 1.241, .011, .013, .011);
       }
       if (kind === 9)
         for (let k = 0; k < 6; k++)
