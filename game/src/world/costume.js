@@ -362,7 +362,7 @@ function suit(o) {
     }
     // Open front panels clear the knees when walking. Each panel flares
     // independently from a fitted waist into a contrasting woven hem.
-    const n = petals ? 10 : long ? 6 : 4;
+    const n = o.seated ? 0 : petals ? 10 : long ? 6 : 4;
     for (let k = 0; k < n; k++) {
       const centre = (k + 0.5) / n;
       const len =
@@ -397,7 +397,7 @@ function suit(o) {
     }
     // Two overlapping tassets protect the hips, allowing the trouser line
     // to continue between the split front panels instead of a solid skirt.
-    for (const s of [-1, 1]) {
+    if (!o.seated) for (const s of [-1, 1]) {
       const hem = petals ? 0.66 : long ? 0.56 : 0.79;
       const shape = [
         [s * 0.016, 1.109, 0.161],

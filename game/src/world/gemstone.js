@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { mesh, vec, tau } from './celestialArt.js';
-import { palette, centerZ } from './altar.js';
+import { ritualColors, centerZ } from './altar.js';
 
 // Each row specifies a lapidary cut. Ring entries are elevation, radius and
 // index-wheel offset in teeth. The narrow pair at the equator is the girdle.
@@ -13,7 +13,7 @@ const cuts=[
   [9,3.64,5.02,.9,  [[-1,.12,.5],[-.7,.63,0],[-.21,.96,.5],[0,1,.5],[.42,.93,0],[.83,.65,0],[1,.37,.5]]],
   [10,7.18,10.85,1, [[-1,.04,0],[-.55,.71,.5],[-.1,.99,0],[0,1,0],[.49,.87,.5],[.86,.55,0],[1,.23,.5]]]
 ];
-const bodyTints=[0xffb415,0x06bf64,0x094bec,0xe0082e,0xc46b0b,0xdcefff];
+const bodyTints=[0xffef0d,0x06bf64,0x094bec,0xe0082e,0xff8205,0xdcefff];
 
 export function cutGem(i){
   const [sides,w,h,depth,profile]=cuts[i], points=[];
@@ -75,7 +75,7 @@ export function sanctuaryLight(game,origin=vec(0,16,centerZ)) {
     palace:{value:target.texture},
     sun:{value:vec()}, lightTint:{value:new T.Color()},
     zenith:game.skyMat.uniforms.uZenith, horizon:game.skyMat.uniforms.uHorizon,
-    tones:{value:palette.map(c=>new T.Color(c))}
+    tones:{value:ritualColors.map(c=>new T.Color(c))}
   };
   let captured=false;
   return {u, dispose:()=>target.dispose(), update(root){
@@ -222,6 +222,11 @@ void main(){
   inside+=path*radiance(D)*.67;
   vec3 reflection=radiance(reflect(I,n));
   vec3 color=mix(inside,reflection,fresnel);
+  // Preserve the yellow/orange distinction under warm skies and dark water.
+  if(mineral==0||mineral==4){
+    float value=max(color.r,max(color.g,color.b));
+    color=mix(color,tint*(value+.09),.66);
+  }
   color+=tint*(whiteStone?.018:.026)*(.18+.82*charge);
   vec3 R=world(reflect(I,n));
   float panel=pow(abs(sin(7.*R.x+4.*R.y+3.*R.z)),21.);
@@ -249,12 +254,13 @@ export function gemstone(root,i,lighting){
   const whiteStone=i===5;
   const {geometry,planes,w,h}=cutGem(i);
   const u={...lighting.u,mineral:{value:i},facets:{value:facetMap(planes)},size:{value:new T.Vector2(w,h)},
-    tint:{value:new T.Color(bodyTints[i])},activeColor:{value:new T.Color(palette[i]??0xffdf9b)},
+    tint:{value:new T.Color(bodyTints[i])},activeColor:{value:new T.Color(ritualColors[i]??0xffdf9b)},
     ior:{value:[1.68,1.58,1.76,1.77,1.54,1.81][i]},whiteStone:{value:whiteStone},
     contact:{value:vec()},spin:{value:0},clock:{value:0},charge:{value:1},
     shine:{value:0},shock:{value:0},absorb:{value:0},flare:{value:0}};
   const gem=mesh(root,geometry,new T.ShaderMaterial({uniforms:u,vertexShader,fragmentShader,transparent:true}));
   gem.name=whiteStone?'Bạch Nguyên Thạch':'Ngũ Hành Thạch '+(i+1);
+  geometry.addEventListener('dispose',()=>u.facets.value.dispose());
   gem.renderOrder=1;
   return {gem,u};
 }

@@ -706,7 +706,7 @@ export function createRoofTileTexture(baseHex = '#9e4738', darkHex = '#733024') 
  * Features multi-layered luminous anime iris, winged eyelashes, lower lashes, rosy anime blush hatch strokes,
  * refined nose bridge highlight, and soft glossy lips!
  */
-export function createAnimeFaceTexture({ isFemale = false, crowd = false, skinTone = '#fde4cf', eyeColor = '#f5b82e', hairColor = '#e4e8f0' }) {
+export function createAnimeFaceTexture({ brow = 13, smile, isFemale = false, crowd = false, skinTone = '#fde4cf', eyeColor = '#f5b82e', hairColor = '#e4e8f0' }) {
   const size = crowd ? 256 : 1024;
   const { canvas: c, ctx } = paintedCanvas(size, size, 512);
   ctx.scale(size / 1024, size / 1024);
@@ -844,8 +844,8 @@ export function createAnimeFaceTexture({ isFemale = false, crowd = false, skinTo
     ctx.strokeStyle = hairColor === '#e4e8f0' ? '#707486' : hairColor;
     ctx.lineWidth = 7.2;
     ctx.beginPath();
-    ctx.moveTo(ex - 32, 421 + dir * 13);
-    ctx.quadraticCurveTo(ex, 392, ex + 32, 421 - dir * 13);
+    ctx.moveTo(ex - 32, 421 + dir * brow);
+    ctx.quadraticCurveTo(ex, 392, ex + 32, 421 - dir * brow);
     ctx.stroke();
     ctx.restore();
   });
@@ -870,7 +870,7 @@ export function createAnimeFaceTexture({ isFemale = false, crowd = false, skinTo
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(490, 674);
-  ctx.quadraticCurveTo(512, isFemale ? 686 : 677, 534, 674);
+  ctx.quadraticCurveTo(512, smile ?? (isFemale ? 686 : 677), 534, 674);
   ctx.stroke();
   ctx.fillStyle = 'rgba(255, 245, 245, 0.65)';
   ctx.beginPath();

@@ -226,7 +226,6 @@ export function openDepths(w,i){
     },
     dispose(){
       hud.panel.remove();
-      beast.skeleton.dispose();
       u.facets.value.dispose();
       light.dispose();
       scene.background=saved.back;

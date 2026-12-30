@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { sculpt, group, mesh, glow, white, gold, lapis, aqua, tau, mist } from './celestialArt.js';
+import { surfaceGuardian } from './depths/guardians.js';
+import { butterfly } from './butterfly.js';
 
 export const shrines = [
   ['light', 'Thánh Điện Quang Minh', 'Kỳ Lân Ánh Sáng', -173, -215, 0, 0xffd16a, 'Dâng một đóa hồng', 'rose'],
@@ -130,7 +132,42 @@ function head(a, c, edge, x, y, z, style) {
   a.gem(edge, x, y + 0.32, z + 0.47, 0.095, 0.18, 0.075);
 }
 
+function windSpirit(host,scale){
+  const root=group(host),body=group(root),a=sculpt(body,.04);
+  root.name='wind';
+  root.scale.setScalar(scale);
+  const wings=butterfly(body,'moc',1.72);
+  wings.group.position.set(0,0,0);
+  wings.group.rotation.x=Math.PI/2;
+  a.oval(0x18333b,0,0,0,.22,.22,.54);
+  a.oval(0x153038,0,.04,.56,.21,.21,.23);
+  for(let j=0;j<9;j++){
+    const r=.163-j*.009;
+    a.oval(j%2?0x163136:0x407e74,0,-.016*j,-.4-.129*j,r,r,.176);
+  }
+  for(const s of [-1,1]){
+    a.oval(0x091725,.154*s,.089,.655,.114,.137,.112);
+    a.oval(0xeafcfa,.195*s,.14,.746,.031,.031,.031);
+    antenna(a,s,0x223431);
+    for(let j=-1;j<=1;j++)a.curve(0x25352e,[[s*.11,0,j*.26],[s*.34,-.18,j*.48],
+      [s*.43,-.54,j*.41],[s*.53,-.61,j*.5]],.021);
+  }
+  a.finish();
+  function animate(t,awake=0){
+    body.position.y=2.38+.22*Math.sin(t*2.7);
+    body.rotation.x=-.58+.11*Math.sin(t*2.1);
+    for(const {pivot,lower,sign} of wings.pairs){
+      pivot.rotation.y=sign*(.51+(.41+.32*awake)*Math.sin(t*5.1));
+      lower.rotation.y=.18*Math.sin(t*5.1-.62);
+    }
+  }
+  animate(0);
+  return {root,animate};
+}
+
 export function beast(id, accent, host, scale = 1, statue = false) {
+  if(!statue && typeof id==='string')
+    return id==='wind'?windSpirit(host,scale):surfaceGuardian(id,accent,host,scale);
   const root = group(host),
     body = group(root),
     a = sculpt(body, 0.31);
@@ -568,9 +605,12 @@ export function sanctuary(id, root, zones, height, physics, items, waypoint) {
     radius: 8,
     label: 'Lắng nghe ' + title
   });
-  return (t) => {
+  return (t,player,watchingAltar=false) => {
     if (!land.visible) return;
-    spirit.animate(t);
+    // The sanctuary is visible behind the smaller terrace. Its resident
+    // should not double the guardian in a summoning shot.
+    spirit.root.visible=!watchingAltar;
+    if(spirit.root.visible)spirit.animate(t,0,player);
     motes.position.y = 1.5 + Math.sin(1.08 * t + 5.2);
     motes.rotation.y = t * 0.11;
     motes.material.size = 0.18 + 0.09 * Math.sin(1.08 * t + 5.2);

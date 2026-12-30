@@ -71,6 +71,7 @@ export function releaseObject(root, keep = new Set()) {
   const resources = new Set();
   root.traverse(obj => {
     if (obj.isInstancedMesh) resources.add(obj);
+    if (obj.isSkinnedMesh) resources.add(obj.skeleton);
     if (obj.geometry && !obj.isSprite) resources.add(obj.geometry);
     for (const mat of [].concat(obj.material || [])) {
       if (keep.has(mat)) continue;

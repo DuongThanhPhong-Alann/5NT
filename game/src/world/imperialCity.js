@@ -16,6 +16,7 @@ import {
   tau,
   vec
 } from './celestialArt.js';
+import { ritualParty } from './ritualParty.js';
 import { mandala, palette, shield } from './mandala.js';
 import { beast, shrines, origins } from './sacredBeasts.js';
 import { fronts, SHIELD } from './defense.js';
@@ -323,6 +324,7 @@ function palaceWings(a, p, items, host) {
   items.push({ type: 'open_storage', pos: vec(99, -9, -124), radius: 5, label: 'Kho bảo vật bí mật' });
 }
 
+
 export function imperialCity(game) {
   const { capitalRoot: root, streamingZones: zones, interactables: items } = game;
   const physics = createLocalPhysicsCollector();
@@ -335,7 +337,7 @@ export function imperialCity(game) {
     const node = l.world(9, SHIELD + 5);
     physics.addCylinder(node.x, node.z, 1.4, 0, 2);
   }
-  const matrix = mandala(root, physics, items, zones,game),
+  const matrix = mandala(root, physics, items, zones,game,ritualParty),
     shell = shield(root);
   const temples = shrines.map((s, i) => temple(root, physics, items, zones, s, i));
   const core = group(root),
@@ -445,7 +447,6 @@ export function imperialCity(game) {
   }
   return {
     shell,
-    alignHand:matrix.alignHand,
     update(dt, t, d, dest) {
       shell.update(dt, d);
       matrix.update(t, d,dt);

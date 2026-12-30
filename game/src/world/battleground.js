@@ -400,8 +400,9 @@ export function battleground(game) {
   }
   for (const s of [-1, 1]) {
     post(0, 6 * s, 0, -78, 0, 8, 'watch');
-    post(1, 12 * s, 1.5, -196, 2, 0, 'watch');
-    post(3, 5 * s, 1.5, -229, 0, 19, 'mage');
+    // Keep the guards and mages on the garden approaches, off the altar.
+    post(1, 4 * s, 0, -176, .7, 0, 'watch');
+    post(3, 117 * s, 0, -264, 13, 0, 'mage');
     post(4, 98 + s * 6, 0, 107, 1, 0, 'train');
     post(4, 98 + s * 9, 0, 126, 0, 12, 'supply');
     post(2, s * 6, 0, 260, 0, 168, 'road');

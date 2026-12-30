@@ -60,7 +60,7 @@ export class CapitalDefense {
     if (kind === 'cancel' && here) w._showToast('Đã ngắt truyền phép trước khi chạm đá.');
     if (kind === 'reinforce') {
       w._saveProgress();
-      if (here) {
+      if (here||data.site&&data.site===w.activeKingdom?.terrace?.item) {
         soundEngine.playSleepChime();
         const prefix = data.reconnected ? 'Đã tái kết nối' : 'Đã nạp đầy';
         w._showToast(prefix+' '+elements[data.index]+' Thạch · Giảm sát thương '+Math.ceil(this.sim.altar.boost[data.index])+' giây'+
@@ -110,7 +110,10 @@ export class CapitalDefense {
     const w = this.game,
       d = this.sim,
       here = w.currentRegion === 'capital';
-    d.tick(dt, w.envSystem.worldHour, here ? w.playerPos : null);
+    const terrace=w.activeKingdom?.terrace;
+    const site=d.altar.ritual?.site;
+    const attending=site?site===terrace?.item:here;
+    d.tick(dt,w.envSystem.worldHour,attending&&!w.interior?w.playerPos:null);
     if (here) {
       this.city.update(dt, t, d, this.destination);
       this.field(t, d);
@@ -120,7 +123,8 @@ export class CapitalDefense {
         w.skyMat.uniforms.uMid.value.setHex(0x622f69);
       }
     } else {
-      w.activeKingdom?.animateSanctuary?.(t);
+      w.activeKingdom?.animateSanctuary?.(t,w.playerPos,!!(this.altarView.overview||this.altarView.shot));
+      terrace?.update(t,dt,d);
       w.activeKingdom?.sentries?.(w.playerPos, t, !!d.event);
     }
     if (d.time >= this.nextUI) {
@@ -256,35 +260,13 @@ export class CapitalDefense {
     w.playerFacing = yaw + Math.PI;
     w.camPitch = spot === 'mandala' ? 0.19 : spot.startsWith('front') ? 0.19 : 0.08;
     w.camDist = spot === 'mandala' ? 18 : 9;
-    this.pan = spot === 'mandala' ? 3.6 : 0;
+    if(spot==='mandala')this.altarView.preview();
     w._showToast(name);
   }
 
-  camera(dt) {
-    const w = this.game;
-    const p = w.playerPos;
-    if (
-      this.pan > 0 &&
-      w.currentRegion === 'capital' &&
-      !w.interior &&
-      !w.isDragging &&
-      !w.isFlying &&
-      w.cameraMode === 'third' &&
-      Math.abs(p.z + 204) < 1 &&
-      Math.abs(p.x) < 1
-    ) {
-      this.pan = Math.max(0, this.pan - dt);
-      const s = Math.min(1, this.pan / 2.2),
-        k = s * s * (3 - 2 * s);
-      const height = Math.max(145, 134 / w.camera.aspect);
-      const { safePos, lookTarget } = w._thirdPersonFrame();
-      safePos.lerp({ x: Math.sin(this.pan) * 18, y: height, z: centerZ + 46 }, k);
-      lookTarget.lerp({ x: 0, y: 4, z: centerZ }, k);
-      w.camera.position.copy(safePos);
-      w.camera.lookAt(lookTarget);
-    } else this.pan = 0;
+  camera() {
     this.altarView.camera();
-    this.vision(w, this.sim);
+    this.vision(this.game, this.sim);
   }
 
   ground(x, z) {
@@ -359,7 +341,7 @@ export class CapitalDefense {
         if (i === 5) {
           w._openDialogue('Bạch Nguyên Thạch', 'Ngũ Hành Thần Trận', [
             'Xưa kia, cả năm Thánh Thú cùng đặt một phần sinh mệnh vào đá. Hoàng tộc đã mài một viên đá trắng rỗng ruột để ánh sáng của cả năm có thể gặp nhau.',
-            'Từ đêm đầu tiên ấy, Bạch Nguyên Thạch dệt năm luồng sáng thành mái vòm. Hãy tìm các Thánh Thú đang ngủ để làm mạnh thêm từng mạch nguồn.'
+            'Khi cả năm người truyền phép xong, Bạch Nguyên Thạch sẽ phóng một tia sáng lên trời. Từ đó, từng cánh sen mở ra che chở cả Thánh Đô. Hãy tìm các Thánh Thú đang ngủ để làm mạnh thêm từng mạch nguồn.'
           ]);
           break;
         }

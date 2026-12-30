@@ -1,13 +1,15 @@
 import { Vector3 } from 'three';
-import { centerZ,elements,palette,vertices,STABLE,WEAK,ease,ritualTime as times } from '../world/altar.js';
+import { ELEMENTS } from '../data/loreData.js';
+import { centerZ,elements,ritualColors,ritualNames,vertices,stationDistance,stationFloor,ritualReach,STABLE,WEAK,ease,stoneAge,ritualScene,ritualTime as times } from '../world/altar.js';
 import { soundEngine } from '../audio/soundEngine.js';
 import { origins } from '../world/sacredBeasts.js';
 import '../styles/altar.css';
 
-const color=i=>'#'+palette[i].toString(16).padStart(6,'0');
+const color=i=>'#'+ritualColors[i].toString(16).padStart(6,'0');
 const label=n=>Math.floor(n)+'%';
 const altarRange=p=>Math.hypot(p.x,p.z-centerZ)<87;
 const title=i=>i===5?'Bạch Nguyên Thạch':elements[i]+' Thạch';
+const castNames=Object.values(ELEMENTS).sort((a,b)=>a.stoneIndex-b.stoneIndex).map(el=>el.defaultName);
 const V=(...args)=>new Vector3(...args);
 
 export class AltarView {
@@ -20,11 +22,12 @@ export class AltarView {
     panel.innerHTML=`
       <header><i></i><span>Bạch Nguyên Thạch</span><b></b></header>
       <div class="altar-meter"><span></span></div>
-      <div class="altar-list">${elements.map((name,i)=>`
-        <button type="button" style="--tone:${color(i)}" title="Đến gần ${name} Thạch">
+      <div class="altar-list">${ritualNames.map((name,i)=>`
+        <button type="button" style="--tone:${color(i)}" title="${name} · ${title(i)}">
           <i></i><span>${name}</span><em><small></small></em><b></b>
         </button>`).join('')}</div>
       <div class="altar-status"></div>
+      <button type="button" class="altar-cast" hidden>Bắn Tia Phép Thuật</button>
       <button class="altar-lore" hidden></button>
       <div class="altar-phase" hidden><span></span><div></div></div>`;
     this.w.mountEl.after(panel);
@@ -32,6 +35,11 @@ export class AltarView {
     this.fill=panel.querySelector('.altar-meter span');
     this.status=panel.querySelector('.altar-status');
     this.phase=panel.querySelector('.altar-phase');
+    this.cast=panel.querySelector('.altar-cast');
+    this.cast.onclick=()=>{
+      const item=this.w.nearestInteractable;
+      if(item?.type==='sanctum'&&item.index<5)this.start(item.index);
+    };
     this.lore=panel.querySelector('.altar-lore');
     this.rows=[...panel.querySelectorAll('.altar-list button')].map((row,i)=>{
       row.onclick=()=>{
@@ -49,7 +57,9 @@ export class AltarView {
 
   here(){
     const w=this.w;
-    return !w.interior && w.currentRegion==='capital' && altarRange(w.playerPos);
+    const local=w.activeKingdom?.terrace?.item;
+    return !w.interior && (w.currentRegion==='capital'?altarRange(w.playerPos):
+      local&&local.pos.distanceToSquared(w.playerPos)<21**2);
   }
   blocked(){
     const w=this.w;
@@ -61,11 +71,13 @@ export class AltarView {
     this.panel.hidden=!this.here()||this.blocked();
     if(this.panel.hidden)return;
     const r=a.ritual;
-    const current=r?.index??(w.nearestInteractable?.type==='sanctum'?w.nearestInteractable.index:-1);
+    const scene=r&&ritualScene(r.age);
+    const current=r?(scene?.index??-1):(w.nearestInteractable?.type==='sanctum'?w.nearestInteractable.index:-1);
     this.core.textContent=label(a.core);
     this.fill.style.width=a.core+'%';
     this.rows.forEach(({row,bar,number},i)=>{
-      row.disabled=!!r;
+      row.disabled=!!r||w.currentRegion!=='capital';
+      row.classList.toggle('invoked',!!r&&stoneAge(r.age,i)>=0);
       row.classList.toggle('selected',current===i);
       row.classList.toggle('depleted',a.levels[i]<WEAK);
       row.classList.toggle('charged',a.boost[i]>0);
@@ -76,6 +88,7 @@ export class AltarView {
     const failing=a.hearts.levels.findIndex(n=>n<WEAK);
     this.status.textContent=failing>=0?'Địa Tâm '+elements[failing]+' suy yếu · M':a.fortified?'✧ Gia cố hoàn chỉnh':a.weakest<WEAK?
       weakest+' · Mất ổn định':'Cần nạp '+weakest+' đến '+STABLE+'%';
+    this.cast.hidden=!!r||current<0||current===5;
     this.lore.hidden=!!r;
     if(!r) {
       this.lore.disabled=current<0;
@@ -84,9 +97,18 @@ export class AltarView {
     this.phase.hidden=!r;
     if(r){
       const age=r.age;
-      this.phase.firstElementChild.textContent=age<times.contact?'Truyền phép':age<times.launch?
-        'Đánh thức '+title(r.index):age<times.burst?'Hội tụ tại Bạch Nguyên Thạch':
-        r.reconnected?'Tái kết nối kết giới':'Gia cố kết giới';
+      if(scene){
+        const {index,elapsed}=scene;
+        const action=elapsed<times.weapon?castNames[index]:
+          elapsed<times.summon?'Thức tỉnh vũ khí':
+          elapsed<times.launch?origins[index][2]:
+          elapsed<times.arrival?'Truyền phép vào đá '+ritualNames[index]:
+          'Đá '+ritualNames[index]+' đã thức tỉnh';
+        this.phase.firstElementChild.textContent=(index+1)+'/5 · '+(elapsed<times.weapon?ritualNames[index]+' · ':castNames[index]+' · ')+action;
+      }else{
+        this.phase.firstElementChild.textContent=age<times.collect?'Năm mạch nguồn hội tụ':
+          age<times.burst?'Nạp Bạch Nguyên Thạch':'Kết giới Liên Hoa';
+      }
       this.phase.lastElementChild.style.width=Math.min(100,age/times.end*100)+'%';
     }
   }
@@ -95,14 +117,22 @@ export class AltarView {
     const w=this.w;
     const {x,z}=vertices[index];
     const yaw=Math.atan2(x,z);
-    w.playerPos.set(x*1.14,1.5,centerZ+z*1.14);
-    w.playerFacing=yaw+Math.PI;
+    const radial=V(x,0,z).normalize();
+    w.playerPos.set(0,1.5,centerZ).addScaledVector(radial,stationDistance-1.3)
+      .addScaledVector(V(radial.z,0,-radial.x),5.6);
     w.isFlying=w.wingGroup.visible=false;
     w._syncFlightControls();
-    w.camYaw=yaw+.39;
-    w.camDist=17;
-    w.camPitch=.24;
-    this.defense.pan=0;
+    w.camYaw=yaw+1.59;
+    w.playerFacing=w.camYaw+Math.PI;
+    w.camDist=9;
+    w.camPitch=.17;
+    this.preview();
+  }
+
+  preview(){
+    const w=this.w;
+    this.finishShot();
+    this.overview={pos:w.playerPos.clone(),mode:w.cameraMode,region:w.currentRegion};
   }
 
   start(index) {
@@ -110,19 +140,39 @@ export class AltarView {
     if(this.blocked()||!this.here())return;
     const v=vertices[index];
     const pos=w.playerPos;
-    const dx=v.x-pos.x,dz=centerZ+v.z-pos.z;
-    if(Math.hypot(dx,dz)>9 || Math.abs(pos.y-1.5)>3.2)return;
+    const site=w.activeKingdom?.terrace?.item;
+    const target=site?.pos??V(v.x,1.5,centerZ+v.z);
+    const dx=target.x-pos.x,dz=target.z-pos.z;
+    if(Math.hypot(dx,dz)>(site?.radius??ritualReach)||Math.abs(pos.y-target.y)>3.2)return;
     const altar=this.defense.sim.altar;
-    if(!altar.begin(index))return;
+    if(!altar.begin(index,site))return;
+    w.bannerEl.classList.add('hidden');
+    this.overview=null;
     this.origin=pos.clone();
     this.shot=altar.ritual;
-    this.defense.pan=0;
+    this.viewMode=w.cameraMode;
+    this.normalZoom=w.camera.zoom;
+    this.launched=-1;
     w.playerFacing=Math.atan2(dx,dz);
     w.attackAnim=w.attackAnimMax=2.12;
     w.skillAnimType='channel';
     w.skillMove=w.castView=null;
-    soundEngine.playMagicBeamSFX(origins[index][0]);
     this.refresh();
+  }
+
+  finishShot(){
+    if(!this.shot)return;
+    const w=this.w;
+    this.shot=null;
+    this.panel.classList.remove('cinematic');
+    if(w.camera.zoom!==this.normalZoom){
+      w.camera.zoom=this.normalZoom;
+      w.camera.updateProjectionMatrix();
+    }
+    w.playerRig.group.visible=w.cameraMode!=='first';
+    if(w.cameraMode==='first'){
+      w._snapCameraImmediate();
+    }
   }
 
   camera(){
@@ -130,53 +180,106 @@ export class AltarView {
     const w=this.w;
     const d=this.defense.sim;
     const r=d.altar.ritual;
-    if(!this.here()){
-      this.panel.hidden=true;
-      this.shot=null;
+    const here=this.here();
+    const local=w.activeKingdom?.terrace;
+    if(this.overview){
+      const {pos,mode,region}=this.overview;
+      if(!r&&here&&region===w.currentRegion&&mode===w.cameraMode&&
+        !w.isDragging&&!w.isFlying&&pos.distanceToSquared(w.playerPos)<.25){
+        const center=local?.origin??V(0,0,centerZ);
+        const distance=Math.max(1,1.35/w.camera.aspect);
+        w.playerRig.group.visible=false;
+        if(w.footShadow)w.footShadow.visible=false;
+        w.camera.position.copy(center).addScaledVector(local?V(-2,25,30):V(0,107,103),distance);
+        w.camera.lookAt(center.clone().add(V(0,local?2:7,0)));
+        return;
+      }
+      this.overview=null;
+      w.playerRig.group.visible=w.cameraMode!=='first';
+    }
+    if(!here||!r||r.site!==(local?.item??null)){
+      if(!here)this.panel.hidden=true;
+      this.finishShot();
       return;
     }
-    if(!r)return;
-    const {age,index}=r;
-    const v=vertices[index];
-    const origin=this.origin;
-    if(age<2.06 && origin && origin.distanceToSquared(w.playerPos)<.9 && !w.isFlying){
-      const arm=w.playerRig.leftArm;
-      const k=ease(0,.34,age)*(1-ease(1.59,2.06,age));
-      const pitch=Math.atan2(7.1,Math.hypot(v.x-origin.x,centerZ+v.z-origin.z));
-      arm.rotation.x+=( -Math.PI/2-pitch-arm.rotation.x)*k;
-      arm.rotation.z*=1-k*.92;
-    }
-    this.defense.city.alignHand(d);
+    const {age}=r;
     if(this.shot!==r)return;
-    if(w.isDragging || w.cameraMode!=='third' || w.isFlying || this.blocked() || d.vision>0 ||
-       origin.distanceToSquared(w.playerPos)>1){
-      this.shot=null;
+    if(w.isDragging || w.cameraMode!==this.viewMode || w.isFlying || this.blocked() || d.vision>0 ||
+       this.origin.distanceToSquared(w.playerPos)>1){
+      this.finishShot();
       return;
     }
-    // Observe the hand from one side, follow the moving impulse into the
-    // central stone, then pull above the dome. Movement always returns control.
+    const scene=ritualScene(age);
+    w.playerRig.group.visible=false;
+    if(w.footShadow)w.footShadow.visible=false;
+    this.panel.classList.add('cinematic');
     const camera=w.camera;
-    const scale=Math.max(1,1.17/camera.aspect);
-    const source=V(v.x,10,centerZ+v.z), target=V(0,16,centerZ);
-    const radial=V(v.x/53,0,v.z/53);
-    const side=V(-radial.z,0,radial.x);
-    const actorSide=origin.clone().sub(source).setY(0).normalize();
-    const normal=V(-actorSide.z,0,actorSide.x);
-    if(normal.dot(side)<0)normal.negate();
-    const shot=source.clone().addScaledVector(actorSide,8).addScaledVector(normal,16*scale).setY(7.3);
-    const look=source.clone().lerp(origin,.32);
-    const follow=ease(1.8,4.45,age), along=ease(2.33,times.arrival,age);
-    const at=source.clone().lerp(target,along);
-    shot.lerp(at.clone().addScaledVector(side,31*scale).addScaledVector(radial,17).setY(24+along*4),follow);
-    look.lerp(at,follow);
-    const rise=ease(4.78,6.11,age);
-    shot.lerp(V(-49,136,centerZ+139*scale),rise);
-    look.lerp(V(0,18,centerZ),rise);
-    const panorama=ease(5.88,7.58,age);
-    shot.lerp(V(Math.sin(age*.14)*480,1140*scale,1440*Math.max(1,1.35/camera.aspect)),panorama);
-    look.lerp(V(0,60,0),panorama);
-    const blend=ease(0,.47,age)*(1-ease(9.09,times.end,age));
-    this.panorama=panorama*blend;
+    const center=local?.origin??V(0,0,centerZ);
+    const {summon,launch,arrival,finale,collect,burst,dome,end,sceneLength}=times;
+    const blend=ease(0,.32,age)*(1-ease(end-1.2,end,age));
+    let shot,look,fade=0,fit=1;
+    if(scene){
+      const {index:i,elapsed:t}=scene;
+      if(t>=launch&&this.launched!==i){
+        this.launched=i;
+        soundEngine.playMagicBeamSFX(origins[i][0]);
+      }
+      const v=vertices[i];
+      const radial=V(v.x,0,v.z).normalize();
+      if(local)radial.applyAxisAngle(V(0,1,0),local.yaw);
+      const size=local?.scale??1;
+      const feet=center.clone().addScaledVector(radial,local?.radius??stationDistance);
+      feet.y+=local?.floor??stationFloor;
+      const forward=radial.negate();
+      const right=V(forward.z,0,-forward.x);
+      const position=(x,y,z)=>{
+        const p=feet.clone().addScaledVector(right,x*size).addScaledVector(forward,z*size);
+        p.y+=y*size;
+        return p;
+      };
+      // Begin with the hero entering. Arc to the weapon side early enough
+      // that the whole flight, including its first frame, is seen in profile.
+      const reveal=ease(summon-.46,launch-.22,t);
+      const follow=ease(launch,arrival+.46,t);
+      const angle=[-.48,-.32,-.44,-.59,-.39][i]+.083*t;
+      const close=position(10.2*Math.sin(angle),[4.2,5.4,4.1,3.9,3.6][i]-t*.31,10.55*Math.cos(angle));
+      const height=[9,10,9.3,10.1,9.1][i]+(local?3.4:4.7);
+      const wide=position((local?20.6:23.3)+Math.sin(i*2.2),height+follow,7.8+follow*2.7);
+      shot=close.lerp(wide,reveal);
+      look=position(0,2.48,-.44).lerp(position(0,local?5.5:6.05,(local?1.86:3.26)+follow*1.1),reveal);
+      fit=(.92+.64*reveal)/camera.aspect;
+      fade=Math.max(i?1-ease(0,.34,t):0,ease(sceneLength-.45,sceneLength-.02,t));
+    }else{
+      const az=(age-finale)*.18;
+      fade=1-ease(0,.35,age-finale);
+      if(local){
+        const lift=ease(burst,dome+1.6,age);
+        const radius=18+24*lift;
+        shot=center.clone().add(V(Math.sin(az)*radius,35-12*lift,Math.cos(az)*radius));
+        look=center.clone().add(V(0,4+2*lift,0));
+        fit=1.16/camera.aspect;
+      }else{
+        const focus=ease(collect+.92,burst+.5,age);
+        shot=V(10,148,centerZ+48).lerp(V(7,28,centerZ+39),focus);
+        look=V(0,6,centerZ).lerp(V(0,16,centerZ),focus);
+        const rise=ease(burst-.2,dome,age);
+        shot.lerp(V(132,217,centerZ+771),rise);
+        look.lerp(V(0,274,centerZ),rise);
+        const panorama=ease(dome-.25,dome+1.96,age);
+        const turn=(age-dome)*.12-.22;
+        shot.lerp(V(Math.sin(turn)*2050,1610,Math.cos(turn)*2050),panorama);
+        look.lerp(V(0,42,0),panorama);
+        this.panorama=Math.max(rise*.44,panorama)*blend;
+        fit=(1.15+.26*panorama)/camera.aspect;
+      }
+    }
+    this.panel.style.setProperty('--scene-fade',String(fade));
+    // Adjust the lens for tall screens without passing through the central gem.
+    const zoom=this.normalZoom*(1-blend*(1-1/Math.max(1,fit)));
+    if(camera.zoom!==zoom){
+      camera.zoom=zoom;
+      camera.updateProjectionMatrix();
+    }
     const frame=w._thirdPersonFrame();
     camera.position.copy(frame.safePos.lerp(shot,blend));
     camera.lookAt(frame.lookTarget.lerp(look,blend));

@@ -16,6 +16,8 @@ import { FIRE_QUESTS } from '../data/fireQuests.js';
 import { cutVillaStairwell, terrainSampler, terrainGrain, cragGeometry, buildApproach } from './landscape.js';
 import { buildDesertPalmTree, buildRealisticTree } from './natureBuilder.js';
 import { createLocalPhysicsCollector } from './physics3D.js';
+import { realmAltar } from './realmAltar.js';
+import { royalCourt } from './royalCourt.js';
 import { box } from './sanctumDetails.js';
 import { batchRigid, compactDevice, registerDetails, splitInstances } from '../graphics/sceneTools.js';
 import * as THREE from 'three';
@@ -37,7 +39,7 @@ import { plantRows } from './fieldCrops.js';
  * - Ignis Caldera (Hoa — five distinct volcanoes + Obsidian-Spire Hero Villa!)
  * - Terrasand Oasis (Tho — five ancient districts, a river, desert oases and the Earth Crown Palace)
  */
-export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalVortexShader, ownerName = 'Người Được Chọn' }) {
+export function buildElementalKingdom(kingdomId, { game, waterShaderMat, createPortalVortexShader, ownerName = 'Người Được Chọn' }) {
   const compactScene = compactDevice;
   const boundaryRadius=realmRadius(kingdomId);
   const locate = kingdomId==='thuy' ? null : districtAt(kingdomId);
@@ -65,6 +67,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
       corridors.reserve(side*65,-295,56);
     }
   }
+  let thronePosition;
   const waypoints=[];
   const waypoint=(label,x,z,y=getHeight(x,z),yaw=0)=>waypoints.push({label,x,z,y,yaw});
   const zones = [];
@@ -593,6 +596,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     throne.scale.setScalar(.135);
     throne.position.set(0,31.1,0);
+    thronePosition=[summitX,summitY+31,summitZ+1.78];
     palace.add(throne);
     root.add(batchRigid(palace));
 
@@ -755,6 +759,8 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     const wtGroup = new THREE.Group();
     const treeZ = -350;
     wtGroup.position.set(0, getHeight(0, treeZ), treeZ);
+    // Upper flower court served by the basket lift in districts.treeCity.
+    thronePosition=[0,wtGroup.position.y+455/4+88,-114.6];
     const trunkGeo=new THREE.CylinderGeometry(78,158,455,112,32);
     const trunkPos=trunkGeo.attributes.position;
     for(let i=0;i<trunkPos.count;i++){
@@ -1409,6 +1415,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     spPearl.position.y = 25.5;
     seaPalace.add(spCrown, spPearl);
     tidalCourt(seaPalace);
+    thronePosition=[0,spY,-301.27];
     // Branching coral buttresses grow into the palace towers, tying its silhouette to the reef.
     const palaceCoralMats = [
       new THREE.MeshStandardMaterial({ color: 0xe77e9b, roughness: 0.52 }),
@@ -1722,6 +1729,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     }
     throne.scale.setScalar(.16);
     throne.position.set(0,22,-8);palace.add(throne);
+    thronePosition=[0,palace.position.y+22,palace.position.z-5.27];
     root.add(batchRigid(palace));
     magmaStone.side=THREE.DoubleSide;
     const palacePhysics=createLocalPhysicsCollector();
@@ -2136,7 +2144,14 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
     corridors,routes,waterShaderMat,animatedObjects,interactables});
   villagePhysicsList.push({physics:paths.data,offset:new THREE.Vector3()});
   waypoint('Cổng về Thánh Đô',0,kingdomId==='tho'?18:12);
+  const court=thronePosition?royalCourt(root,kingdomId,thronePosition,interactables):null;
+  if(court){
+    const [x,y,z]=thronePosition;
+    zones.push({group:court.root,x,z,radius:16,maxDistance:136});
+    paths.addBoxCenter(x,y+2.93,z-1,kingdomId==='moc'?3.6:6.2,6,5,{blockCam:false});
+  }
   const animateSanctuary=sanctuary(kingdomId,root,zones,getHeight,paths,interactables,waypoint);
+  const terrace=realmAltar(root,paths,interactables,zones,waypoints,getHeight,game);
   for(const point of waypoints) sites.push([point.x,point.z]);
   const homes=buildSettlements({id:kingdomId,root,zones,height:getHeight,locate,occupied:
     (x,z,r)=>occupied(x,z,r)||inDistrict(x,z,r),colliders,poiMarkers,rand,volcanoes:hoaVolcanoes,waterways});
@@ -2323,7 +2338,7 @@ export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalV
 
   return {
     root,
-    trackCover,community,routes,transit,animateSanctuary,
+    trackCover,community,routes,transit,animateSanctuary,court,terrace,
     sanctuaryPos:interactables.find(it=>it.type==='bond').pos,
     vaultLevel:kingdomId==='tho'?vaultLevel:null,
     zones,

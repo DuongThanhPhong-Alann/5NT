@@ -1,3 +1,4 @@
+import { royalCourt } from './royalCourt.js';
 import { palaceArcades } from './sanctumDetails.js';
 import * as THREE from 'three';
 import {
@@ -1077,5 +1078,6 @@ export function buildLightThroneSanctuary() {
     palace.add(pl);
   });
 
-  return { palace, sunRings, braziers, physics: phys.data, interactablesLocal };
+  const court = royalCourt(palace, 'capital', [0,F1,-15.21], interactablesLocal);
+  return { palace, court, sunRings, braziers, physics: phys.data, interactablesLocal };
 }

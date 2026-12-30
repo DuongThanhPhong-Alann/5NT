@@ -11,36 +11,30 @@ function surface(w,h,kind,offset=0) {
   for(let i=0;i<p.count;i++)p.setXYZ(i,kind,offset,0);
   return geo;
 }
-let full,short;
-function streamGeometry(hand) {
-  if(hand && short)return short;
-  if(!hand && full)return full;
+let full;
+function streamGeometry() {
+  if(full)return full;
   const parts=[];
-  for(let i=0;i<5;i++)parts.push(surface(hand?22:76, i===0?8:5, i));
-  if(!hand){
-    for(let i=0;i<4;i++)parts.push(surface(72,1,5,i));
-    for(let i=0;i<13;i++){
-      parts.push(surface(1,1,6,i));
-      for(let k=1;k<=5;k++)parts.push(surface(1,1,7,i+k/8));
-    }
+  for(let i=0;i<5;i++)parts.push(surface(76, i===0?8:5, i));
+  for(let i=0;i<4;i++)parts.push(surface(72,1,5,i));
+  for(let i=0;i<13;i++){
+    parts.push(surface(1,1,6,i));
+    for(let k=1;k<=5;k++)parts.push(surface(1,1,7,i+k/8));
   }
-  for(let i=0;i<(hand?42:102);i++)parts.push(surface(1,1,8,i));
+  for(let i=0;i<102;i++)parts.push(surface(1,1,8,i));
   const geo=mergeGeometries(parts);
-  if(hand)short=geo;else full=geo;
+  geo.userData.shared=true;
+  full=geo;
   return geo;
 }
 const pathShader=`
 uniform vec3 source,sink;
-uniform float clock,hand,front,packet,element,strength,boost;
+uniform float clock,front,packet,element,strength,boost,widthScale;
 varying vec2 st;
 varying float kind,light,through,opacity;
 const float TAU=6.2831853;
 vec3 path(float t) {
-  vec3 dir=normalize(sink-source);
-  vec3 side=normalize(cross(dir,abs(dir.y)>.999?vec3(1,0,0):vec3(0,1,0)));
-  float phase=clock*.83+element*1.11;
-  return mix(source,sink,t)+sin(t*3.141593)*mix(1.,.10,hand)*
-    (vec3(0,4.2+sin(t*7.-phase)*1.4,0)+side*(1.86*sin(6.*t-phase*.72)));
+  return mix(source,sink,t);
 }
 void main(){
   kind=position.x;
@@ -54,7 +48,8 @@ void main(){
     float j=floor(seed);
     t=fract(j*.381966+clock*(kind==8.?.185+.037*sin(j):.093));
   }
-  if(hand>.5)t*=front;
+  if(kind<5.)t*=front;
+  else opacity*=1.-smoothstep(front-.06,front,t);
   float wave=pow(.5+.5*cos(TAU*(t*3.-clock*.98)),5.);
   float local=exp(-abs(t-packet)*15.)*2.5;
   through=t;
@@ -65,20 +60,27 @@ void main(){
   vec3 up=normalize(cross(d,abs(d.y)>.999?vec3(1.,0.,0.):vec3(0.,1.,0.)));
   vec3 across=cross(up,d);
   float angle=uv.y*TAU;
-  float scale=mix(1.,.31,hand);
+  float scale=widthScale*(.31+.65*sin(t*3.141593));
   float bell=sin(t*3.141593);
   if(kind<5.){
     float r=kind==0.?.255:(kind==4.?.64:.072);
     if(kind>0. && kind<4.){
       float a=(2.5*t-clock*.68)*TAU+kind*2.0944;
-      pos+=(cos(a)*up+sin(a)*across)*(.25+.61*bell)*scale*volume;
+      vec3 braid=cos(a)*up+sin(a)*across;
+      // Three silver facets, twining shoots, swells, flame tongues, a life pulse.
+      if(element==0.)braid*=.48+.58*abs(sin(8.*a));
+      else if(element==1.)braid*=1.+.37*cos(2.*a+kind);
+      else if(element==2.)braid+=across*.68*sin(28.*t-5.*clock);
+      else if(element==3.)braid+=across*.75*abs(sin(a*4.7+kind+clock));
+      else braid*=.72+wave;
+      pos+=braid*(.25+.61*bell)*scale*volume*bell;
     }
     pos+=(cos(angle)*up+sin(angle)*across)*r*scale*volume;
   }else if(seal){
     float signDir=mod(seed,2.)<.5?1.:-1.;
     float a=uv.x*TAU+signDir*(clock*.62+seed);
     float radius=(2.35+.53*sin(seed*2.)+.17*volume+.18*local)+(uv.y-.5)*1.27;
-    pos+=(up*cos(a)+across*sin(a))*radius;
+    pos+=(up*cos(a)+across*sin(a))*radius*widthScale;
     st.x=uv.x+element/16.;
     light+=.68*pow(.5+.5*sin(a*4.-clock*3.),4.);
   }else {
@@ -88,7 +90,7 @@ void main(){
     pos+=(cos(a)*up+sin(a)*across)*dist*volume*scale*bell;
     float dissolve=smoothstep(.63,.76,t);
     float width;
-    opacity=smoothstep(.05,.17,t)*(1.-smoothstep(.78,.9,t));
+    opacity*=smoothstep(.05,.17,t)*(1.-smoothstep(.78,.9,t));
     if(kind==6.){
       st.x=(uv.x+mod(j+element,16.))/16.;
       width=.92;
@@ -100,9 +102,9 @@ void main(){
       width=.43;
       opacity*=dissolve;
     }else {
-      width=(.15+.51*pow(abs(sin(j*.819)),2.))*mix(1.,.58,hand);
+      width=(.15+.51*pow(abs(sin(j*.819)),2.))*scale;
     }
-    sprite=(uv-.5)*width;
+    sprite=(uv-.5)*width*widthScale;
   }
   vec4 mv=modelViewMatrix*vec4(pos,1.);
   mv.xy+=sprite;
@@ -111,7 +113,7 @@ void main(){
 const streamShader=`
 uniform sampler2D script;
 uniform vec3 tint;
-uniform float strength,fade,hand;
+uniform float strength,fade,element;
 varying vec2 st;
 varying float kind,light,through,opacity;
 void main(){
@@ -131,6 +133,8 @@ void main(){
   }else if(kind>6.){
     vec2 v=abs(st*2.-1.);
     float star=exp(-6.*min(v.x,v.y))*(1.-smoothstep(.0,.95,length(v)));
+    if(element==0.)c=mix(c,vec3(1.,1.,1.15),.55);
+    if(element==3.)star=max(star,exp(-4.*v.x-2.*v.y));
     c+=vec3(.88)*star;
     alpha*=star;
   }else if(kind>3.5){
@@ -146,32 +150,33 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function stream(root,i,color,hand=false) {
-  const u={source:{value:vec()},sink:{value:vec()},tint:{value:new T.Color(color)},
-    script:{value:glyphAtlas()},hand:{value:+hand},element:{value:i},
+export function stream(root,i,color,widthScale=1,conduit=false) {
+  const {launch,arrival,hold,flow,collect,burst}=times;
+  const start=conduit?flow:launch, hit=conduit?collect:arrival, stop=conduit?burst:hold;
+  const u={widthScale:{value:widthScale},source:{value:vec()},sink:{value:vec()},tint:{value:new T.Color(color)},
+    script:{value:glyphAtlas()},element:{value:i},
     clock:{value:0},front:{value:1},packet:{value:-2},boost:{value:0},strength:{value:1},fade:{value:1}};
-  const obj=mesh(root,streamGeometry(hand),new T.ShaderMaterial({uniforms:u,transparent:true,
+  const obj=mesh(root,streamGeometry(),new T.ShaderMaterial({uniforms:u,transparent:true,
     depthWrite:false,side:T.DoubleSide,forceSinglePass:true,vertexShader:pathShader,fragmentShader:streamShader}));
   obj.frustumCulled=false;
   obj.renderOrder=2;
-  obj.visible=!hand;
-  return {obj,u,update(from,to,power,active,age,dt){
+  obj.visible=false;
+  obj.name=(conduit?'stone-conduit-':'weapon-stream-')+i;
+  return {obj,u,update(from,to,power,age,dt){
     u.source.value.copy(from);
     u.sink.value.copy(to);
-    u.packet.value=active && age>times.launch && age<times.arrival?
-      progress(times.launch,times.arrival,age):-2;
-    u.boost.value=active?ease(times.contact,times.launch,age)*(1-ease(times.arrival,6.3,age)):0;
+    u.packet.value=progress(start,hit,age);
+    u.boost.value=ease(start,start+.2,age)*(1-ease(hit,stop,age));
     u.clock.value+=dt*(.24+.76*power+u.boost.value*1.36);
     u.strength.value=power;
-    if(hand) {
-      u.front.value=ease(.28,times.contact,age);
-      u.fade.value=ease(.25,.43,age)*(1-ease(1.54,2.04,age));
-    }
+    u.front.value=ease(start,hit,age);
+    u.fade.value=ease(start,start+.12,age)*(1-ease(stop,stop+(conduit?.7:.27),age));
+    obj.visible=u.fade.value>0;
   }};
 }
 
 // Narrow, soft-edged pillars have a moving head. The central one meets the
-// ellipsoid exactly above the white gem, off the axis of the city.
+// lotus exactly above the white gem, off the axis of the city.
 export function pillar(root,c,altitude){
   const u={tint:{value:new T.Color(c)},clock:{value:0},power:{value:0},reach:{value:1}};
   const beam=mesh(root,new T.CylinderGeometry(.67,1,1,32,1,true),

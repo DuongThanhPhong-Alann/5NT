@@ -2,6 +2,7 @@
 import {validSave} from '../src/progress/schema.js';
 import {realms} from '../src/world/depths/energy.js';
 import {FLIGHT_LIMIT} from '../src/world/realmLayout.js';
+import {ritualTime,ritualScene} from '../src/world/altar.js';
 const check=(ok,message)=>{if(!ok)throw Error(message);};
 async function arrive(g,id,spot){
   g.travelToRegion(id,spot);
@@ -107,13 +108,27 @@ export async function checkDepths(g){
     await arrive(g,'capital','stone-'+i);
     d.altar.levels[i]=5;
     use(g,'sanctum');
-    for(let j=0;j<211;j++){
+    const party=g.capitalRoot.getObjectByName('ritual-companions');
+    for(let j=0;j<=Math.ceil(ritualTime.end/.05);j++){
       d.tick(.05,g.envSystem.worldHour,g.playerPos);
       if(j%20===0){
         g.defense.city.update(.05,d.time,d,null);
         g.defense.camera(.05);
+        const age=d.altar.ritual?.age??-1;
+        const scene=ritualScene(age);
+        check(party.children.length===(scene?1:0),'Caster count '+age);
+        if(scene){
+          check(party.children[0].name==='casting-'+scene.index,'Element order '+age);
+          const beam=party.parent.getObjectByName('weapon-stream-'+scene.index);
+          check(beam.visible===(scene.elapsed>ritualTime.launch&&scene.elapsed<ritualTime.hold+.27),'Beam timing '+age);
+        }
+        const conduit=party.parent.getObjectByName('stone-conduit-'+i);
+        check(conduit.visible===(age>ritualTime.flow&&age<ritualTime.burst+.7),'Convergence '+age);
+        if(age>=0&&age<ritualTime.burst)check(d.altar.levels[i]===5,'Early activation '+i);
       }
     }
+    g.defense.camera(.05);
+    check(!party.visible&&!party.children.length&&!g.defense.altarView.panel.classList.contains('cinematic'),'Ritual cleanup '+i);
     check(!d.altar.ritual&&d.altar.levels[i]===100&&d.altar.boost[i]>0,'Capital reinforcement '+i);
   }
   return results;

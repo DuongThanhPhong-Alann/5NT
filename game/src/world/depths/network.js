@@ -3,63 +3,43 @@ import {group,mesh,runes,glow,sculpt} from '../celestialArt.js';
 import {palette} from '../altar.js';
 import {realms} from './energy.js';
 import {FLIGHT_LIMIT} from '../realmLayout.js';
+import {lotusGeometry} from '../lotus.js';
 
 // One continuous skin around the playable disc, anchored in realm coordinates.
 // Keep the edge outside the flight cylinder and extend it below the seabed.
 function realmShield(root,boundary,accent,power){
   const radius=boundary+24, rise=Math.max(650,radius*.32);
-  const profile=[new T.Vector2(radius,-450)];
-  for(let j=0;j<=32;j++){
-    const angle=j*Math.PI/64;
-    profile.push(new T.Vector2(radius*Math.cos(angle),FLIGHT_LIMIT+rise*Math.sin(angle)));
-  }
-  const geometry=new T.LatheGeometry(profile,128);
-  // Use distance along the surface so the arches cross the
-  // transition from the perimeter to the crown without a seam.
-  const uv=geometry.attributes.uv;
-  const spans=30, pitch=2*Math.PI*radius/spans;
-  let distance=0;
-  for(let j=0;j<profile.length;j++){
-    if(j)distance+=profile[j].distanceTo(profile[j-1]);
-    for(let p=j;p<uv.count;p+=profile.length)uv.setXY(p,uv.getX(p)*spans,distance/pitch);
-  }
+  const geometry=lotusGeometry(radius,FLIGHT_LIMIT,rise,-450);
   const shield=mesh(root,geometry,new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
     uniforms:{
       tint:{value:new T.Color(accent).lerp(new T.Color(0xfff4dc),.48)},
-      strength:{value:power},radius:{value:radius}
+      strength:{value:power}
     },
     vertexShader:`
-      varying vec2 pattern;
-      varying vec3 local,view,normalView;
+      attribute float layer;
+      varying vec3 petal;
       void main(){
-        local=position;
-        view=(modelViewMatrix*vec4(position,1.)).xyz;
-        normalView=normalMatrix*normal;
-        pattern=uv;
-        gl_Position=projectionMatrix*vec4(view,1.);
+        petal=vec3(uv,layer);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         // The land realms extend past the camera far plane. Keep the actual
         // sight line and clamp only distant depth, behind visible scenery.
         gl_Position.z=min(gl_Position.z,gl_Position.w*.999999);
       }`,
     fragmentShader:`
       uniform vec3 tint;
-      uniform float strength,radius;
-      varying vec2 pattern;
-      varying vec3 local,view,normalView;
+      uniform float strength;
+      varying vec3 petal;
       void main(){
-        vec2 grid=vec2(pattern.x+pattern.y,pattern.x-pattern.y);
-        grid+=.076*sin(grid.yx*6.2831853);
-        vec2 d=abs(fract(grid+.5)-.5);
-        vec2 aa=max(fwidth(grid),vec2(.001));
-        vec2 edge=1.-smoothstep(vec2(.001),aa+.004,d);
-        float filigree=max(edge.x,edge.y);
-        float knot=1.-smoothstep(.004,.024+length(aa),length(d));
-        float rim=length(local.xz)/radius;
-        float mask=smoothstep(.32,.94,rim);
-        float glancing=pow(1.-min(1.,abs(dot(normalize(view),normalize(normalView)))),3.);
-        float opacity=.012+.16*glancing+mask*(.018+.073*filigree+.27*knot);
-        gl_FragColor=vec4(mix(tint,vec3(1.),knot*.7),opacity*strength);
+        float x=abs(fract(petal.x)*2.-1.);
+        float edge=1.-smoothstep(.003,.008+fwidth(x),1.-x);
+        float center=exp(-85.*x);
+        float veins=pow(.5+.5*cos(22.*x-2.7*sin(petal.y*3.14)),18.);
+        float lip=exp(-11.*(1.-x));
+        float opacity=.029+.24*edge+.092*center+.062*lip+.026*veins;
+        if(petal.z<.5)opacity*=.53;
+        vec3 col=mix(tint,vec3(1.,.81,.46),.8*edge+.2*lip);
+        gl_FragColor=vec4(col,opacity*strength);
         #include <colorspace_fragment>
       }`
   }));

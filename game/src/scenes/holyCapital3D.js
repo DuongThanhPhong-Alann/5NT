@@ -31,6 +31,8 @@ import {
   createGlowSpriteTexture,
 } from '../graphics/textures.js';
 import { buildDetailedAnimeCharacter, buildDetailedWeapon3D, buildStoryCharacter } from '../world/heroBuilder.js';
+import { ritualNames, ritualTime, stationDistance } from '../world/altar.js';
+import { courts } from '../world/sovereigns.js';
 import { buildLightThroneSanctuary } from '../world/palaceBuilder.js';
 import { buildHeroHouse } from '../world/houseBuilder.js';
 import { WorldPhysics3D } from '../world/physics3D.js';
@@ -702,9 +704,14 @@ export class HolyCapital3DScene {
     this.sunRings = palaceRes.sunRings;
     this.braziers = palaceRes.braziers;
     this.capitalPalacePhysics = palaceRes.physics;
+    this.lightCourt=palaceRes.court;
+    // Keep the articulated court out of both static geometry and per-mesh streaming.
+    palaceRes.palace.remove(this.lightCourt.root);
     batchRigid(palaceRes.palace, [...this.sunRings, ...this.braziers]);
     cap.add(palaceRes.palace);
     registerDetails(palaceRes.palace, this.streamingZones);
+    palaceRes.palace.add(this.lightCourt.root);
+    this.streamingZones.push({group:this.lightCourt.root,x:0,z:-137,radius:16,maxDistance:110});
     this.streamingZones.push({ group: palaceRes.palace, x: 0, z: -122, radius: 95 });
 
     palaceRes.interactablesLocal.forEach((it) => {
@@ -742,69 +749,6 @@ export class HolyCapital3DScene {
       };
       if (it.seatPos) worldIt.seatPos = it.seatPos.clone().add(this.capitalHouseOrigin);
       this.interactables.push(worldIt);
-    });
-
-    // --- 3. ROYAL KING & QUEEN OF THE LIGHT TRIBE IN THE GRAND THRONE HALL (EXCLUSIVE ROYAL OUTFITS!) ---
-    // Note: The old 5 standing Kingdom Portals at the Plaza have been REMOVED — players now shoot an Anime
-    // Magic Beam into the Central Crystal Astral Orb at (0, 7.4, 0) to travel to any of the 5 Kingdoms!
-    const royals = [
-      {
-        id: 'king_luminaria',
-        name: 'Quốc Vương Quang Minh — Solarius IX',
-        role: 'Đức Vua Tộc Ánh Sáng • Chủ Nhân Hoàng Cung 20 Phòng',
-        outfit: ROYAL_OUTFITS.king,
-        pos: new THREE.Vector3(-4.2, 3.6, this.palaceOrigin.z - 14.5),
-        lines: [
-          'Chào mừng Người Được Chọn đến với Chánh Điện Ngai Vàng Hoàng Cung Luminaria! Ngai vàng này là trung tâm điều phối hòa bình giữa 5 Đại Vương Quốc.',
-          'Sau cung điện là Bạch Nguyên Thạch. Để hiểu sức mạnh của nó, hãy đến năm Thánh Địa và lắng nghe những Thánh Thú đang ngủ.',
-          'Để đi tới 5 Vương Quốc Nguyên Tố, hãy tới Quảng Trường Trung Tâm và Bắn Tia Phép Thuật vào Quả Cầu Pha Lê Trung Tâm (nhấn E hoặc tung chiêu 1–5 gần Quả Cầu)!'
-        ]
-      },
-      {
-        id: 'queen_luminaria',
-        name: 'Hoàng Hậu Quang Minh — Aurelia',
-        role: 'Hoàng Hậu Tộc Ánh Sáng • Bảo Trợ Nghệ Thuật & Thời Trang 5 Tộc',
-        outfit: ROYAL_OUTFITS.queen,
-        pos: new THREE.Vector3(4.2, 3.6, this.palaceOrigin.z - 14.5),
-        lines: [
-          'Mỗi nguyên tố trong Ngũ Hành đều mang bản sắc trang phục riêng — 10 mẫu thời trang đặc trưng cho từng hệ, cùng trang phục Độc Quyền của Anh Hùng và Hoàng Gia!',
-          'Bạn có thể nhấn nút "👘 Thời Trang" trên góc phải màn hình để thử miễn phí toàn bộ 50+ bộ trang phục ngay lập tức!'
-        ]
-      }
-    ];
-    royals.forEach((ry) => {
-      const of = ry.outfit;
-      const rig = buildStoryCharacter({
-        primaryColor: of.primary,
-        accentColor: of.accent,
-        capeColor: of.cape,
-        trimColor: of.trim,
-        hairColor: of.hair,
-        eyeColor: of.eye,
-        motif: of.motif,
-        silhouette: of.silhouette,
-        shoulder: of.shoulder,
-        headgear: of.headgear,
-        isLightTribe: true,
-        isFemale: of.isFemale,
-        isHero: true
-      });
-      rig.wings = butterfly(rig.group, 'light', .89);
-      rig.group.position.copy(ry.pos);
-      rig.group.rotation.y = 0; // Face South toward throne visitors
-      rig.group.add(contactShadow(1.65, 1.15));
-      cap.add(rig.group);
-      this.npcRigs.push(rig);
-      this.interactables.push({
-        id: ry.id,
-        label: `👑 Hội kiến ${ry.name}`,
-        pos: ry.pos.clone(),
-        radius: 6.0,
-        type: 'lore_spot',
-        speaker: ry.name,
-        role: ry.role,
-        lines: ry.lines
-      });
     });
 
     // --- 4. ORNATE MULTI-TRIBE PAVILION STALLS (Khu Giao Thương 5 Tộc) ---
@@ -1738,6 +1682,7 @@ export class HolyCapital3DScene {
         try {
           if (regionId === UMBRA_REALM_ID) this.activeKingdom = buildDominion({ step: CAPITAL_LOCK }, this.isPhone);
           else this.activeKingdom = buildElementalKingdom(regionId, {
+            game:this,
             waterShaderMat: this.sharedWaterMat,
             createPortalVortexShader,
             ownerName: this.hero?.name || 'Người Được Chọn'
@@ -1860,10 +1805,27 @@ export class HolyCapital3DScene {
     if(this.activeKingdom && spot==='sanctuary'){
       spot='site-'+this.activeKingdom.waypoints.findIndex(p=>p.label.startsWith('Thánh Địa '));
     }
+    if(this.activeKingdom?.terrace && spot==='altar'){
+      spot='site-'+this.activeKingdom.waypoints.indexOf(this.activeKingdom.terrace.stop);
+    }
     if(this.activeKingdom?.grid && spot==='depths'){
       spot='site-'+this.activeKingdom.waypoints.indexOf(this.activeKingdom.grid.waypoint);
     }
-    if (this.currentRegion==='capital' && /^stone-[0-4]$/.test(spot)) {
+    const court=this.currentCourt;
+    if (spot==='court' && court) {
+      court.root.getWorldPosition(this.playerPos);
+      this.playerPos.x-=.85;
+      this.playerPos.z+=4.82;
+      this.camYaw=-.12;
+      this.camPitch=this.currentRegion==='thuy'?.03:this.cameraMode==='first'?.44:.42;
+      this.camDist=Math.max(5.2,5.1/this.camera.aspect);
+      this.playerFacing=Math.PI;
+      this.swimLift=0;
+      this.isFlying=this.wingGroup.visible=false;
+      this._syncFlightControls();
+      this.bannerEl.classList.add('hidden');
+      this._showToast(court.root.name);
+    } else if (this.currentRegion==='capital' && /^stone-[0-4]$/.test(spot)) {
       this.defense.altarView.place(Number(spot.at(-1)));
     } else if (this.currentRegion==='capital' && (Object.hasOwn(stops,spot)||spot==='cellar')) {
       this.defense.place(spot);
@@ -1884,6 +1846,11 @@ export class HolyCapital3DScene {
       this.camYaw=point.yaw;
       this.camPitch = point.fly ? .24 : this.currentRegion === 'thuy' && point.y < 0 ? -.18 : -.085;
       this.camDist=point.fly?14:8;
+      if(point===this.activeKingdom.terrace?.stop){
+        this.camDist=12;
+        this.camPitch=.36;
+        this.defense.altarView.preview();
+      }
       if(point.label.startsWith('Thánh Địa ')){this.camDist=14;this.camPitch=.16;}
       this.playerFacing=point.yaw+Math.PI;
       this._showToast(point.label);
@@ -2105,6 +2072,14 @@ export class HolyCapital3DScene {
       <div class="wm-quick-strip wm-local">
         <strong>Thánh Đô · Hoàng thành và bốn phòng tuyến</strong>
         ${Object.entries(stops).map(([spot,[name]])=>`<button class="wm-quick-btn" data-quick-region="capital" data-quick-spot="${spot}">${name}</button>`).join('')}
+      </div>
+      <div class="wm-quick-strip wm-local">
+        <strong>Hội kiến tại năm vương quốc</strong>
+        ${Object.entries(courts).map(([id,c])=>`<button class="wm-quick-btn" data-quick-region="${id}" data-quick-spot="court">${c.name}</button>`).join('')}
+      </div>
+      <div class="wm-quick-strip wm-local">
+        <strong>Tế đàn triệu hồi · Bắn Tia Phép Thuật</strong>
+        ${realms.map(([id],i)=>`<button class="wm-quick-btn" data-quick-region="${id}" data-quick-spot="altar">${this.defense.sim.altar.levels[i].toFixed(0)}% · ${ritualNames[i]}</button>`).join('')}
       </div>
       <div class="wm-quick-strip wm-local">
         <strong>Địa Tâm Ngũ Hành · Chọn lối vào, sau đó nhấn E hoặc chạm lời nhắc</strong>
@@ -2394,7 +2369,7 @@ export class HolyCapital3DScene {
   _castSkill(idx) {
     if (this.journey) return;
     if (this.interior?.v?.recharge) return;
-    if (this.defense.sim.altar.ritual?.age < 1.1) return;
+    if (this.defense.sim.altar.ritual?.age < ritualTime.contact) return;
     if (this.campaign.busy || this.dialogueQueue || this.travelling || !this.hero || idx < 0 || idx >= 5 || this.cooldowns[idx] > 0) return;
     const el = this.hero.element;
     const sk = el.skills[idx];
@@ -2769,6 +2744,10 @@ export class HolyCapital3DScene {
     } else if (item.type === 'lore_spot') {
       soundEngine.playElementSelect(this.hero?.elementId || 'kim');
       this._openDialogue(item.speaker, item.role, item.lines);
+      if(item.sovereign){
+        this.dialogueQueue.sovereign=item.sovereign;
+        this.dialogueModal.classList.add('audience');
+      }
     } else if (item.type === 'miracle_fruit') {
       soundEngine.playElementSelect('thuy');
       this.ateMiracleFruit = true;
@@ -2907,6 +2886,7 @@ export class HolyCapital3DScene {
 
   _closeDialogue() {
     this.dialogueQueue = null;
+    this.dialogueModal.classList.remove('audience');
     this.dialogueModal.classList.add('hidden');
   }
 
@@ -3743,6 +3723,7 @@ export class HolyCapital3DScene {
 
   _updateWorldAnimations(dt, t) {
     this.skyMat.uniforms.uTime.value = t;
+    this.currentCourt?.update(t,dt,this.playerPos);
     if (this.currentRegion === 'capital') {
       for (const rig of this.npcRigs) if (rig.group.visible) rig.wings?.beat(dt, false, true);
     }
@@ -4484,6 +4465,10 @@ export class HolyCapital3DScene {
     return Math.abs(x)>room.halfW || Math.abs(z)>room.halfD || (room.canWalk!=null && !room.canWalk(x,z,this.playerPos.y));
   }
 
+  get currentCourt(){
+    return this.currentRegion==='capital'?this.lightCourt:this.activeKingdom?.court;
+  }
+
   _thirdPersonFrame() {
     const target = this.playerPos.clone();
     target.y += 1.65;
@@ -4494,11 +4479,20 @@ export class HolyCapital3DScene {
     }
     if(!this.interior && this.currentRegion==='capital') {
       const {x,z}=this.playerPos;
-      if(Math.hypot(x,z+264)<79)lookTarget.y+=Math.min(3.8,Math.hypot(x,z+264)*.1);
+      const radius=Math.hypot(x,z+264);
+      if(radius<79)lookTarget.y+=Math.min(3.8,radius*.1)*
+        (.18+.82*THREE.MathUtils.smoothstep(Math.abs(radius-stationDistance),2,11));
       if(['light','wind','thunder'].some(id=>Math.hypot(x-stops[id][1],z-stops[id][3])<27))lookTarget.y+=2.5;
     }
     if(this.activeKingdom && !this.isSwimming) lookTarget.y+=THREE.MathUtils.smoothstep(-this.camPitch,0,.14)*1.16;
     if (this.activeKingdom?.sanctuaryPos?.distanceToSquared(this.playerPos)<950) lookTarget.y+=3.2;
+    const court=this.currentCourt;
+    if(court&&!this.interior&&!this.isFlying&&court.near(this.playerPos)){
+      const seat=court.root.getWorldPosition(new THREE.Vector3());
+      const fade=1-THREE.MathUtils.smoothstep(seat.distanceTo(this.playerPos),7,17);
+      const height=this.currentRegion==='capital'?3.44:this.currentRegion==='thuy'?5.23:3.81;
+      lookTarget.y=THREE.MathUtils.lerp(lookTarget.y,seat.y+height,fade);
+    }
     const cast = this.castView;
     const strength = cast ? Math.min(1, cast.age*5, (cast.duration-cast.age)*3) : 0;
     let yaw = this.camYaw, pitch = this.camPitch;
@@ -4542,6 +4536,15 @@ export class HolyCapital3DScene {
   }
 
   _updateCamera(dt) {
+    const speaker=this.dialogueQueue?.sovereign;
+    if(speaker){
+      const face=speaker.localToWorld(new THREE.Vector3(0,1.86,0));
+      const distance=speaker.scale.y*Math.max(1.59,1.04/this.camera.aspect);
+      const eye=face.clone().add(new THREE.Vector3(-.12*speaker.position.x,.13,distance));
+      this.camera.position.lerp(eye,Math.min(1,dt*10));
+      this.camera.lookAt(face);
+      return;
+    }
     if(this.defense.destination && this.currentRegion==='capital' && this.teleportLock) {
       const distance=Math.max(29,29/this.camera.aspect);
       this.camera.position.lerp(new THREE.Vector3(3,11,-18-distance),Math.min(1,dt*7));

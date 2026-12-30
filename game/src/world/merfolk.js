@@ -207,11 +207,22 @@ export function buildMerfolk(elementId, female, style = 0, lightweight = false, 
   tail.name='fish-tail';
   tail.frustumCulled=false;
   let phase=0;
-  function swim(dt,moving) {
+  function swim(dt,moving,seated=0) {
     phase+=dt*(moving?6.4:2.8);
     const bend=moving?0.135:0.095;
     for(let i=0;i<bind.length;i++) {
       const [d,x,r]=bind[i];
+      if(seated){
+        // The tail rests over the front lip of the cushion, then curls outward.
+        const u=Math.min(1,d/.74),a=1.48*u;
+        const trail=Math.max(0,d-.74),fan=Math.max(0,d-1.37);
+        const y=-.44*(1-Math.cos(a))-.47*(1-Math.exp(-trail*1.8));
+        const z=.49*Math.sin(a)+trail*.61;
+        const wave=.058*d*Math.sin(phase-d*2);
+        position.setXYZ(i,x+seated*(trail*.23+fan*.38)+wave,
+          y+r*Math.cos(a)+fan*(.13+wave),z+r*Math.sin(a));
+        continue;
+      }
       // The spine starts vertical at the waist and flattens toward the flukes.
       const a=Math.min(1,d/0.96)*Math.PI*0.5;
       const wave=phase-d*3;

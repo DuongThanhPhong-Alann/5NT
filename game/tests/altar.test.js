@@ -1,8 +1,83 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Altar, centerZ, vertices, ritualTime, sector } from '../src/world/altar.js';
-import { Defense } from '../src/world/defense.js';
+import { Altar, centerZ, vertices, ritualTime, sector, waveAge, ritualScene, stoneAge, ritualColors, ritualNames } from '../src/world/altar.js';
+import { Defense, SHIELD } from '../src/world/defense.js';
+import { lotusGeometry, crownHeight } from '../src/world/lotus.js';
 import { cutGem, facetMap } from '../src/world/gemstone.js';
+
+test('Five sequential castings always follow the same order and precede convergence',()=>{
+  const {circle,weapon,summon,ready,launch,arrival,hold,vanish,sceneLength,finale,flow,collect,burst,dome,end}=ritualTime;
+  assert.ok(0<circle && circle<weapon && weapon<summon && summon<ready && ready<launch);
+  assert.ok(launch<arrival&&arrival<hold&&hold<vanish&&vanish<sceneLength);
+  assert.ok(finale<flow&&flow<collect&&collect<burst&&burst<dome&&dome<end);
+  assert.equal(ritualScene(-1),null);
+  assert.equal(ritualScene(finale),null);
+  assert.deepEqual(ritualNames,['Kim','Mộc','Thủy','Hỏa','Thổ']);
+  assert.equal(new Set(ritualColors).size,5);
+  assert.equal(ritualColors[0],0xffec21);
+  assert.equal(ritualColors[4],0xff850d);
+  for(let index=0;index<5;index++){
+    const a=new Altar([8,8,8,8,8]),v=vertices[index];
+    a.begin(index);
+    const r=a.ritual,p={x:v.x,y:1.5,z:centerZ+v.z};
+    for(let scene=0;scene<5;scene++){
+      for(const time of [0,circle,weapon,summon,ready,launch,arrival,hold,vanish]){
+        const age=scene*sceneLength+time;
+        assert.equal(a.tick(age-r.age,p),undefined);
+        assert.equal(ritualScene(r.age).index,scene);
+        assert.equal(vertices.filter((_,i)=>stoneAge(r.age,i)>=0).length,scene+(time>=arrival?1:0));
+        assert.equal(a.core,8);
+        assert.ok(vertices.every((_,i)=>waveAge(r,i)<0));
+      }
+    }
+    for(const age of [finale,flow,collect]){
+      assert.equal(a.tick(age-r.age,p),undefined);
+      assert.ok(vertices.every((_,i)=>stoneAge(r.age,i)>0));
+      assert.equal(ritualScene(r.age),null);
+    }
+    for(let j=0;j<5;j++){
+      assert.equal(a.tick(burst+j*.25+.001-r.age,p),j===0?'reinforce':undefined);
+      assert.equal(vertices.filter((_,i)=>waveAge(r,i)>=0).length,j+1);
+      assert.ok(waveAge(r,j)>=0);
+    }
+    assert.equal(a.tick(end-r.age,p),undefined);
+    assert.equal(a.ritual,null);
+    assert.equal(a.levels[index],100);
+    assert.equal(a.levels.filter(n=>n===8).length,4);
+  }
+});
+
+test('A local sanctuary validates the player in realm coordinates and respects its element',()=>{
+  const a=new Altar([0,0,0,0,0]);
+  const site={index:3,pos:{x:1620,y:52,z:-776},radius:19};
+  assert.equal(a.begin(4,site),false);
+  assert.equal(a.begin(3,site),true);
+  assert.equal(a.tick(.3,{...site.pos,z:-732}),'cancel');
+  assert.equal(a.begin(3,site),true);
+  assert.equal(a.tick(ritualTime.arrival,site.pos),undefined);
+  assert.equal(a.tick(ritualTime.burst-ritualTime.arrival,null),'reinforce');
+  assert.deepEqual(a.snapshot(),[0,0,0,100,0]);
+});
+
+test('The white beam meets the canopy and both rows of petals surround the wall',()=>{
+  const geo=lotusGeometry();
+  const {layer,position}=geo.attributes;
+  const tips=[new Set(),new Set(),new Set()];
+  let contact=false,perimeter=0;
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),z=position.getZ(i),y=position.getY(i),k=layer.getX(i);
+    if(!k&&Math.abs(y)<.001){
+      assert.ok(Math.abs(Math.hypot(x,z)-SHIELD)<.001);
+      perimeter++;
+    }
+    if(!k&&Math.hypot(x,y-crownHeight,z-centerZ)<.001)contact=true;
+    if(k&&geo.attributes.uv.getY(i)===1)tips[k].add(Math.round(Math.atan2(x,z)*100));
+  }
+  assert.ok(contact && perimeter>100);
+  assert.equal(tips[1].size,10);
+  assert.equal(tips[2].size,10);
+  geo.dispose();
+});
 
 test('Each source reinforces only its own sector and repairs the live defense once', () => {
   for(const [i,v] of vertices.entries()){
@@ -18,7 +93,7 @@ test('Each source reinforces only its own sector and repairs the live defense on
     for(let k=0;k<100;k++)d.tick(.05,8,p);
     assert.equal(a.core,9);
     assert.equal(d.energy,400);
-    for(let k=0;k<112;k++)d.tick(.05,8,null);
+    for(let k=0;k<Math.ceil((ritualTime.end-5)/.05)+1;k++)d.tick(.05,8,null);
     assert.equal(a.ritual,null);
     assert.equal(events.filter(e=>e==='reinforce').length,1);
     assert.equal(a.levels[i],100);

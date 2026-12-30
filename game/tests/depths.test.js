@@ -1,10 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {Vector3,Box3} from 'three';
+import {Vector3,Box3,Group} from 'three';
 import {guardian} from '../src/world/depths/guardians.js';
+import {beast,origins,shrines} from '../src/world/sacredBeasts.js';
 import {HeartNetwork,Vigil,realms} from '../src/world/depths/energy.js';
 import {Defense} from '../src/world/defense.js';
 import {validSave} from '../src/progress/schema.js';
+
+test('Living shrine creatures turn their heads with the player, independently of the statues',()=>{
+  const host=new Group();
+  for(const [id] of [...origins,...shrines]){
+    if(id==='wind')continue; // Canvas wing patterns are exercised in the browser.
+    const actor=beast(id,0xffd16a,host,3.8);
+    const skull=actor.root.getObjectByName('skull');
+    assert.ok(skull?.isBone,id);
+    actor.animate(1,0,new Vector3(8,2,12));
+    assert.ok(skull.rotation.y>0,id);
+    actor.animate(3,1,new Vector3(-8,2,12));
+    assert.ok(skull.rotation.y<0,id);
+    actor.root.updateMatrixWorld(true);
+    const skin=actor.root.children.filter(m=>m.isSkinnedMesh);
+    for(const m of skin)assert.ok(m.geometry.attributes.position.array.every(Number.isFinite),id);
+    skin[0].skeleton.update();
+    assert.ok(skin[0].skeleton.boneMatrices.every(Number.isFinite),id);
+    skin[0].skeleton.dispose();
+  }
+});
 
 for(const [i,[id]] of realms.entries()){
   test(id+' · skin weights, articulated motion and finite geometry',()=>{

@@ -1,5 +1,5 @@
 import { HeartNetwork } from './depths/energy.js';
-// The same sector convention is used by the dome shader and by combat.
+// The lotus and combat share the same sectors.
 // Looking down the north axis (-Z) the first stone is Metal, then clockwise.
 export const centerZ = -264;
 export const elements = ['Kim', 'Mộc', 'Thủy', 'Hỏa', 'Thổ'];
@@ -9,7 +9,34 @@ export const vertices = palette.map((color, i) => ({
   z: -Math.cos(i * Math.PI * 2 / 5) * 53, color
 }));
 export const STABLE = 80, WEAK = 30;
-export const ritualTime = Object.freeze({ contact:1.1, launch:2.55, arrival:4.4, burst:5.15, dome:6.2, end:10.4 });
+// The selected sector controls the defense reward, never the order of the film.
+export const ritualColors = [0xffec21, palette[1], palette[2], 0xff3218, 0xff850d];
+export const ritualNames = elements;
+// The first group of cues repeats within each hero's scene. Only the last
+// group uses the global clock, after all five stones have received their shot.
+const sceneLength=6.6, finale=sceneLength*ritualNames.length;
+export const ritualTime=Object.freeze({
+  contact:1.1, circle:.42, weapon:1.36, summon:2.21, ready:3.58,
+  launch:4.28, arrival:4.96, hold:5.68, vanish:6.35, sceneLength,
+  finale, flow:finale+.48, collect:finale+2.35, burst:finale+4.12,
+  dome:finale+6.2, end:finale+11.3
+});
+// The receiving stones lie at radius 53. Every caster stands beyond them.
+export const stationDistance=67.7;
+export const stationFloor=1.9;
+export const ritualReach=16;
+export function ritualScene(age){
+  if(age<0||age>=finale)return null;
+  // A boundary such as 3 * 6.6 can round to just below the next index.
+  const index=Math.min(4,Math.floor(age/sceneLength+1e-10));
+  return {index,elapsed:Math.max(0,age-index*sceneLength)};
+}
+export function stoneAge(age,i){
+  return age-(i*sceneLength+ritualTime.arrival);
+}
+export function waveAge({age},i){
+  return age-ritualTime.burst-i*.25;
+}
 export const progress = (a,b,t) => Math.max(0, Math.min(1,(t-a)/(b-a)));
 export function ease(a,b,t){
   const v=progress(a,b,t);
@@ -50,21 +77,23 @@ export class Altar {
     return scale*(1+.35*(1-this.hearts.supply(a)*(1-t)-this.hearts.supply(b)*t));
   }
 
-  begin(index) {
+  begin(index,site=null) {
     if(this.ritual || !Number.isInteger(index) || index<0 || index>=5)return false;
-    this.ritual={index, age:0, reconnected:false};
+    if(site&&site.index!==index)return false;
+    this.ritual={index, age:0, reconnected:false,site};
     return true;
   }
 
-  // Only the hand-to-gem transfer depends on proximity. Once the stone has
-  // caught the spell the rest of the sequence can finish away from the altar.
+  // Only the opening invocation requires the player to remain in reach.
   tick(dt, pos) {
     for(let i=0;i<5;i++) this.boost[i]=Math.max(0,this.boost[i]-dt);
     const r=this.ritual;
     if(!r)return;
     const {index,age}=r, v=vertices[index];
     const {contact,burst,end}=ritualTime;
-    if(age<contact && (!pos || Math.hypot(pos.x-v.x,pos.z-centerZ-v.z)>11 || Math.abs(pos.y-1.5)>3.2)) {
+    const anchor=r.site?.pos??{x:v.x,y:1.5,z:centerZ+v.z};
+    if(age<contact && (!pos || Math.hypot(pos.x-anchor.x,pos.z-anchor.z)>(r.site?.radius??ritualReach)+2 ||
+      Math.abs(pos.y-anchor.y)>3.2)) {
       this.ritual=null;
       return 'cancel';
     }

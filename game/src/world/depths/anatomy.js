@@ -70,7 +70,7 @@ export function anatomy(){
     sheet(material,b,c,steps,cols,(j,t,s)=>{
       const frame=frames[j], angle=tau*s;
       return [frame.at(angle),shade?shade(t,angle):.78+.22*Math.sin(angle)];
-    },true);
+    },false);
     return frames;
   }
   // Sculpt a cambered, tapered vane around a flexible rachis. The fine
@@ -102,8 +102,8 @@ export function anatomy(){
       const hard=['horn','scales','gem','eye'].includes(type);
       const mat=materials[type]=new T.MeshStandardMaterial({
         vertexColors:true,side:T.DoubleSide,
-        roughness:type==='eye'?.12:hard?.29:type==='pelt'?.9:.54,
-        metalness:type==='scales'?metalness:hard?.23:.04
+        roughness:type==='eye'?.12:hard?.41:type==='pelt'?.9:.68,
+        metalness:type==='scales'?metalness:type==='horn'?.09:0
       });
       if(type==='mark')mat.emissive.setHex(accent);
       if(type==='eye')mat.envMapIntensity=2.8;
@@ -113,28 +113,67 @@ export function anatomy(){
           shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
           #include <color_fragment>
           float strand=abs(vUv.x-.5);
-          float tooth=sin(325.*(vUv.y-.4*strand)+4.*sin(32.*vUv.y));
-          float grain=fract(sin(dot(floor(vUv*vec2(680.,520.)),vec2(71.1,25.4)))*9142.);
-          diffuseColor.rgb*=.85+.2*grain+.071*tooth;
+          vec2 footprint=fwidth(vUv);
+          float grain=fract(sin(dot(floor(vUv*vec2(320.,270.)),vec2(71.1,25.4)))*9142.)-.5;
+          float detail=1.-smoothstep(.001,.009,max(footprint.x,footprint.y));
+          diffuseColor.rgb*=.97+.25*grain*detail;
           #ifdef FEATHER
-            diffuseColor.rgb*=1.-.25*strand+.26*exp(-strand*84.);
-            diffuseColor.rgb+=vec3(.123,.074,.025)*exp(-strand*58.);
+            float tooth=sin(294.*(vUv.y-.48*strand)+4.*sin(17.*vUv.y));
+            float shaft=exp(-strand*91.);
+            diffuseColor.rgb*=1.-.53*strand+.17*tooth*detail+.21*shaft;
+            diffuseColor.rgb+=vec3(.15,.097,.052)*shaft;
           #endif
           #ifdef PLATE
             float band=smoothstep(.77,1.,vUv.y);
             diffuseColor.rgb*=.58+.52*smoothstep(.0,.52,vUv.y)+.22*band;
             diffuseColor.rgb*=.86+.14*cos(19.*vUv.y);
           #endif
+          #ifdef SCUTE
+            float radius=vUv.y+.014*sin(vUv.x*38.)+.009*sin(vUv.x*23.+vUv.y*6.);
+            float rings=pow(.5+.5*cos(57.*radius),6.);
+            diffuseColor.rgb*=.77+.45*smoothstep(.21,.86,radius)-.21*rings;
+            diffuseColor.rgb*=1.-.72*smoothstep(.91,1.,radius);
+            diffuseColor.rgb+=vec3(.16,.075,.017)*smoothstep(.74,.87,radius)*(1.-smoothstep(.87,.95,radius));
+          #endif
           #ifdef HIDE
-            float hair=sin(vUv.x*1240.+5.*sin(8.*vUv.y+vUv.x*17.));
-            diffuseColor.rgb*=.88+.12*hair+.12*grain;
+            vec2 q=vUv*vec2(28.,19.);
+            q+=.094*sin(q.yx*1.83+sin(q*3.42));
+            q.x+=mod(floor(q.y),2.)*.5;
+            float d=length(fract(q)-.5);
+            diffuseColor.rgb*=1.-.43*smoothstep(.33,.60,d)*(1.-smoothstep(.014,.05,footprint.x));
+          #endif
+          #ifdef LEATHER
+            float rough=sin(vUv.y*152.+sin(vUv.x*61.+4.*sin(vUv.y*12.)));
+            float pore=sin(vUv.x*395.+sin(vUv.y*162.)*2.+grain*2.);
+            diffuseColor.rgb*=.91+.11*rough+.13*pore*detail+.36*grain*detail;
+          #endif
+          #ifdef FUR
+            float flow=vUv.x+.006*sin(vUv.y*15.+vUv.x*23.);
+            float hair=fract(sin(dot(floor(vec2(flow*443.,vUv.y*56.)),vec2(9.75,73.3)))*4314.);
+            diffuseColor.rgb*=.94+.47*(hair-.5)*detail+.068*sin(54.*flow+vUv.y*5.);
+          #endif
+          #ifdef FAWN
+            float flank=sin(6.2831853*vUv.x);
+            float chest=smoothstep(.51,.68,vUv.y);
+            diffuseColor.rgb*=1.-.32*smoothstep(.65,.98,flank);
+            float bib=smoothstep(.64,.97,-flank+grain*.058);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.57,.36),bib*(.65+.35*chest));
+            vec2 uv=vec2(flank*5.,vUv.y*19.);
+            uv.y+=.5*mod(floor(uv.x),2.)+.13*sin(5.*uv.x+uv.y);
+            float spot=1.-smoothstep(.116,.235,length(fract(uv)-.5));
+            spot*=smoothstep(.06,.13,vUv.y)*(1.-smoothstep(.39,.52,vUv.y));
+            diffuseColor.rgb+=vec3(.56,.41,.24)*spot*smoothstep(-.21,.12,flank)*(1.-smoothstep(.62,.92,flank));
           #endif
           `);
         };
         mat.defines={USE_UV:''};
         if(type==='plume')mat.defines.FEATHER=1;
         if(type==='scales')mat.defines.PLATE=1;
-        if(type==='skin'||type==='pelt')mat.defines.HIDE=1;
+        if(type==='shell')mat.defines.SCUTE=1;
+        if(type==='hide')mat.defines.HIDE=1;
+        if(type==='leather')mat.defines.LEATHER=1;
+        if(type==='fur'||type==='coat')mat.defines.FUR=1;
+        if(type==='coat')mat.defines.FAWN=1;
       }
       const m=new T.SkinnedMesh(g,mat);
       m.name=type;
