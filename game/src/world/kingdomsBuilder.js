@@ -16,7 +16,6 @@ import { FIRE_QUESTS } from '../data/fireQuests.js';
 import { cutVillaStairwell, terrainSampler, terrainGrain, cragGeometry, buildApproach } from './landscape.js';
 import { buildDesertPalmTree, buildRealisticTree } from './natureBuilder.js';
 import { createLocalPhysicsCollector } from './physics3D.js';
-import { realmAltar } from './realmAltar.js';
 import { royalCourt } from './royalCourt.js';
 import { box } from './sanctumDetails.js';
 import { batchRigid, compactDevice, registerDetails, splitInstances } from '../graphics/sceneTools.js';
@@ -39,7 +38,7 @@ import { plantRows } from './fieldCrops.js';
  * - Ignis Caldera (Hoa — five distinct volcanoes + Obsidian-Spire Hero Villa!)
  * - Terrasand Oasis (Tho — five ancient districts, a river, desert oases and the Earth Crown Palace)
  */
-export function buildElementalKingdom(kingdomId, { game, waterShaderMat, createPortalVortexShader, ownerName = 'Người Được Chọn' }) {
+export function buildElementalKingdom(kingdomId, { waterShaderMat, createPortalVortexShader, ownerName = 'Người Được Chọn' }) {
   const compactScene = compactDevice;
   const boundaryRadius=realmRadius(kingdomId);
   const locate = kingdomId==='thuy' ? null : districtAt(kingdomId);
@@ -2151,7 +2150,6 @@ export function buildElementalKingdom(kingdomId, { game, waterShaderMat, createP
     paths.addBoxCenter(x,y+2.93,z-1,kingdomId==='moc'?3.6:6.2,6,5,{blockCam:false});
   }
   const animateSanctuary=sanctuary(kingdomId,root,zones,getHeight,paths,interactables,waypoint);
-  const terrace=realmAltar(root,paths,interactables,zones,waypoints,getHeight,game);
   for(const point of waypoints) sites.push([point.x,point.z]);
   const homes=buildSettlements({id:kingdomId,root,zones,height:getHeight,locate,occupied:
     (x,z,r)=>occupied(x,z,r)||inDistrict(x,z,r),colliders,poiMarkers,rand,volcanoes:hoaVolcanoes,waterways});
@@ -2338,7 +2336,7 @@ export function buildElementalKingdom(kingdomId, { game, waterShaderMat, createP
 
   return {
     root,
-    trackCover,community,routes,transit,animateSanctuary,court,terrace,
+    trackCover,community,routes,transit,animateSanctuary,court,
     sanctuaryPos:interactables.find(it=>it.type==='bond').pos,
     vaultLevel:kingdomId==='tho'?vaultLevel:null,
     zones,
@@ -2361,7 +2359,7 @@ export function buildElementalKingdom(kingdomId, { game, waterShaderMat, createP
     heroHouseName: heroVilla.themeConfig.buildingName,
     heroHouseDoors: allDoors,
     villagePhysicsList,
-    boundaryRadius,homes,waypoints,
+    boundaryRadius,homes,waypoints,occupied,
     districtName:locate?(x,z)=>districts[kingdomId][locate(x,z)][0]:null,
     spawnPos: new THREE.Vector3(0, getHeight(0, kingdomId==='tho' ? 18 : 12), kingdomId==='tho' ? 18 : 12),
     info: {

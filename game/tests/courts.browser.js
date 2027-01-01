@@ -107,8 +107,16 @@ export async function checkCourts(g){
   for(const [i,id] of ['kim','moc','thuy','hoa','tho','capital'].entries()){
     await visit(g,id,id==='capital'?'stone-0':'altar');
     const {sim,altarView}=g.defense;
-    const terrace=g.activeKingdom?.terrace;
-    const parent=terrace?.root??g.capitalRoot;
+    if(id!=='capital'){
+      const {root,interactables}=g.activeKingdom;
+      check(g.nearestInteractable?.type==='depths','Legacy destination '+id);
+      check(!interactables.some(item=>item.type==='sanctum'),'Outdoor altar '+id);
+      check(!root.getObjectByName('Bạch Nguyên Thạch')&&!root.getObjectByName('ritual-companions'),'Copied capital '+id);
+      altarView.start(i);
+      check(!sim.altar.ritual,'Capital ritual in '+id);
+      continue;
+    }
+    const parent=g.capitalRoot;
     const index=i%5;
     check(g.nearestInteractable?.type==='sanctum'&&g.nearestInteractable.index===index,'Missing ritual '+id);
     check(!g.physics.collidesHorizontal(g.playerPos.x,g.playerPos.z,g.playerPos.y),'Blocked landing '+id);
@@ -118,7 +126,7 @@ export async function checkCourts(g){
     parent.traverseVisible(n=>{
       if(n.name==='portrait'){
         const dist=n.getWorldPosition(new Vector3()).setY(0).distanceTo(center);
-        check(dist>(terrace?17:82),'Resident in formation '+id);
+        check(dist>82,'Resident in formation '+id);
       }
     });
     verifyCasting(parent,-1);
@@ -134,8 +142,7 @@ export async function checkCourts(g){
     for(const age of [...samples,time.finale+.1,time.flow+.6,time.collect+.4,time.burst+.2,time.dome+1,time.end+.1]){
       const step=age-sim.altar.ritual.age;
       sim.tick(step,g.envSystem.worldHour,g.playerPos);
-      if(terrace)terrace.update(age,.03,sim);
-      else g.defense.city.update(.03,age,sim,null);
+      g.defense.city.update(.03,age,sim,null);
       altarView.camera();
       verifyCasting(parent,age);
       check(sim.altar.levels[index]===(age<time.burst?14:100),'Unexpected repair '+id);

@@ -17,6 +17,7 @@
 .altar-panel[hidden],.altar-panel :is(button,div)[hidden]{display:none}
 .depth-status{pointer-events:none}
 .depth-status .altar-lore{pointer-events:auto;margin-top:5px}
+.depth-status .altar-cast{pointer-events:auto}
 .depth-status header{--tone:inherit}
 @media(min-width:861px){
   #screen-world:has(.depth-status) #btn-exit-home{top:64px;left:auto;right:76px;transform:none}
@@ -117,3 +118,6 @@
 .altar-panel.cinematic .altar-list .invoked i{background:linear-gradient(130deg,white 8%,var(--tone) 80%)}
 .altar-panel.cinematic .altar-phase{font-size:clamp(13px,2.1vh,18px);color:#fff2cb;font-weight:600}
 .altar-panel.cinematic .altar-phase div{height:1px;width:0}
+#screen-world:has(.ward-shot:not([hidden])) :is(.depth-status,#btn-exit-home){visibility:hidden}
+.ward-shot button{pointer-events:auto;padding:5px 14px;display:block;margin:auto;color:#f4e7cb}
+.ward-shot button:hover{text-decoration:underline}

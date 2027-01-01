@@ -47,16 +47,14 @@ test('Five sequential castings always follow the same order and precede converge
   }
 });
 
-test('A local sanctuary validates the player in realm coordinates and respects its element',()=>{
+test('A local site cannot invoke the capital formation or repair a capital stone',()=>{
   const a=new Altar([0,0,0,0,0]);
   const site={index:3,pos:{x:1620,y:52,z:-776},radius:19};
   assert.equal(a.begin(4,site),false);
-  assert.equal(a.begin(3,site),true);
-  assert.equal(a.tick(.3,{...site.pos,z:-732}),'cancel');
-  assert.equal(a.begin(3,site),true);
-  assert.equal(a.tick(ritualTime.arrival,site.pos),undefined);
-  assert.equal(a.tick(ritualTime.burst-ritualTime.arrival,null),'reinforce');
-  assert.deepEqual(a.snapshot(),[0,0,0,100,0]);
+  assert.equal(a.begin(3,site),false);
+  assert.equal(a.tick(ritualTime.burst,site.pos),undefined);
+  assert.equal(a.ritual,null);
+  assert.deepEqual(a.snapshot(),[0,0,0,0,0]);
 });
 
 test('The white beam meets the canopy and both rows of petals surround the wall',()=>{

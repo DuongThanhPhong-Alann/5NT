@@ -58,10 +58,10 @@ for(const [i,[id]] of realms.entries()){
   test(id+' · local depletion, protection, interruption, restoration and return to sleep',()=>{
     const d=new Defense(),a=d.altar,h=a.hearts;
     const vigil=new Vigil(i,h);
-    const step=(secs,range=64)=>{
+    const step=(secs,range=64,contact=false)=>{
       const events=[];
       for(let j=0;j<secs*20;j++){
-        const result=vigil.tick(.05,range,range);
+        const result=vigil.tick(.05,range,range,0,contact);
         if(result)events.push(result);
       }
       return events;
@@ -87,7 +87,13 @@ for(const [i,[id]] of realms.entries()){
     assert.deepEqual(step(1,21),['cancel']);
     assert.ok(h.levels[i]<21);
     vigil.start();
-    assert.deepEqual(step(5,9),['restore']);
+    assert.deepEqual(step(5,9),['cancel']);
+    assert.equal(h.active(i),false);
+    vigil.start();
+    assert.deepEqual(step(1.3,9,true),[]);
+    assert.equal(h.active(i),false);
+    assert.deepEqual(step(3.7,9,true),['restore']);
+    assert.equal(h.active(i),true);
     assert.equal(h.levels[i],100);
     assert.ok(vigil.output>.94 && a.feed(i)>1);
     step(6);
@@ -104,6 +110,9 @@ test('optional energy fields survive a save and reject malformed arrays',()=>{
     weaponTier:1,outfit:'',region:'capital',position:[0,0,0],facing:0,flying:false,fruit:false,
     inventory:{},storageVault:{},playerGold:0,magicResearchLv:0};
   assert.ok(validSave(old));
+  assert.ok(validSave({...old,awakened:31,umbraWard:true}));
+  assert.equal(validSave({...old,awakened:32}),false);
+  assert.equal(validSave({...old,umbraWard:1}),false);
   for(const key of ['stones','hearts']){
     assert.ok(validSave({...old,[key]:[100,80,4.3,0,10]}));
     for(const levels of [[0,1],[0,0,0,0,-.1],[1,2,3,4,101],[1,2,3,4,NaN],Array(5)])

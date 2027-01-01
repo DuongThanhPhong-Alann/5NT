@@ -60,7 +60,7 @@ export class CapitalDefense {
     if (kind === 'cancel' && here) w._showToast('Đã ngắt truyền phép trước khi chạm đá.');
     if (kind === 'reinforce') {
       w._saveProgress();
-      if (here||data.site&&data.site===w.activeKingdom?.terrace?.item) {
+      if (here) {
         soundEngine.playSleepChime();
         const prefix = data.reconnected ? 'Đã tái kết nối' : 'Đã nạp đầy';
         w._showToast(prefix+' '+elements[data.index]+' Thạch · Giảm sát thương '+Math.ceil(this.sim.altar.boost[data.index])+' giây'+
@@ -110,10 +110,7 @@ export class CapitalDefense {
     const w = this.game,
       d = this.sim,
       here = w.currentRegion === 'capital';
-    const terrace=w.activeKingdom?.terrace;
-    const site=d.altar.ritual?.site;
-    const attending=site?site===terrace?.item:here;
-    d.tick(dt,w.envSystem.worldHour,attending&&!w.interior?w.playerPos:null);
+    d.tick(dt,w.envSystem.worldHour,here&&!w.interior?w.playerPos:null);
     if (here) {
       this.city.update(dt, t, d, this.destination);
       this.field(t, d);
@@ -123,8 +120,7 @@ export class CapitalDefense {
         w.skyMat.uniforms.uMid.value.setHex(0x622f69);
       }
     } else {
-      w.activeKingdom?.animateSanctuary?.(t,w.playerPos,!!(this.altarView.overview||this.altarView.shot));
-      terrace?.update(t,dt,d);
+      w.activeKingdom?.animateSanctuary?.(t,w.playerPos);
       w.activeKingdom?.sentries?.(w.playerPos, t, !!d.event);
     }
     if (d.time >= this.nextUI) {

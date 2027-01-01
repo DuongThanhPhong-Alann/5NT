@@ -41,6 +41,8 @@ export function validSave(data) {
       !count(data.flags,7) || !Number.isFinite(data.facing) ||
       !Array.isArray(data.position) || data.position.length !== 3 || !data.position.every(Number.isFinite) ||
       typeof data.outfit !== 'string' || !/^[\w-]{0,80}$/.test(data.outfit)) return false;
+  if(data.awakened!==undefined && !count(data.awakened,31))return false;
+  if(data.umbraWard!==undefined && typeof data.umbraWard!=='boolean')return false;
   for (const levels of [data.stones,data.hearts]) {
     if (levels !== undefined && (!Array.isArray(levels) || levels.length !== 5 ||
         !Array.from(levels).every(n => Number.isFinite(n) && n >= 0 && n <= 100))) return false;

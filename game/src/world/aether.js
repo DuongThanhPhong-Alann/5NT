@@ -150,8 +150,8 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function stream(root,i,color,widthScale=1,conduit=false) {
-  const {launch,arrival,hold,flow,collect,burst}=times;
+export function stream(root,i,color,widthScale=1,conduit=false,timing=times) {
+  const {launch,arrival,hold,flow,collect,burst}=timing;
   const start=conduit?flow:launch, hit=conduit?collect:arrival, stop=conduit?burst:hold;
   const u={widthScale:{value:widthScale},source:{value:vec()},sink:{value:vec()},tint:{value:new T.Color(color)},
     script:{value:glyphAtlas()},element:{value:i},

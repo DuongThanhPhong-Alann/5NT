@@ -7,15 +7,23 @@ export const realms = [
 ];
 export const guardianStates=['Ngủ','Nghỉ ngơi','Cảnh giác','Thức tỉnh','Bảo vệ'];
 export const reserve=25;
+export const castingTime=Object.freeze({launch:.38,arrival:1.4,hold:2.14,end:4});
 
 // The realm source and the matching capital stone are separate reservoirs.
 // Redirecting a vein is a deliberate trade between local and city protection.
 export class HeartNetwork {
   constructor(saved) {
     this.levels=saved?.slice()??realms.map(()=>100);
+    // Stored energy is also used by the capital. A full reserve alone cannot
+    // awaken a local stone, including on saves predating the ward ritual.
+    this.awakened=0;
+  }
+  active(i) {
+    return !!(this.awakened & (1<<i)) && this.levels[i]>0;
   }
   load(i,amount) {
     this.levels[i]=Math.max(0,this.levels[i]-amount);
+    if(!this.levels[i])this.awakened&=~(1<<i);
   }
   supply(i) {
     return .32+.68*this.levels[i]/100;
@@ -48,20 +56,22 @@ export class Vigil {
   get power(){return this.network.levels[this.i]/100;}
   start(){
     if(this.casting>0)return false;
-    this.casting=4;
+    this.casting=castingTime.end;
     this.recharge=true;
     return true;
   }
-  tick(dt,range,beastDistance,invocation=0){
+  tick(dt,range,beastDistance,invocation=0,contact=false){
     let event;
     if(this.casting>0){
       this.casting=Math.max(0,this.casting-dt);
-      if(this.recharge && range>14){
+      const age=castingTime.end-this.casting;
+      if(this.recharge && (range>14||age>castingTime.hold)){
         this.recharge=false;
         this.casting=0;
         event='cancel';
-      }else if(this.recharge && this.casting<=2.6){
+      }else if(this.recharge && contact && age>=castingTime.arrival){
         this.network.levels[this.i]=100;
+        this.network.awakened|=1<<this.i;
         this.recharge=false;
         event='restore';
       }
@@ -76,7 +86,7 @@ export class Vigil {
     this.reaction+=(this.wake-this.reaction)*(1-Math.exp(-dt*2.8));
     this.output+=(this.power-this.output)*(1-Math.exp(-dt*1.25));
     // Stabilise a nearly empty source, keeping full restoration a player action.
-    if(this.state===4 && this.power<.2)
+    if(!this.recharge && this.state===4 && this.power<.2)
       this.network.levels[this.i]=Math.min(20,this.network.levels[this.i]+dt*1.5);
     return event;
   }

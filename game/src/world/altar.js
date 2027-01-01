@@ -79,8 +79,8 @@ export class Altar {
 
   begin(index,site=null) {
     if(this.ritual || !Number.isInteger(index) || index<0 || index>=5)return false;
-    if(site&&site.index!==index)return false;
-    this.ritual={index, age:0, reconnected:false,site};
+    if(site)return false;
+    this.ritual={index, age:0, reconnected:false};
     return true;
   }
 
@@ -91,8 +91,8 @@ export class Altar {
     if(!r)return;
     const {index,age}=r, v=vertices[index];
     const {contact,burst,end}=ritualTime;
-    const anchor=r.site?.pos??{x:v.x,y:1.5,z:centerZ+v.z};
-    if(age<contact && (!pos || Math.hypot(pos.x-anchor.x,pos.z-anchor.z)>(r.site?.radius??ritualReach)+2 ||
+    const anchor={x:v.x,y:1.5,z:centerZ+v.z};
+    if(age<contact && (!pos || Math.hypot(pos.x-anchor.x,pos.z-anchor.z)>ritualReach+2 ||
       Math.abs(pos.y-anchor.y)>3.2)) {
       this.ritual=null;
       return 'cancel';

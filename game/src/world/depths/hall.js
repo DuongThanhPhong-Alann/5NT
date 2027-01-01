@@ -362,8 +362,7 @@ export function hall(root,physics,i,phone){
   inlay.castShadow=false;
   const dust=mist(root,72,36,c,phone?360:880);
   const send=lines.finish();
-  return {lights,canWalk,update(t,dt,v,pulse){
-    const p=v.output;
+  return {lights,canWalk,update(t,dt,p,pulse){
     send(dt,p,pulse);
     for(const tick of animate)tick(t,p);
     rings.forEach((r,j)=>{

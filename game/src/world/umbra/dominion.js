@@ -7,6 +7,7 @@ import {CAPITAL_LOCK,WORLD_EDGE} from '../../data/umbra.js';
 import {buildLandscape,closest,wards} from './terrain.js';
 import {buildWard,placard} from './city.js';
 import {airways,populate} from './life.js';
+import {eclipse} from './eclipse.js';
 
 export function buildDominion(progress,low=false){
  const root=new T.Group(),zones=[],batch=scenery(root,zones),physics=createLocalPhysicsCollector();
@@ -31,6 +32,7 @@ export function buildDominion(progress,low=false){
  for(const d of wards)buildWard(k,d);
  airways(k);populate(k);
  castleSentries(k,wards);
+ k.shadow=eclipse(k,wards[5]);
  const origin=wards[0],v=origin.point(-10,153);
  k.use(v,'Quay về Thánh Đô',origin,'return');
  k.stop(v,'Cổng về Thánh Đô',origin);

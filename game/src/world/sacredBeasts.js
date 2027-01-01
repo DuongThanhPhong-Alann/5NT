@@ -605,12 +605,9 @@ export function sanctuary(id, root, zones, height, physics, items, waypoint) {
     radius: 8,
     label: 'Lắng nghe ' + title
   });
-  return (t,player,watchingAltar=false) => {
+  return (t,player) => {
     if (!land.visible) return;
-    // The sanctuary is visible behind the smaller terrace. Its resident
-    // should not double the guardian in a summoning shot.
-    spirit.root.visible=!watchingAltar;
-    if(spirit.root.visible)spirit.animate(t,0,player);
+    spirit.animate(t,0,player);
     motes.position.y = 1.5 + Math.sin(1.08 * t + 5.2);
     motes.rotation.y = t * 0.11;
     motes.material.size = 0.18 + 0.09 * Math.sin(1.08 * t + 5.2);

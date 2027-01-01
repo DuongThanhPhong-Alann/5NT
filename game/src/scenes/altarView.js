@@ -57,9 +57,7 @@ export class AltarView {
 
   here(){
     const w=this.w;
-    const local=w.activeKingdom?.terrace?.item;
-    return !w.interior && (w.currentRegion==='capital'?altarRange(w.playerPos):
-      local&&local.pos.distanceToSquared(w.playerPos)<21**2);
+    return !w.interior && w.currentRegion==='capital' && altarRange(w.playerPos);
   }
   blocked(){
     const w=this.w;
@@ -140,12 +138,11 @@ export class AltarView {
     if(this.blocked()||!this.here())return;
     const v=vertices[index];
     const pos=w.playerPos;
-    const site=w.activeKingdom?.terrace?.item;
-    const target=site?.pos??V(v.x,1.5,centerZ+v.z);
+    const target=V(v.x,1.5,centerZ+v.z);
     const dx=target.x-pos.x,dz=target.z-pos.z;
-    if(Math.hypot(dx,dz)>(site?.radius??ritualReach)||Math.abs(pos.y-target.y)>3.2)return;
+    if(Math.hypot(dx,dz)>ritualReach||Math.abs(pos.y-target.y)>3.2)return;
     const altar=this.defense.sim.altar;
-    if(!altar.begin(index,site))return;
+    if(!altar.begin(index))return;
     w.bannerEl.classList.add('hidden');
     this.overview=null;
     this.origin=pos.clone();
@@ -181,23 +178,22 @@ export class AltarView {
     const d=this.defense.sim;
     const r=d.altar.ritual;
     const here=this.here();
-    const local=w.activeKingdom?.terrace;
     if(this.overview){
       const {pos,mode,region}=this.overview;
       if(!r&&here&&region===w.currentRegion&&mode===w.cameraMode&&
         !w.isDragging&&!w.isFlying&&pos.distanceToSquared(w.playerPos)<.25){
-        const center=local?.origin??V(0,0,centerZ);
+        const center=V(0,0,centerZ);
         const distance=Math.max(1,1.35/w.camera.aspect);
         w.playerRig.group.visible=false;
         if(w.footShadow)w.footShadow.visible=false;
-        w.camera.position.copy(center).addScaledVector(local?V(-2,25,30):V(0,107,103),distance);
-        w.camera.lookAt(center.clone().add(V(0,local?2:7,0)));
+        w.camera.position.copy(center).addScaledVector(V(0,107,103),distance);
+        w.camera.lookAt(center.clone().add(V(0,7,0)));
         return;
       }
       this.overview=null;
       w.playerRig.group.visible=w.cameraMode!=='first';
     }
-    if(!here||!r||r.site!==(local?.item??null)){
+    if(!here||!r){
       if(!here)this.panel.hidden=true;
       this.finishShot();
       return;
@@ -214,7 +210,7 @@ export class AltarView {
     if(w.footShadow)w.footShadow.visible=false;
     this.panel.classList.add('cinematic');
     const camera=w.camera;
-    const center=local?.origin??V(0,0,centerZ);
+    const center=V(0,0,centerZ);
     const {summon,launch,arrival,finale,collect,burst,dome,end,sceneLength}=times;
     const blend=ease(0,.32,age)*(1-ease(end-1.2,end,age));
     let shot,look,fade=0,fit=1;
@@ -226,15 +222,13 @@ export class AltarView {
       }
       const v=vertices[i];
       const radial=V(v.x,0,v.z).normalize();
-      if(local)radial.applyAxisAngle(V(0,1,0),local.yaw);
-      const size=local?.scale??1;
-      const feet=center.clone().addScaledVector(radial,local?.radius??stationDistance);
-      feet.y+=local?.floor??stationFloor;
+      const feet=center.clone().addScaledVector(radial,stationDistance);
+      feet.y+=stationFloor;
       const forward=radial.negate();
       const right=V(forward.z,0,-forward.x);
       const position=(x,y,z)=>{
-        const p=feet.clone().addScaledVector(right,x*size).addScaledVector(forward,z*size);
-        p.y+=y*size;
+        const p=feet.clone().addScaledVector(right,x).addScaledVector(forward,z);
+        p.y+=y;
         return p;
       };
       // Begin with the hero entering. Arc to the weapon side early enough
@@ -243,35 +237,26 @@ export class AltarView {
       const follow=ease(launch,arrival+.46,t);
       const angle=[-.48,-.32,-.44,-.59,-.39][i]+.083*t;
       const close=position(10.2*Math.sin(angle),[4.2,5.4,4.1,3.9,3.6][i]-t*.31,10.55*Math.cos(angle));
-      const height=[9,10,9.3,10.1,9.1][i]+(local?3.4:4.7);
-      const wide=position((local?20.6:23.3)+Math.sin(i*2.2),height+follow,7.8+follow*2.7);
+      const height=[9,10,9.3,10.1,9.1][i]+4.7;
+      const wide=position(23.3+Math.sin(i*2.2),height+follow,7.8+follow*2.7);
       shot=close.lerp(wide,reveal);
-      look=position(0,2.48,-.44).lerp(position(0,local?5.5:6.05,(local?1.86:3.26)+follow*1.1),reveal);
+      look=position(0,2.48,-.44).lerp(position(0,6.05,3.26+follow*1.1),reveal);
       fit=(.92+.64*reveal)/camera.aspect;
       fade=Math.max(i?1-ease(0,.34,t):0,ease(sceneLength-.45,sceneLength-.02,t));
     }else{
-      const az=(age-finale)*.18;
       fade=1-ease(0,.35,age-finale);
-      if(local){
-        const lift=ease(burst,dome+1.6,age);
-        const radius=18+24*lift;
-        shot=center.clone().add(V(Math.sin(az)*radius,35-12*lift,Math.cos(az)*radius));
-        look=center.clone().add(V(0,4+2*lift,0));
-        fit=1.16/camera.aspect;
-      }else{
-        const focus=ease(collect+.92,burst+.5,age);
-        shot=V(10,148,centerZ+48).lerp(V(7,28,centerZ+39),focus);
-        look=V(0,6,centerZ).lerp(V(0,16,centerZ),focus);
-        const rise=ease(burst-.2,dome,age);
-        shot.lerp(V(132,217,centerZ+771),rise);
-        look.lerp(V(0,274,centerZ),rise);
-        const panorama=ease(dome-.25,dome+1.96,age);
-        const turn=(age-dome)*.12-.22;
-        shot.lerp(V(Math.sin(turn)*2050,1610,Math.cos(turn)*2050),panorama);
-        look.lerp(V(0,42,0),panorama);
-        this.panorama=Math.max(rise*.44,panorama)*blend;
-        fit=(1.15+.26*panorama)/camera.aspect;
-      }
+      const focus=ease(collect+.92,burst+.5,age);
+      shot=V(10,148,centerZ+48).lerp(V(7,28,centerZ+39),focus);
+      look=V(0,6,centerZ).lerp(V(0,16,centerZ),focus);
+      const rise=ease(burst-.2,dome,age);
+      shot.lerp(V(132,217,centerZ+771),rise);
+      look.lerp(V(0,274,centerZ),rise);
+      const panorama=ease(dome-.25,dome+1.96,age);
+      const turn=(age-dome)*.12-.22;
+      shot.lerp(V(Math.sin(turn)*2050,1610,Math.cos(turn)*2050),panorama);
+      look.lerp(V(0,42,0),panorama);
+      this.panorama=Math.max(rise*.44,panorama)*blend;
+      fit=(1.15+.26*panorama)/camera.aspect;
     }
     this.panel.style.setProperty('--scene-fade',String(fade));
     // Adjust the lens for tall screens without passing through the central gem.

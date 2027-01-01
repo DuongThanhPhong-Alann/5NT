@@ -86,8 +86,7 @@ export function moveNeighbours(actors, world, dt, t) {
   const restricted=world.currentRegion==='capital' ?
     (Math.hypot(x,z)>895 && Math.hypot(x,z)<1100 && Math.min(Math.abs(x),Math.abs(z))<72) ||
     (z < -170 && z > -440 && Math.abs(x)<230) || world.playerPos.y< -3 :
-    world.activeKingdom?.sanctuaryPos?.distanceToSquared(world.playerPos)<2400 ||
-    world.activeKingdom?.terrace?.origin.distanceToSquared(world.playerPos)<38**2;
+    world.activeKingdom?.sanctuaryPos?.distanceToSquared(world.playerPos)<2400;
   for (const actor of actors) {
     const { rig, wings, index } = actor;
     const { group } = rig;

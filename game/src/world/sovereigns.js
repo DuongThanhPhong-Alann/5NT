@@ -59,6 +59,14 @@ export const courts={
     ]
   }
 };
+// Terrasand has a chieftain but no seated palace court.
+const earthClan={
+  gem:0xffb54d,trim:0xeab768,size:2.39,height:2.24,span:0,
+  rulers:[{id:'tho_chieftain',title:'Tộc trưởng Zarif',base:0x994c28,accent:0x287980,hair:'#403333',
+    eye:'#ffad36',skin:'#ad7052',brow:16,smile:677,width:1.12}]
+};
+export const ritualLeader=id=>(id==='tho'?earthClan:courts[id]).rulers[0];
+
 function royal(rank){
   const o=ROYAL_OUTFITS[rank];
   return {female:o.isFemale,base:o.primary,accent:o.accent,hair:o.hair,eye:o.eye,skin:rank==='king'?'#f5c59b':'#ffe5d5'};
@@ -105,7 +113,7 @@ function coronet(rig,id,p,c){
       gems.gem(glint,s*.191,.054,.08,.021,.044,.021);
     }else{
       // A shaped beard, with different jawlines for each sovereign.
-      const depth={capital:.067,kim:.14,thuy:.086,hoa:.12}[id];
+      const depth={capital:.067,kim:.14,thuy:.086,hoa:.12,tho:.135}[id];
       for(let j=0;j<6;j++){
         const u=j/6;
         metal.bar(p.hair,[s*u*.146,.101+u*.057,.13-u*u*.064],
@@ -147,12 +155,12 @@ function foldElbow(arm){
   geo.computeVertexNormals();
 }
 
-export function sovereign(parent,id,p,index){
-  const c=courts[id],s=c.span?(index?1:-1):0;
+export function sovereign(parent,id,p,index,standing=false){
+  const c=id==='tho'?earthClan:courts[id],s=c.span?(index?1:-1):0;
   const rig=buildDetailedAnimeCharacter({
     isFemale:!!p.female,primaryColor:p.base,accentColor:p.accent,capeColor:p.accent,
     trimColor:c.trim,eyeColor:p.eye,hairColor:p.hair,skinTone:p.skin,brow:p.brow,smile:p.smile,
-    elementHexStr:'#'+c.gem.toString(16).padStart(6,'0'),seated:true,
+    elementHexStr:'#'+c.gem.toString(16).padStart(6,'0'),seated:!standing,
     headgear:'none',motif:({moc:'botanical',thuy:'wave',hoa:'flame',kim:'geometric'})[id]||'royal',
     shoulder:id==='moc'?'vine_mantle':id==='thuy'?'coral_shawl':id==='capital'?'royal_cape':
       id==='hoa'&&p.female?'flame_collar':'pauldron'
@@ -165,7 +173,7 @@ export function sovereign(parent,id,p,index){
   body.scale.set(scale*p.width,scale,scale);
   body.rotation.y=-s*.064;
   const {head,jewel}=coronet(rig,id,p,c);
-  for(const arm of [rig.rightArm,rig.leftArm])foldElbow(arm);
+  if(!standing)for(const arm of [rig.rightArm,rig.leftArm])foldElbow(arm);
   let sea,skirt;
   if(id==='thuy'){
     sea=buildMerfolk('thuy',p.female,p.female?3:1);
@@ -173,7 +181,7 @@ export function sovereign(parent,id,p,index){
     sea.group.visible=true;
     body.remove(rig.landOutfit,rig.leftLeg,rig.rightLeg);
     sea.swim(0,false,s);
-  }else{
+  }else if(!standing){
     for(const leg of [rig.leftLeg,rig.rightLeg]){
       leg.rotation.set(-1.57,Math.sign(leg.position.x)*(p.female?.02:.19),0,'YXZ');
       leg.userData.shin.rotation.x=1.59;
@@ -220,5 +228,5 @@ export function sovereign(parent,id,p,index){
     if(sea)sea.swim(dt,false,s);
     else rig.cape.rotation.x=-.12-.055*breath;
   }
-  return {body,update};
+  return {body,update,arm:rig.leftArm};
 }

@@ -16,6 +16,7 @@ import { compactDevice, pixelRatio, batchRigid, releaseObject, registerDetails }
 import { connectRealm } from '../world/depths/network.js';
 import { realms } from '../world/depths/energy.js';
 import { openDepths } from './depths.js';
+import { WardView } from './wardView.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -31,7 +32,7 @@ import {
   createGlowSpriteTexture,
 } from '../graphics/textures.js';
 import { buildDetailedAnimeCharacter, buildDetailedWeapon3D, buildStoryCharacter } from '../world/heroBuilder.js';
-import { ritualNames, ritualTime, stationDistance } from '../world/altar.js';
+import { ritualTime, stationDistance } from '../world/altar.js';
 import { courts } from '../world/sovereigns.js';
 import { buildLightThroneSanctuary } from '../world/palaceBuilder.js';
 import { buildHeroHouse } from '../world/houseBuilder.js';
@@ -862,6 +863,7 @@ export class HolyCapital3DScene {
     // Save baseline capital lists & populate initial 3D physics world!
     this.gateLeaves=city.gateLeaves;
     this.defense=new CapitalDefense(this);
+    this.wardView=new WardView(this);
     this.capitalNeighbours = neighbourhood(cap, 'capital', null, this.isPhone);
     this.capitalInteractables = this.interactables.slice();
     this.capitalColliders = this.colliders.slice();
@@ -1680,9 +1682,8 @@ export class HolyCapital3DScene {
       } else {
         this.capitalRoot.visible = false;
         try {
-          if (regionId === UMBRA_REALM_ID) this.activeKingdom = buildDominion({ step: CAPITAL_LOCK }, this.isPhone);
+          if (regionId === UMBRA_REALM_ID) this.activeKingdom = buildDominion({ step: CAPITAL_LOCK, ward:this.umbraWard }, this.isPhone);
           else this.activeKingdom = buildElementalKingdom(regionId, {
-            game:this,
             waterShaderMat: this.sharedWaterMat,
             createPortalVortexShader,
             ownerName: this.hero?.name || 'Người Được Chọn'
@@ -1805,11 +1806,11 @@ export class HolyCapital3DScene {
     if(this.activeKingdom && spot==='sanctuary'){
       spot='site-'+this.activeKingdom.waypoints.findIndex(p=>p.label.startsWith('Thánh Địa '));
     }
-    if(this.activeKingdom?.terrace && spot==='altar'){
-      spot='site-'+this.activeKingdom.waypoints.indexOf(this.activeKingdom.terrace.stop);
-    }
-    if(this.activeKingdom?.grid && spot==='depths'){
+    if(this.activeKingdom?.grid && (spot==='depths'||spot==='altar')){
       spot='site-'+this.activeKingdom.waypoints.indexOf(this.activeKingdom.grid.waypoint);
+    }
+    if(this.activeKingdom?.shadow && spot==='shadow'){
+      spot='site-'+this.activeKingdom.waypoints.indexOf(this.activeKingdom.shadow.waypoint);
     }
     const court=this.currentCourt;
     if (spot==='court' && court) {
@@ -1846,10 +1847,9 @@ export class HolyCapital3DScene {
       this.camYaw=point.yaw;
       this.camPitch = point.fly ? .24 : this.currentRegion === 'thuy' && point.y < 0 ? -.18 : -.085;
       this.camDist=point.fly?14:8;
-      if(point===this.activeKingdom.terrace?.stop){
-        this.camDist=12;
-        this.camPitch=.36;
-        this.defense.altarView.preview();
+      if(point===this.activeKingdom.shadow?.waypoint){
+        this.camDist=14;
+        this.camPitch=.34;
       }
       if(point.label.startsWith('Thánh Địa ')){this.camDist=14;this.camPitch=.16;}
       this.playerFacing=point.yaw+Math.PI;
@@ -2078,12 +2078,12 @@ export class HolyCapital3DScene {
         ${Object.entries(courts).map(([id,c])=>`<button class="wm-quick-btn" data-quick-region="${id}" data-quick-spot="court">${c.name}</button>`).join('')}
       </div>
       <div class="wm-quick-strip wm-local">
-        <strong>Tế đàn triệu hồi · Bắn Tia Phép Thuật</strong>
-        ${realms.map(([id],i)=>`<button class="wm-quick-btn" data-quick-region="${id}" data-quick-spot="altar">${this.defense.sim.altar.levels[i].toFixed(0)}% · ${ritualNames[i]}</button>`).join('')}
+        <strong>Địa Tâm Ngũ Hành · Vào chính điện, đến gần đá rồi nhấn E hoặc chạm để truyền phép</strong>
+        ${realms.map(([id,title],i)=>`<button class="wm-quick-btn" data-quick-region="${id}" data-quick-spot="depths">${title} · ${this.defense.sim.altar.hearts.active(i)?'✧ Kết giới '+Math.floor(this.defense.sim.altar.hearts.levels[i])+'%':'Chưa kích hoạt'}</button>`).join('')}
       </div>
       <div class="wm-quick-strip wm-local">
-        <strong>Địa Tâm Ngũ Hành · Chọn lối vào, sau đó nhấn E hoặc chạm lời nhắc</strong>
-        ${realms.map(([id,title],i)=>`<button class="wm-quick-btn" data-quick-region="${id}" data-quick-spot="depths">${title} · ${Math.floor(this.defense.sim.altar.hearts.levels[i])}%</button>`).join('')}
+        <strong>Vương quốc Hắc Ám · Hắc Nguyệt Thành</strong>
+        <button class="wm-quick-btn" data-quick-region="umbra" data-quick-spot="shadow">Pháp trận Nhật Thực · ${this.umbraWard?'✧ Đã kích hoạt':'Chưa kích hoạt'}</button>
       </div>
       ${localStops.length ? `<div class="wm-quick-strip wm-local">
         <strong>Đi trong vương quốc</strong>
@@ -2147,6 +2147,7 @@ export class HolyCapital3DScene {
       version: 2, completed: this.campaign.completed, flags, honors: {...this.defense.sim.honors},
       stones: this.defense.sim.altar.snapshot(),
       hearts: this.defense.sim.altar.hearts.snapshot(),
+      awakened: this.defense.sim.altar.hearts.awakened, umbraWard:this.umbraWard,
       stage: this.campaign.stage, replay: this.campaign.replay,
       elementId: h.elementId, name: h.name, alt: !!h.useAltGender, weaponTier: h.weaponTier,
       outfit: this.selectedOutfit?.id || '', region: this.currentRegion,
@@ -2188,6 +2189,8 @@ export class HolyCapital3DScene {
     const save = this.progress?.current;
     const resume = save && !heroData.initialDest;
     this.defense.restore(save?.honors,save?.stones,save?.hearts);
+    this.defense.sim.altar.hearts.awakened=save?.awakened??0;
+    this.umbraWard=save?.umbraWard??false;
     this.campaign.completed = save?.completed || 0;
     this.campaign.stage = save?.stage ?? 0;
     this.campaign.replay = save?.replay ?? false;
@@ -2291,6 +2294,7 @@ export class HolyCapital3DScene {
   }
 
   stop() {
+    this.wardView.stop();
     this._exitHome();
     this._saveProgress();
     this.journey = null;
@@ -2766,7 +2770,9 @@ export class HolyCapital3DScene {
 
   _triggerUmbraInteraction(item) {
     soundEngine.playUIClick();
-    if (item.what === 'return') {
+    if (item.what === 'eclipse') {
+      this.activeKingdom.shadow.start(this);
+    } else if (item.what === 'return') {
       this.travelToRegion('capital');
     } else if (item.what === 'door') {
       this._enterUmbraChamber(item);
@@ -3700,6 +3706,7 @@ export class HolyCapital3DScene {
     if (!this.interior) this._updateWorldAnimations(dt, t);
     this._updatePlayer(dt, t);
     if (this.interior?.depths) this.interior.update(t,dt);
+    if (!this.interior) this.activeKingdom?.shadow?.update(this,t,dt);
     this._updateCamera(dt);
     this.defense.camera(dt);
     this.interior?.camera?.();
@@ -3714,8 +3721,7 @@ export class HolyCapital3DScene {
     const panorama=this.defense.altarView.panorama;
     if (fog && panorama) fog.density=Math.min(density,.36/Math.max(1,this.camera.position.length()*panorama));
     try {
-      if (!this.composer) this.renderer.render(this.scene, this.camera);
-      else this.composer.render();
+      this.wardView.render();
     } finally {
       if (fog) fog.density=density;
     }
@@ -4693,7 +4699,9 @@ export class HolyCapital3DScene {
       best = questTarget;
     }
     this.nearestInteractable = best;
-    if (best?.type==='sanctum' && this.defense.sim.altar.ritual || best?.type==='heart'&&this.interior?.v?.casting) {
+    if (best?.type==='sanctum' && this.defense.sim.altar.ritual ||
+        best?.type==='heart'&&(this.interior?.v?.casting||this.activeKingdom.ward.running) ||
+        best?.what==='eclipse'&&(this.activeKingdom.shadow.casting||this.activeKingdom.ward.running)) {
       this.interactPromptEl.classList.add('hidden');
       return;
     }
