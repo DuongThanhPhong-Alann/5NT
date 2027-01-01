@@ -337,7 +337,7 @@ export class CapitalDefense {
         if (i === 5) {
           w._openDialogue('Bạch Nguyên Thạch', 'Ngũ Hành Thần Trận', [
             'Xưa kia, cả năm Thánh Thú cùng đặt một phần sinh mệnh vào đá. Hoàng tộc đã mài một viên đá trắng rỗng ruột để ánh sáng của cả năm có thể gặp nhau.',
-            'Khi cả năm người truyền phép xong, mỗi viên đá dưới Địa Tâm sẽ bắn một tia vào viên đá cùng hệ trên tế đàn. Chỉ khi nhận đủ năm tia, các đá trên tế đàn mới cùng truyền phép vào Bạch Nguyên Thạch.',
+            'Khi cả năm người truyền phép xong, năm viên đá Địa Tâm lần lượt bắn tia sáng qua cổng không gian đến viên đá cùng hệ ở Thánh Đô. Nhận đủ năm tia, Ngũ Hành mới cùng truyền phép vào Bạch Nguyên Thạch.',
             'Từ viên đá trắng, một tia sáng vút lên trời. Từng cánh sen mở ra che chở cả Thánh Đô. Hãy tìm các Thánh Thú đang ngủ để làm mạnh thêm từng mạch nguồn.'
           ]);
           break;

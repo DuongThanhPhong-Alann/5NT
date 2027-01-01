@@ -1,8 +1,10 @@
 import { Vector3 } from 'three';
 import { ELEMENTS } from '../data/loreData.js';
-import { centerZ,elements,ritualColors,ritualNames,vertices,stationDistance,stationFloor,ritualReach,STABLE,WEAK,ease,stoneAge,depthShot,depthRadius,ritualScene,ritualTime as times } from '../world/altar.js';
+import { centerZ,elements,ritualColors,ritualNames,vertices,stationDistance,stationFloor,ritualReach,STABLE,WEAK,ease,stoneAge,depthScene,passage,ritualScene,ritualTime as times } from '../world/altar.js';
 import { soundEngine } from '../audio/soundEngine.js';
 import { origins } from '../world/sacredBeasts.js';
+import { realms } from '../world/depths/energy.js';
+import { passageCamera,undergroundShot } from './altarPassage.js';
 import '../styles/altar.css';
 
 const color=i=>'#'+ritualColors[i].toString(16).padStart(6,'0');
@@ -11,7 +13,6 @@ const altarRange=p=>Math.hypot(p.x,p.z-centerZ)<87;
 const title=i=>i===5?'Bạch Nguyên Thạch':elements[i]+' Thạch';
 const castNames=Object.values(ELEMENTS).sort((a,b)=>a.stoneIndex-b.stoneIndex).map(el=>el.defaultName);
 const V=(...args)=>new Vector3(...args);
-const depthCut=times.wide-1.06;
 
 export class AltarView {
   constructor(defense) {
@@ -71,7 +72,8 @@ export class AltarView {
     if(this.panel.hidden)return;
     const r=a.ritual;
     const scene=r&&ritualScene(r.age);
-    const current=r?(scene?.index??-1):(w.nearestInteractable?.type==='sanctum'?w.nearestInteractable.index:-1);
+    const relay=r&&depthScene(r.age);
+    const current=r?(scene?.index??relay?.index??-1):(w.nearestInteractable?.type==='sanctum'?w.nearestInteractable.index:-1);
     this.core.textContent=label(a.core);
     this.fill.style.width=a.core+'%';
     this.rows.forEach(({row,bar,number},i)=>{
@@ -104,9 +106,15 @@ export class AltarView {
           elapsed<times.arrival?'Truyền phép vào đá '+ritualNames[index]:
           'Đá '+ritualNames[index]+' đã thức tỉnh';
         this.phase.firstElementChild.textContent=(index+1)+'/5 · '+(elapsed<times.weapon?ritualNames[index]+' · ':castNames[index]+' · ')+action;
+      }else if(relay){
+        const {index,elapsed:t}=relay;
+        const action=t<passage.launch?realms[index][1]:
+          t<passage.entry?'Địa Tâm phát tia phép':
+          t<passage.exit?'Xuyên cổng không gian':
+          t<passage.arrival?'Truyền vào '+title(index):title(index)+' đã nhận phép';
+        this.phase.firstElementChild.textContent=(index+1)+'/5 · '+action;
       }else if(age<times.flow){
-        this.phase.firstElementChild.textContent=age<depthCut?'Địa Tâm truyền phép vào '+title(r.index):
-          age<times.lastHit?'Năm mạch Địa Tâm tiếp sức cho Ngũ Hành':'Năm đá nguyên tố đã nhận đủ phép';
+        this.phase.firstElementChild.textContent='Ngũ Hành đã nhận đủ phép';
       }else{
         this.phase.firstElementChild.textContent=age<times.collect?'Ngũ Hành truyền phép vào đá trắng':
           age<times.burst?'Nạp Bạch Nguyên Thạch':'Kết giới Liên Hoa';
@@ -154,7 +162,7 @@ export class AltarView {
     this.viewMode=w.cameraMode;
     this.normalZoom=w.camera.zoom;
     this.launched=-1;
-    this.depthLaunch=0;
+    this.depthLaunch=-1;
     w.playerFacing=Math.atan2(dx,dz);
     w.attackAnim=w.attackAnimMax=2.12;
     w.skillAnimType='channel';
@@ -162,7 +170,13 @@ export class AltarView {
     this.refresh();
   }
 
+  clearChamber(){
+    this.chamber?.dispose();
+    this.chamber=null;
+  }
+
   finishShot(){
+    this.clearChamber();
     if(!this.shot)return;
     const w=this.w;
     this.shot=null;
@@ -204,19 +218,20 @@ export class AltarView {
       return;
     }
     const {age}=r;
-    if(this.shot!==r)return;
+    if(this.shot!==r){this.clearChamber();return;}
     if(w.isDragging || w.cameraMode!==this.viewMode || w.isFlying || this.blocked() || d.vision>0 ||
        this.origin.distanceToSquared(w.playerPos)>1){
       this.finishShot();
       return;
     }
-    const scene=ritualScene(age);
+    const scene=ritualScene(age),relay=depthScene(age);
+    if(this.chamber&&(!relay?.underground||relay.index!==this.chamber.index))this.clearChamber();
     w.playerRig.group.visible=false;
     if(w.footShadow)w.footShadow.visible=false;
     this.panel.classList.add('cinematic');
     const camera=w.camera;
     const center=V(0,0,centerZ);
-    const {summon,launch,arrival,finale,collect,burst,dome,end,sceneLength}=times;
+    const {summon,launch,arrival,collect,burst,dome,end,sceneLength}=times;
     const blend=ease(0,.32,age)*(1-ease(end-1.2,end,age));
     let shot,look,fade=0,fit=1;
     if(scene){
@@ -248,36 +263,19 @@ export class AltarView {
       look=position(0,2.48,-.44).lerp(position(0,6.05,3.26+follow*1.1),reveal);
       fit=(.92+.64*reveal)/camera.aspect;
       fade=Math.max(i?1-ease(0,.34,t):0,ease(sceneLength-.45,sceneLength-.02,t));
-    }else if(age<times.depthEnd){
-      const first=depthShot(r.index,r.index);
-      const cue=age>=times.wide?2:age>=first.launch?1:0;
-      if(cue>this.depthLaunch){
-        this.depthLaunch=cue;
-        soundEngine.playMagicBeamSFX(origins[r.index][0]);
+    }else if(relay){
+      const {index,elapsed,underground}=relay;
+      if(underground){
+        this.chamber??=undergroundShot(w,index,d.altar.hearts);
+        this.chamber.update(elapsed);
+        if(elapsed>=passage.launch&&this.depthLaunch!==index){
+          this.depthLaunch=index;
+          soundEngine.playMagicBeamSFX(realms[index][0]);
+        }
       }
-      if(age<depthCut){
-        // A side view keeps the sunken source on the left and its matching
-        // receiver on the right, regardless of the player's starting sector.
-        const {x,z}=vertices[r.index],radial=V(x,0,z).normalize();
-        const side=V(radial.z,0,-radial.x);
-        const reveal=ease(finale+.48,first.launch+.76,age);
-        const track=ease(first.launch,first.arrival,age);
-        look=center.clone().addScaledVector(radial,depthRadius-14*reveal-6*track);
-        look.y=-1+5*reveal+2*track;
-        shot=look.clone().addScaledVector(side,20-2*reveal).addScaledVector(radial,-5+7*track);
-        // Rise above the two blue spires between the well and the plinth.
-        shot.y=22+23*reveal;
-        fit=(1.14+.39*reveal)/camera.aspect;
-        fade=Math.max(1-ease(finale,finale+.35,age),ease(depthCut-.31,depthCut,age));
-      }else{
-        // Match the old convergence shot exactly as the apertures close.
-        const zoom=ease(times.depthHold,times.depthEnd,age);
-        shot=V(10,148,centerZ+48).lerp(V(0,225,centerZ+31),1-zoom);
-        look=V(0,6*zoom,centerZ);
-        fit=1.15/camera.aspect;
-        fade=1-ease(depthCut,depthCut+.34,age);
-      }
+      ({shot,look,fade,fit}=passageCamera(relay,camera.aspect));
     }else{
+      fade=1-ease(times.depthEnd,times.depthEnd+.31,age);
       const focus=ease(collect+.92,burst+.5,age);
       shot=V(10,148,centerZ+48).lerp(V(7,28,centerZ+39),focus);
       look=V(0,6,centerZ).lerp(V(0,16,centerZ),focus);

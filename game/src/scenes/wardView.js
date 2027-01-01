@@ -48,8 +48,15 @@ export class WardView {
   }
   draw(){
     const w=this.w;
-    if(w.composer)w.composer.render();
-    else w.renderer.render(w.scene,w.camera);
+    const scene=w.defense.altarView.chamber?.scene??w.scene;
+    if(!w.composer)return w.renderer.render(scene,w.camera);
+    const pass=w.composer.passes[0],original=pass.scene;
+    try{
+      pass.scene=scene;
+      w.composer.render();
+    }finally{
+      pass.scene=original;
+    }
   }
   render(){
     if(!this.shot)return this.draw();

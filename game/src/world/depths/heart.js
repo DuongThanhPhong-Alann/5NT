@@ -6,7 +6,7 @@ export const edge=[0xe4aa40,0x92ac53,0x83dbde,0xd76b37,0xe1b372];
 export const stone=[0x394256,0x405344,0x226680,0x302430,0x825639];
 export const lithic=[0xbfa36c,0x78503a,0x499da6,0x412939,0xa37953];
 
-// Identical scale and cut when seen in the hall or through the altar.
+// Use the same scale and cut in playable halls and in the ritual.
 export function heartStone(parent,i,light){
   const stone=gemstone(parent,i,light);
   stone.gem.scale.setScalar(1.31);

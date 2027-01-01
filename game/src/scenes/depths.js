@@ -1,17 +1,12 @@
 import * as T from 'three';
-import {WorldPhysics3D} from '../world/physics3D.js';
-import {group,vec,runes,mist} from '../world/celestialArt.js';
-import {sanctuaryLight} from '../world/gemstone.js';
-import {heartStone} from '../world/depths/heart.js';
-import {pillar} from '../world/aether.js';
+import {vec,runes} from '../world/celestialArt.js';
+import {chamber} from '../world/depths/chamber.js';
 import {handRay} from '../world/depths/casting.js';
 import {ritualLeader,sovereign} from '../world/sovereigns.js';
 import {palette,elements,ease} from '../world/altar.js';
-import {realms,guardianStates,Vigil,reserve,castingTime} from '../world/depths/energy.js';
-import {guardian} from '../world/depths/guardians.js';
-import {hall} from '../world/depths/hall.js';
+import {realms,guardianStates,reserve,castingTime} from '../world/depths/energy.js';
 import {plans,routes} from '../world/depths/plans.js';
-import {circuit,protectiveVeil} from '../world/depths/flow.js';
+import {protectiveVeil} from '../world/depths/flow.js';
 import {soundEngine} from '../audio/soundEngine.js';
 
 function inscription(w,i){
@@ -49,41 +44,13 @@ function inscription(w,i){
 export function openDepths(w,i){
   const simulation=w.defense.sim;
   const [id,title,beastName,west,east]=realms[i];
-  const c=palette[i], v=new Vigil(i,simulation.altar.hearts);
-  const physics=new WorldPhysics3D(),root=new T.Group(), fx=group(root);
-  root.name=title;
-  const plan=plans[i],temple=hall(root,physics,i,w.isPhone);
-  const beast=guardian(i,w.isPhone);
-  root.add(beast.root);
-  physics.addCylinder(beast.root.position.x,beast.root.position.z,[6.4,5.1,5.26,7.78,11.3][i],0,13);
-  const light=sanctuaryLight(w,vec(0,12,0));
-  const {gem,u}=heartStone(fx,i,light);
-  u.charge.value=v.output;
-  const hand=handRay(fx,i,c),bolts=circuit(fx,c);
+  const c=palette[i],plan=plans[i];
+  const hall=chamber(w,i,simulation.altar.hearts);
+  const {root,fx,physics,temple,beast,gem,u,v,fog}=hall;
   const {grid,ward}=w.activeKingdom;
-  let royal=null,guest=null;
-  for(let k=0;k<8;k++){
-    const a=k*Math.PI/4;
-    bolts.line([[0,12,0],[2*Math.sin(a),7,2*Math.cos(a)],[1.2*Math.sin(a+.91),5,1.2*Math.cos(a+.91)],
-      [0,3.8,0],[4*Math.sin(a),3.7,4*Math.cos(a)]],.17);
-  }
-  // Feed each of the visible supports from inside the stone. These filaments
-  // continue independently of the temporary ray from a caster's hand.
-  for(const [j,{x,y,z}] of temple.lights.entries()){
-    bolts.line([[0,12,0],[x*.22,9.2,z*.22],[x*.58-z*.065,7.6,z*.58+x*.065],
-      [x*.88,6.5,z*.88],[x*.98,5.25,z*.98],[x,y,z]],.14,j*1.6,64);
-  }
-  const discharge=bolts.finish(9);
-  const rays=temple.lights.map(()=>pillar(fx,c,[49,41,58,63,52][i]));
-  const seal=runes(fx,7.6,4.51,c,32),wave=runes(fx,10,.29,c,48);
+  const hand=handRay(fx,i,c),wave=runes(fx,10,.29,c,48);
   const guard=protectiveVeil(fx,i,c);
-  const aura=mist(fx,9,13,c,145);
-  const torch=new T.PointLight(c,500,66);
-  torch.position.set(0,10,4);
-  root.add(torch);
-  const bounce=new T.PointLight([0xffc983,0x95ffae,0x55ccff,0xff572a,0xffc45a][i],490,72);
-  bounce.position.set(12,18,-29);
-  root.add(bounce);
+  let royal=null,guest=null;
   const items=[
     {type:'leave_home',label:'Trở về Thánh Địa',pos:vec(...plan.entry[0]),radius:5},
     {type:'heart',label:'Bổ sung phép cho '+elements[i]+' Thạch',pos:vec(0,0,0),radius:12.6},
@@ -116,21 +83,12 @@ export function openDepths(w,i){
   const sun=w.sunLight,hemi=w.hemiLight,scene=w.scene;
   const saved={sun:sun.position.clone(),target:sun.target.position.clone(),tint:sun.color.clone(),power:sun.intensity,
     hemi:hemi.color.clone(),sky:hemi.intensity,env:scene.environmentIntensity,back:scene.background};
-  const fog=new T.FogExp2([0x352837,0x113c32,0x0b4661,0x461f28,0x392634][i],.0086);
   let clock=0,nextHUD=0,approached=false,invocation=0;
   const room={
     depths:true,root,physics,items,halfW:69,halfD:81,v,beast,fog,gem,title,
     paths:routes(plan),canWalk:temple.canWalk,
     enter(){
-      scene.background=fog.color;
-      scene.environmentIntensity=.36;
-      sun.position.set(-41,53,17);
-      sun.target.position.set(0,0,-6);
-      sun.target.updateMatrixWorld();
-      sun.color.setHex([0xffe4bc,0xfff0cf,0xcfecff,0xffdfbf,0xffe3bb][i]);
-      sun.intensity=2.3;
-      hemi.color.setHex(0xcedfff);
-      hemi.intensity=.72;
+      hall.illuminate();
       w.camPitch=[.21,.25,.19,.31,.23][i];
       w.camDist=[24,20,25,24,22][i];
       w.playerPos.fromArray(plan.entry[1]);
@@ -215,31 +173,12 @@ export function openDepths(w,i){
       if(clock>=nextHUD||event){hud.refresh(v,simulation);nextHUD=clock+.16;}
       grid.update(dt);
       const active=v.network.active(i);
-      const p=v.output;
-      const reacting=v.state===4||invocation>0||v.casting>0;
-      temple.update(t,dt,p,pulse);
-      beast.update(t,dt,v,pos);
-      light.update(fx);
-      gem.rotation.y+=dt*(.052+.12*p+.54*pulse);
-      u.spin.value=gem.rotation.y;
-      u.charge.value=p;
-      u.shine.value=pulse;
+      hall.animate(t,dt,pos,pulse,v.state===4||invocation>0||v.casting>0);
       u.shock.value=active&&v.casting&&!v.recharge?ease(0,.94,impact):0;
-      u.clock.value+=dt*(.28+p*1.21+pulse*2.3);
-      torch.intensity=440*p+740*pulse;
-      bounce.intensity=240+380*p+300*v.wake;
-      discharge(dt,p,pulse);
-      seal.rotation.z+=dt*(.1+p*.25+pulse);
-      seal.material.opacity=.24+.73*p;
       wave.visible=active&&v.casting>0&&!v.recharge;
       wave.scale.setScalar(.73+2.91*ease(0,2.6,impact));
       wave.material.opacity=wave.visible?Math.min(1,v.casting):0;
       guard(dt,active&&(v.state===4||invocation>0||pulse>0));
-      aura.position.copy(beast.face);
-      aura.position.y-=4;
-      aura.rotation.y=t*(.26+i*.042);
-      aura.material.size=reacting?.39:.16;
-      rays.forEach((beam,k)=>beam(temple.lights[k],t,.12*p+.12*p*Math.sin(t+k)**2+.45*pulse));
     },
     camera(){
       if(!viewpoint)return;
@@ -258,7 +197,7 @@ export function openDepths(w,i){
     dispose(){
       w.wardView.stop();
       hud.panel.remove();
-      light.dispose();
+      hall.dispose();
       scene.background=saved.back;
       scene.environmentIntensity=saved.env;
       sun.position.copy(saved.sun);

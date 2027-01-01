@@ -1,10 +1,8 @@
 import * as T from 'three';
 import {releaseObject} from '../../graphics/sceneTools.js';
-import {depthRadius,depthShot,ease,ritualColors,ritualTime as times,vertices} from '../altar.js';
-import {group,mesh,mist,runes,sculpt,tau,vec} from '../celestialArt.js';
+import {depthRadius,depthScene,ease,gateHeight,passage,ritualColors,ritualTime as times,vertices} from '../altar.js';
+import {group,mesh,mist,runes,vec} from '../celestialArt.js';
 import {stream} from '../aether.js';
-import {heartPedestal,heartStone} from './heart.js';
-import {circuit} from './flow.js';
 
 // The stone floor falls into shadow as the wells open. Keep the engraved
 // seals, faceted gems and incoming rays bright, even at noon.
@@ -36,113 +34,105 @@ function altarShadow(root){
   };
 }
 
-// Draw a circular opening after the opaque paving, before the sunken
-// pedestal. Only this disk resets depth, so its rim clips the room below.
-function aperture(root,color){
-  const u={tint:{value:new T.Color(color)},clock:{value:0},strength:{value:0}};
-  const disk=mesh(root,new T.CircleGeometry(16.5,96),new T.ShaderMaterial({
-    uniforms:u,transparent:true,depthWrite:true,depthFunc:T.AlwaysDepth,
+// The two sides of the same portal share their colour, rotation and clock.
+// Positions are local to the underground hall or the capital altar respectively.
+export function portalFrame(i,underground){
+  if(underground)return {position:vec(18,14.5,3.5),normal:vec(-.78,.06,.63).normalize()};
+  const {x,z}=vertices[i];
+  const radial=vec(x,0,z).normalize(),side=vec(radial.z,0,-radial.x);
+  const position=radial.clone().multiplyScalar(depthRadius).setY(gateHeight);
+  const normal=side.clone().multiplyScalar(.67).addScaledVector(radial,-.7).setY(.38).normalize();
+  return {position,normal,radial,side};
+}
+
+const entrance={launch:passage.launch,arrival:passage.entry,hold:passage.cross};
+const exit={launch:passage.exit,arrival:passage.arrival,hold:passage.hold};
+
+export function portalBeam(parent,i,underground){
+  const color=ritualColors[i],frame=portalFrame(i,underground);
+  const portal=group(parent);
+  portal.name=(underground?'portal-entry-':'portal-exit-')+i;
+  portal.position.copy(frame.position);
+  portal.quaternion.setFromUnitVectors(vec(0,0,1),frame.normal);
+  const uniforms={tint:{value:new T.Color(color)},clock:{value:0},hit:{value:0},flash:{value:0}};
+  // A moving funnel behind two rings of script. The central flash covers
+  // the lens at the crossing, bridging two different world coordinates.
+  mesh(portal,new T.CircleGeometry(6.5,96),new T.ShaderMaterial({
+    uniforms,side:T.DoubleSide,
     vertexShader:`
       varying vec2 point;
       void main(){
         point=uv*2.-1.;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_Position.z=gl_Position.w;
       }`,
     fragmentShader:`
       uniform vec3 tint;
-      uniform float clock,strength;
+      uniform float clock,hit,flash;
       varying vec2 point;
       void main(){
-        float r=length(point),a=atan(point.y,point.x);
-        float depth=log(.07+r);
-        float strand=sin(13.*a+depth*8.-clock+1.8*sin(a*6.+clock*.37));
-        float wave=pow(.5+.5*cos(depth*26.-clock*3.+strand),5.);
-        float edge=exp(-abs(.968-r)*140.)+exp(-abs(.776-r)*192.);
-        float lip=smoothstep(.52,1.,r);
-        vec3 c=vec3(.007,.011,.031)+tint*(.035+lip*(.15+.14*strand+.24*wave)*strength);
-        c+=edge*(tint+vec3(.74,.54,.27));
+        float r=max(.0001,length(point)),a=atan(point.y,point.x);
+        float d=-log(r);
+        float curl=5.*a+7.*d-clock*3.;
+        float wave=cos(curl+1.7*sin(3.*a-5.*d+clock*2.));
+        float lens=pow(.5+.5*sin(16.*d+clock*6.+wave),5.);
+        float dust=pow(.5+.5*sin(67.*a+3.*sin(curl)),18.);
+        float rim=exp(-abs(r-.975)*170.)+exp(-abs(r-.735)*118.);
+        float trace=pow(.5+.5*cos(curl+wave),5.);
+        float energy=.12+.13*wave+.3*trace+.27*lens+.43*dust*lens;
+        vec3 c=vec3(.006,.009,.038)+tint*energy*(.78+hit)*smoothstep(.03,.65,r);
+        c*=1.-.74*smoothstep(.69,.78,r);
+        c+=(tint+.55)*rim+(tint+.74)*hit*exp(-r*6.);
+        c+=flash*(tint+.86)*2.4;
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`
   }));
-  disk.rotation.x=-Math.PI/2;
-  disk.renderOrder=-4;
-  return u;
-}
-
-function link(parent,light,selected,i){
-  const {x,z}=vertices[i],color=ritualColors[i],cue=depthShot(selected,i);
-  const gate=group(parent,x*depthRadius/53,2.4,z*depthRadius/53);
-  const well=aperture(gate,color);
-  const room=group(gate,0,-16,0);
-  const base=sculpt(room,.35);
-  heartPedestal(base,base,i);
-  const seat=base.finish();
-  seat.material.transparent=true;
-  seat.material.color.setScalar(.52);
-  seat.castShadow=false;
-  seat.renderOrder=-3;
-  const {gem,u}=heartStone(room,i,light);
-  gem.name='depth-heart-'+i;
-  const rim=runes(gate,14.35,.06,color,42);
-  const glyphs=runes(room,8.2,4.55,color,26);
-  const motes=mist(room,10,19,color,110);
-  // The local trickle continues underneath the outgoing spell.
-  const veins=circuit(room,color);
-  for(let k=0;k<6;k++){
-    const a=tau*k/6;
-    const point=(r,y,turn)=>[r*Math.sin(a+turn),y,r*Math.cos(a+turn)];
-    veins.line([[0,12,0],point(4,8,.1),point(6,4,.29),point(11,3,.65)],.095,k*1.4,16);
-  }
-  const circulate=veins.finish(8);
-  const beam=stream(parent,i,color,1.35,false,cue);
-  beam.obj.name='depth-stream-'+i;
-  const source=vec();
-  return (age,dt,power,stone)=>{
-    const open=ease(times.finale,times.finale+.9,age)*(1-ease(cue.hold+.28,times.depthEnd,age));
-    gate.visible=open>0;
-    gate.scale.setScalar(open);
-    const pulse=ease(cue.launch-.56,cue.launch,age)*(1-ease(cue.hold,cue.hold+.27,age));
-    const clock=age-times.finale;
-    well.clock.value=clock;
-    well.strength.value=.52+.58*power+.45*pulse;
-    rim.rotation.z=-clock*.29;
-    glyphs.rotation.z=clock*.54;
-    motes.rotation.y=clock*.48;
-    motes.material.size=.19+.21*pulse;
-    circulate(dt,power,.33*pulse);
-    gem.rotation.y=clock*(.14+.14*power);
-    u.spin.value=gem.rotation.y;
-    u.clock.value=clock*(.48+power)+ease(cue.launch-.56,cue.hold,age)*2;
-    u.charge.value=power;
-    u.shine.value=(.42+.63*power)*pulse;
-    // Endpoints share the altar's local frame, even as the gateway opens
-    // and the receiving stone bobs and recoils on impact.
+  const letters=runes(portal,5.58,0,color,32,true);
+  letters.position.z=.06;
+  const orbit=runes(portal,6.97,0,color,44,true);
+  const sparks=mist(portal,7.75,1.2,color,132);
+  sparks.rotation.x=Math.PI/2;
+  const beam=stream(parent,i,color,.91,false,underground?entrance:exit);
+  beam.obj.name=(underground?'depth-stream-':'altar-stream-')+i;
+  return (t,dt,power,stone)=>{
+    const open=ease(passage.open,passage.launch-.08,t)*(1-ease(passage.hold+.24,passage.length,t));
+    portal.visible=open>0;
+    portal.scale.setScalar(open);
+    const hit=ease(passage.entry,passage.entry+.15,t)*(1-ease(passage.hold,passage.hold+.26,t));
+    uniforms.clock.value=t;
+    uniforms.hit.value=hit;
+    uniforms.flash.value=ease(passage.cross-.22,passage.cross,t)*(1-ease(passage.cross,passage.exit,t));
+    letters.rotation.z=.94*t;
+    orbit.rotation.z=-.58*t;
+    orbit.material.opacity=.62+.36*hit;
+    sparks.rotation.y=-1.24*t;
+    sparks.material.size=.11+.14*hit;
     const target=stone.gem.position;
-    if(open>0)parent.worldToLocal(gem.getWorldPosition(source));
-    if(age>=cue.arrival)stone.u.contact.value.subVectors(source,target).normalize();
-    beam.u.widthScale.value=1.35+.73*ease(times.wide-1.3,times.wide-.8,age);
-    beam.update(source,target,.48+.78*power,age,dt);
+    if(!underground&&t>=passage.arrival)stone.u.contact.value.subVectors(portal.position,target).normalize();
+    beam.update(underground?target:portal.position,underground?portal.position:target,.58+.68*power,t,dt);
   };
 }
 
-export function altarLinks(root,light){
+// Only the currently receiving element has an exit on the altar. The
+// underground half is rendered separately, with the real chamber lights.
+export function altarLinks(root){
   let active=null;
   const shadow=altarShadow(root);
   return (ritual,hearts,stones,dt)=>{
     const age=ritual?.age??-1;
     shadow(age);
-    if(active&&(active.ritual!==ritual||age>=times.depthEnd)){
+    const shot=depthScene(age);
+    if(active&&(!shot||shot.underground||shot.index!==active.index)){
       releaseObject(active.parent);
       active=null;
     }
-    if(age<times.finale||age>=times.depthEnd)return;
+    if(!shot||shot.underground)return;
+    const {index,elapsed}=shot;
     if(!active){
       const parent=group(root);
-      parent.name='altar-depths';
-      active={parent,ritual,links:vertices.map((_,i)=>link(parent,light,ritual.index,i))};
+      parent.name='altar-portal';
+      active={parent,index,update:portalBeam(parent,index,false)};
     }
-    active.links.forEach((update,i)=>update(age,dt,hearts.flow(i),stones[i]));
+    active.update(elapsed,dt,hearts.flow(index),stones[index]);
   };
 }

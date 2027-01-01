@@ -15,7 +15,7 @@ import {
 } from './celestialArt.js';
 import { crownHeight } from './lotus.js';
 export { shield } from './lotus.js';
-import {centerZ, vertices, elements, palette, ease, progress, waveAge, stoneAge, depthShot, ritualScene, ritualNames, ritualReach, ritualColors, ritualTime as times} from './altar.js';
+import {centerZ, vertices, elements, palette, ease, progress, waveAge, stoneAge, depthArrival, ritualScene, ritualNames, ritualReach, ritualColors, ritualTime as times} from './altar.js';
 import {gemstone, sanctuaryLight} from './gemstone.js';
 import { crystalCluster } from './ritualStones.js';
 import {stream,pillar,shockwave} from './aether.js';
@@ -107,7 +107,7 @@ export function mandala(city, physics, items, zones, game, buildParty) {
   arch(a, 0, 1.5, 72, 8, 12);
   const symbols = [runes(root, 68, 1.76, 0xffdf86, 96), runes(root, 23, 1.72, 0xfff4be, 50)];
   const light = sanctuaryLight(game);
-  const linkDepths=altarLinks(root,light);
+  const linkDepths=altarLinks(root);
   const stones = [], streams = [], rays=[], seals=[];
   const clusters=vertices.map(()=>[]);
   const party=buildParty(root);
@@ -212,7 +212,7 @@ export function mandala(city, physics, items, zones, game, buildParty) {
       });
       stones.forEach(({gem,u},i)=>{
         const big=i===5, impact=big?-1:stoneAge(age,i);
-        const received=!big&&ritual?age-depthShot(ritual.index,i).arrival:-1;
+        const received=!big&&ritual?age-depthArrival(i):-1;
         const echo=received>=0?(.54+.46*d.altar.hearts.flow(i))*
           (1-ease(0,.83,received)+.28*(1-ease(flow,collect,age))):0;
         const waveTime=!big&&ritual?waveAge(ritual,i):-1;

@@ -15,18 +15,25 @@ export const ritualNames = elements;
 // The first group of cues repeats within each hero's scene. Only the last
 // group uses the global clock, after all five stones have received their shot.
 const sceneLength=6.6, finale=sceneLength*ritualNames.length;
-// The chosen pair is shown at arm's length. The other four fire together
-// once the whole altar is in frame. All five stay linked until the last hit.
-const depthFlight=1.62, wide=finale+4.72, lastHit=wide+depthFlight;
-const depthHold=lastHit+1.12, depthEnd=depthHold+1.06;
-const firstPair=Object.freeze({launch:finale+1.22,arrival:finale+1.22+depthFlight,hold:depthHold});
-const otherPairs=Object.freeze({launch:wide,arrival:lastHit,hold:depthHold});
-export const depthShot=(selected,i)=>i===selected?firstPair:otherPairs;
-export const depthRadius=90;
+// One continuous trip per element: hall, entrance, crossing, exit, altar.
+// Selection still affects the reward only. Both sets of five play in order.
+export const passage=Object.freeze({
+  open:.42,launch:1.22,entry:2.23,cross:2.92,exit:3.29,arrival:4.36,hold:5.02,length:5.58
+});
+const depthEnd=finale+passage.length*elements.length;
+export const depthArrival=i=>finale+i*passage.length+passage.arrival;
+export function depthScene(age){
+  if(age<finale||age>=depthEnd)return null;
+  const index=Math.min(elements.length-1,Math.floor((age-finale)/passage.length+1e-10));
+  const elapsed=Math.max(0,age-(finale+index*passage.length));
+  return {index,elapsed,underground:elapsed<passage.cross};
+}
+export const depthRadius=71;
+export const gateHeight=18;
 export const ritualTime=Object.freeze({
   contact:1.1, circle:.42, weapon:1.36, summon:2.21, ready:3.58,
   launch:4.28, arrival:4.96, hold:5.68, vanish:6.35, sceneLength,
-  finale, wide, lastHit, depthHold, depthEnd,
+  finale, depthEnd,
   flow:depthEnd+.48, collect:depthEnd+2.35, burst:depthEnd+4.12,
   dome:depthEnd+6.2, end:depthEnd+11.3
 });
