@@ -91,7 +91,7 @@ export function buildWard(k,d){
  }
  for(let j=0;j<24;j++)for(const s of [-1,1]){
  const z=-71+j*9;
- if(Math.abs(z+48)<24||Math.abs(z-26)<15||Math.abs(z-109)<16)continue;
+ if(Math.abs(z+48)<24||Math.abs(z)<12||Math.abs(z-26)<15||Math.abs(z-109)<16)continue;
  add('column','metal',ink,9*s,1.6,z,.3,3.2,.3);
  gem(9*s,3.2,z,.37);
  }

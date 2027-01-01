@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { ELEMENTS } from '../data/loreData.js';
-import { centerZ,elements,ritualColors,ritualNames,vertices,stationDistance,stationFloor,ritualReach,STABLE,WEAK,ease,stoneAge,ritualScene,ritualTime as times } from '../world/altar.js';
+import { centerZ,elements,ritualColors,ritualNames,vertices,stationDistance,stationFloor,ritualReach,STABLE,WEAK,ease,stoneAge,depthShot,depthRadius,ritualScene,ritualTime as times } from '../world/altar.js';
 import { soundEngine } from '../audio/soundEngine.js';
 import { origins } from '../world/sacredBeasts.js';
 import '../styles/altar.css';
@@ -11,6 +11,7 @@ const altarRange=p=>Math.hypot(p.x,p.z-centerZ)<87;
 const title=i=>i===5?'Bạch Nguyên Thạch':elements[i]+' Thạch';
 const castNames=Object.values(ELEMENTS).sort((a,b)=>a.stoneIndex-b.stoneIndex).map(el=>el.defaultName);
 const V=(...args)=>new Vector3(...args);
+const depthCut=times.wide-1.06;
 
 export class AltarView {
   constructor(defense) {
@@ -103,8 +104,11 @@ export class AltarView {
           elapsed<times.arrival?'Truyền phép vào đá '+ritualNames[index]:
           'Đá '+ritualNames[index]+' đã thức tỉnh';
         this.phase.firstElementChild.textContent=(index+1)+'/5 · '+(elapsed<times.weapon?ritualNames[index]+' · ':castNames[index]+' · ')+action;
+      }else if(age<times.flow){
+        this.phase.firstElementChild.textContent=age<depthCut?'Địa Tâm truyền phép vào '+title(r.index):
+          age<times.lastHit?'Năm mạch Địa Tâm tiếp sức cho Ngũ Hành':'Năm đá nguyên tố đã nhận đủ phép';
       }else{
-        this.phase.firstElementChild.textContent=age<times.collect?'Năm mạch nguồn hội tụ':
+        this.phase.firstElementChild.textContent=age<times.collect?'Ngũ Hành truyền phép vào đá trắng':
           age<times.burst?'Nạp Bạch Nguyên Thạch':'Kết giới Liên Hoa';
       }
       this.phase.lastElementChild.style.width=Math.min(100,age/times.end*100)+'%';
@@ -150,6 +154,7 @@ export class AltarView {
     this.viewMode=w.cameraMode;
     this.normalZoom=w.camera.zoom;
     this.launched=-1;
+    this.depthLaunch=0;
     w.playerFacing=Math.atan2(dx,dz);
     w.attackAnim=w.attackAnimMax=2.12;
     w.skillAnimType='channel';
@@ -243,8 +248,36 @@ export class AltarView {
       look=position(0,2.48,-.44).lerp(position(0,6.05,3.26+follow*1.1),reveal);
       fit=(.92+.64*reveal)/camera.aspect;
       fade=Math.max(i?1-ease(0,.34,t):0,ease(sceneLength-.45,sceneLength-.02,t));
+    }else if(age<times.depthEnd){
+      const first=depthShot(r.index,r.index);
+      const cue=age>=times.wide?2:age>=first.launch?1:0;
+      if(cue>this.depthLaunch){
+        this.depthLaunch=cue;
+        soundEngine.playMagicBeamSFX(origins[r.index][0]);
+      }
+      if(age<depthCut){
+        // A side view keeps the sunken source on the left and its matching
+        // receiver on the right, regardless of the player's starting sector.
+        const {x,z}=vertices[r.index],radial=V(x,0,z).normalize();
+        const side=V(radial.z,0,-radial.x);
+        const reveal=ease(finale+.48,first.launch+.76,age);
+        const track=ease(first.launch,first.arrival,age);
+        look=center.clone().addScaledVector(radial,depthRadius-14*reveal-6*track);
+        look.y=-1+5*reveal+2*track;
+        shot=look.clone().addScaledVector(side,20-2*reveal).addScaledVector(radial,-5+7*track);
+        // Rise above the two blue spires between the well and the plinth.
+        shot.y=22+23*reveal;
+        fit=(1.14+.39*reveal)/camera.aspect;
+        fade=Math.max(1-ease(finale,finale+.35,age),ease(depthCut-.31,depthCut,age));
+      }else{
+        // Match the old convergence shot exactly as the apertures close.
+        const zoom=ease(times.depthHold,times.depthEnd,age);
+        shot=V(10,148,centerZ+48).lerp(V(0,225,centerZ+31),1-zoom);
+        look=V(0,6*zoom,centerZ);
+        fit=1.15/camera.aspect;
+        fade=1-ease(depthCut,depthCut+.34,age);
+      }
     }else{
-      fade=1-ease(0,.35,age-finale);
       const focus=ease(collect+.92,burst+.5,age);
       shot=V(10,148,centerZ+48).lerp(V(7,28,centerZ+39),focus);
       look=V(0,6,centerZ).lerp(V(0,16,centerZ),focus);

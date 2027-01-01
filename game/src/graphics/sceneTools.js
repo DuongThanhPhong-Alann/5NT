@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export const compactDevice = (navigator.maxTouchPoints || 0) > 0 || window.innerWidth <= 860;
+export const compactDevice = typeof window !== 'undefined' &&
+  ((window.navigator.maxTouchPoints || 0) > 0 || window.innerWidth <= 860);
 
 export function pixelRatio(level, mobile = compactDevice) {
   const { innerWidth: w, innerHeight: h, devicePixelRatio: dpr } = window;

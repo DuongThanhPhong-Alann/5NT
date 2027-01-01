@@ -5,7 +5,7 @@ import {HeartNetwork,realms} from '../src/world/depths/energy.js';
 import {territoryWard,wardTime} from '../src/world/depths/ward.js';
 import {FLIGHT_LIMIT,realmRadius} from '../src/world/realmLayout.js';
 
-test('A stored reserve or a guardian cannot awaken a depleted stone',()=>{
+test('A stored reserve or a guardian cannot activate the territorial ward',()=>{
   const network=new HeartNetwork();
   assert.equal(network.active(0),false);
   network.awakened=3;
@@ -16,7 +16,7 @@ test('A stored reserve or a guardian cannot awaken a depleted stone',()=>{
   assert.equal(network.active(1),true);
 });
 
-for(const [i,id] of [...realms.map(([id])=>id),'umbra'].entries()){
+for(const [i,[id]] of realms.entries()){
   test(id+' · a single source feeds both rings before the barrier closes',()=>{
     const k={root:new Group(),boundaryRadius:realmRadius(id),colliders:[],getHeight:(x,z)=>Math.cos(x+.2*z)*90};
     const origin=new Vector3(71,36,-52);

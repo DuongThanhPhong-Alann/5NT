@@ -146,6 +146,9 @@ export function populate(k){
  }
  for(const a of models){
  const {pos,d,rank,index:j}=a;
+ // The rite borrows the actual sovereign, including their animated wings
+ // and hands. Distance-based streaming must not move them back to court.
+ if(rank===2&&k.shadow?.running)continue;
  if(rank<0){
  const t0=t*(.28+j*.013)+j*4;
  const air=d.i===1;

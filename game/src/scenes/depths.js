@@ -1,7 +1,8 @@
 import * as T from 'three';
 import {WorldPhysics3D} from '../world/physics3D.js';
 import {group,vec,runes,mist} from '../world/celestialArt.js';
-import {gemstone,sanctuaryLight} from '../world/gemstone.js';
+import {sanctuaryLight} from '../world/gemstone.js';
+import {heartStone} from '../world/depths/heart.js';
 import {pillar} from '../world/aether.js';
 import {handRay} from '../world/depths/casting.js';
 import {ritualLeader,sovereign} from '../world/sovereigns.js';
@@ -33,12 +34,12 @@ function inscription(w,i){
     const near=Math.hypot(w.playerPos.x,w.playerPos.z)<=12.6;
     royal.hidden=!near||v.casting>0||w.activeKingdom.ward.running;
     value.textContent='Dự trữ '+Math.floor(v.power*100)+'%';
-    bar.style.width=100*v.output+'%';
+    bar.style.width=100*v.power+'%';
     state.textContent=realms[i][2]+' · '+guardianStates[v.state];
     capital.textContent='Thánh Đô · '+elements[i]+' '+Math.floor(d.altar.levels[i])+'%'+
       (d.altar.boost[i]>0?' · +'+Math.ceil(d.altar.boost[i])+' giây':'');
     msg.textContent=v.recharge?'Giữ vị trí để truyền phép':w.activeKingdom.ward.running?'Năng lượng đang lan khắp vương quốc.':
-      !v.network.active(i)?(near?'Nhấn E để bắn tia phép hoặc mời hoàng gia.':'Đá đang ngủ. Đến gần đá giữa chính điện để đánh thức kết giới.'):
+      !v.network.active(i)?(near?'Dòng năng lượng còn yếu. Nhấn E hoặc mời hoàng gia tiếp phép.':'Đá đang truyền năng lượng yếu. Đến gần đá để tiếp phép và dựng kết giới.'):
       v.state===4?'Thánh Thú đang giữ mạch. Hãy nạp đá ở chính điện.':
       d.altar.hearts.levels[i]<80?'Đến gần đá giữa điện để phục hồi.':
       near?'Kết giới '+elements[i]+' đang bảo vệ vương quốc.':plans[i].hint;
@@ -56,13 +57,8 @@ export function openDepths(w,i){
   root.add(beast.root);
   physics.addCylinder(beast.root.position.x,beast.root.position.z,[6.4,5.1,5.26,7.78,11.3][i],0,13);
   const light=sanctuaryLight(w,vec(0,12,0));
-  const {gem,u}=gemstone(fx,i,light);
-  const lit=gem.material;
-  const dormant=new T.MeshStandardMaterial({color:new T.Color(c).multiplyScalar(.22),roughness:.34,metalness:.32});
-  gem.material=dormant;
-  u.charge.value=0;
-  gem.scale.setScalar(1.31);
-  gem.position.set(0,12,0);
+  const {gem,u}=heartStone(fx,i,light);
+  u.charge.value=v.output;
   const hand=handRay(fx,i,c),bolts=circuit(fx,c);
   const {grid,ward}=w.activeKingdom;
   let royal=null,guest=null;
@@ -71,7 +67,13 @@ export function openDepths(w,i){
     bolts.line([[0,12,0],[2*Math.sin(a),7,2*Math.cos(a)],[1.2*Math.sin(a+.91),5,1.2*Math.cos(a+.91)],
       [0,3.8,0],[4*Math.sin(a),3.7,4*Math.cos(a)]],.17);
   }
-  const discharge=bolts.finish(7);
+  // Feed each of the visible supports from inside the stone. These filaments
+  // continue independently of the temporary ray from a caster's hand.
+  for(const [j,{x,y,z}] of temple.lights.entries()){
+    bolts.line([[0,12,0],[x*.22,9.2,z*.22],[x*.58-z*.065,7.6,z*.58+x*.065],
+      [x*.88,6.5,z*.88],[x*.98,5.25,z*.98],[x,y,z]],.14,j*1.6,64);
+  }
+  const discharge=bolts.finish(9);
   const rays=temple.lights.map(()=>pillar(fx,c,[49,41,58,63,52][i]));
   const seal=runes(fx,7.6,4.51,c,32),wave=runes(fx,10,.29,c,48);
   const guard=protectiveVeil(fx,i,c);
@@ -84,7 +86,7 @@ export function openDepths(w,i){
   root.add(bounce);
   const items=[
     {type:'leave_home',label:'Trở về Thánh Địa',pos:vec(...plan.entry[0]),radius:5},
-    {type:'heart',label:'Bắn tia phép · Kích hoạt '+elements[i]+' Thạch',pos:vec(0,0,0),radius:12.6},
+    {type:'heart',label:'Bổ sung phép cho '+elements[i]+' Thạch',pos:vec(0,0,0),radius:12.6},
     {type:'relay',label:west+' · Chuyển '+reserve+'% sang Thánh Đô',pos:vec(...plan.relay.at(-1)),radius:7.8},
     {type:'summon',label:east+' · Gọi '+beastName,pos:vec(...plan.summon.at(-1)),radius:7.8},
     {type:'watch',label:'Cảm nhận nhịp thở · '+beastName,pos:beast.root.position.clone(),radius:i===4?15:11}
@@ -203,7 +205,7 @@ export function openDepths(w,i){
         ward.begin();
         arm.localToWorld(u.contact.value.fromArray(arm.userData.grip)).sub(gem.position).normalize();
         soundEngine.playSleepChime();
-        w._showToast('Mạch '+elements[i]+' đã nối lại · Năng lượng đang lan khắp vương quốc');
+        w._showToast('Mạch '+elements[i]+' mạnh lên · Năng lượng đang lan khắp vương quốc');
         w._saveProgress();
       }
       if(!approached&&range<23){
@@ -212,14 +214,13 @@ export function openDepths(w,i){
       }
       if(clock>=nextHUD||event){hud.refresh(v,simulation);nextHUD=clock+.16;}
       grid.update(dt);
-      const active=v.network.active(i)&&!v.recharge;
-      const p=active?v.output:0;
+      const active=v.network.active(i);
+      const p=v.output;
       const reacting=v.state===4||invocation>0||v.casting>0;
       temple.update(t,dt,p,pulse);
       beast.update(t,dt,v,pos);
       light.update(fx);
-      gem.material=active?lit:dormant;
-      if(active)gem.rotation.y+=dt*(.082+.09*p+.54*pulse);
+      gem.rotation.y+=dt*(.052+.12*p+.54*pulse);
       u.spin.value=gem.rotation.y;
       u.charge.value=p;
       u.shine.value=pulse;
@@ -257,7 +258,6 @@ export function openDepths(w,i){
     dispose(){
       w.wardView.stop();
       hud.panel.remove();
-      (gem.material===lit?dormant:lit).dispose();
       light.dispose();
       scene.background=saved.back;
       scene.environmentIntensity=saved.env;

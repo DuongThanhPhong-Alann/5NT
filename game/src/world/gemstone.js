@@ -15,8 +15,8 @@ const cuts=[
 ];
 const bodyTints=[0xffef0d,0x06bf64,0x094bec,0xe0082e,0xff8205,0xdcefff];
 
-export function cutGem(i){
-  const [sides,w,h,depth,profile]=cuts[i], points=[];
+export function cutGem(i,cut=cuts[i]){
+  const [sides,w,h,depth,profile]=cut, points=[];
   for(const [j,[y,r,offset]] of profile.entries()){
     for(let k=0;k<sides;k++){
       const a=tau*(k+offset)/sides;
@@ -66,23 +66,32 @@ export function facetMap(planes,res=128){
 // One local reflection probe for the static architecture. The moving sun,
 // sky colour, facets and interior radiance are evaluated every frame.
 export function sanctuaryLight(game,origin=vec(0,16,centerZ)) {
-  const target = new T.WebGLCubeRenderTarget(game.isPhone?96:192,{
+  const light=reflectionProbe(origin,game.isPhone?96:192,5400);
+  return {...light,update(root){
+    light.update(game,root,Math.hypot(game.playerPos.x-origin.x,game.playerPos.z-origin.z)<=185);
+  }};
+}
+
+export function reflectionProbe(origin,resolution,far){
+  const target = new T.WebGLCubeRenderTarget(resolution,{
     generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   });
-  const probe=new T.CubeCamera(.35,5400,target);
+  const probe=new T.CubeCamera(.35,far,target);
   probe.position.copy(origin);
   const u={
     palace:{value:target.texture},
     sun:{value:vec()}, lightTint:{value:new T.Color()},
-    zenith:game.skyMat.uniforms.uZenith, horizon:game.skyMat.uniforms.uHorizon,
+    zenith:{value:new T.Color()}, horizon:{value:new T.Color()},
     tones:{value:ritualColors.map(c=>new T.Color(c))}
   };
   let captured=false;
-  return {u, dispose:()=>target.dispose(), update(root){
+  return {u, dispose:()=>target.dispose(), update(game,root,near=true){
     const s=game.sunLight;
     u.sun.value.subVectors(s.position,s.target.position).normalize();
     u.lightTint.value.copy(s.color).multiplyScalar(s.intensity);
-    if(captured||Math.hypot(game.playerPos.x-origin.x,game.playerPos.z-origin.z)>185)return;
+    u.zenith.value.copy(game.skyMat.uniforms.uZenith.value);
+    u.horizon.value.copy(game.skyMat.uniforms.uHorizon.value);
+    if(captured||!near)return;
     const shadows=game.renderer.shadowMap, auto=shadows.autoUpdate;
     // Exclude all reflective meshes, including their own source texture.
     const visible=root.visible;
@@ -156,6 +165,9 @@ float exitFacet(vec3 ro,vec3 rd,out vec3 n){
 // Segment-to-core distance, touched by narrow internal veils and inclusions.
 // Depth is measured along the refracted path, not across screen coordinates.
 vec3 volume(vec3 ro,vec3 rd,float len){
+  #ifdef UMBRA_GEM
+    if(charge<=0.)return vec3(0.);
+  #endif
   vec3 p=ro+rd*clamp(-dot(ro,rd),0.,len);
   p/=size.x;
   float r=length(p*vec3(1.,.77,1.));
@@ -164,6 +176,13 @@ vec3 volume(vec3 ro,vec3 rd,float len){
   float vein=sin(3.*a+5.*p.y+1.2*sin(p.y*8.+clock)-clock);
   float f=exp(-r*7.)*(.06+charge*.63+shine*1.5+flare*4.);
   vec3 v=c*f*(.85+.15*cos(clock*2.3));
+  #ifdef UMBRA_GEM
+    // Light scatters along a few thin mineral layers inside the crystal.
+    float band=dot(p,vec3(.37,.81,-.48))+.046*sin(p.z*11.+p.x*6.);
+    float silk=pow(abs(sin(band*16.+sin(p.x*13.))),36.);
+    float heart=exp(-3.6*r)*(.87+.13*cos(2.9*clock+6.*p.y));
+    v+=charge*(c+.09)*(heart*(1.54+2.2*shine)+.19*silk*exp(-2.*r));
+  #endif
   float seam=sin(a*8.+p.y*2.+clock*.5);
   if(mineral==1) seam=abs(sin(a*3.+sin(p.y*5.+clock*.6)))-.51*abs(sin(10.*p.y+clock));
   if(mineral==2) seam=sin(p.y*19.+sin(a*3.+clock)*2.-clock*2.);
@@ -206,6 +225,17 @@ void main(){
     vec3 outward;
     float len=exitFacet(P,D,outward);
     inside+=path*volume(P,D,len);
+    #ifdef UMBRA_GEM
+      // Uneven growth bands in the path of the refracted light. They
+      // change absorption and scatter a little of the courtyard reflection.
+      vec3 q=(P+D*(.37*len))/size.x;
+      float layer=dot(q,vec3(.68,.74,-.27))+.07*sin(7.*q.z+2.*q.x)+.014*sin(21.*q.x+12.*q.y);
+      float silk=exp(-abs(layer-.13)*49.)+.47*exp(-abs(layer+.51)*38.);
+      float mist=smoothstep(.04,.65,.5+.24*sin(9.*layer)+.19*cos(16.*layer+q.z*4.));
+      vec3 glint=radiance(reflect(D,normalize(vec3(.68,.74,-.27))));
+      inside+=path*(tint+.12)*min(glint,vec3(.55))*(.28*mist+.88*silk);
+      path*=1.-.21*mist;
+    #endif
     path*=exp(-extinction*len/size.x);
     P+=D*len;
     vec3 outside=refract(D,-outward,ior);
@@ -222,6 +252,13 @@ void main(){
   inside+=path*radiance(D)*.67;
   vec3 reflection=radiance(reflect(I,n));
   vec3 color=mix(inside,reflection,fresnel);
+  #ifdef UMBRA_GEM
+    // Keep the pavilion dark around the lit core. The polished table can
+    // still catch the surrounding towers when the magic is completely off.
+    float key=abs(dot(n,normalize(vec3(.34,.6,.87))));
+    color+=tint*(.11+.10*charge)*(.22+key);
+    color+=mix(vec3(.72,.83,1.),tint,.36)*fresnel*(.09+.38*key);
+  #endif
   // Preserve the yellow/orange distinction under warm skies and dark water.
   if(mineral==0||mineral==4){
     float value=max(color.r,max(color.g,color.b));
@@ -245,21 +282,27 @@ void main(){
     float ring=length(normalize(world(entry))-contact)-shock*2.3;
     color+=(activeColor+vec3(.46))*exp(-abs(ring)*29.)*2.7*(1.-shock);
   }
+  #ifdef UMBRA_GEM
+    // Roll off coloured specular peaks on the unlit facets.
+    float peak=max(color.r,max(color.g,color.b));
+    color/=1.+(1.-charge)*1.6*max(0.,peak-.26);
+  #endif
   gl_FragColor=vec4(color,whiteStone?.94:.977);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
-export function gemstone(root,i,lighting){
-  const whiteStone=i===5;
-  const {geometry,planes,w,h}=cutGem(i);
-  const u={...lighting.u,mineral:{value:i},facets:{value:facetMap(planes)},size:{value:new T.Vector2(w,h)},
-    tint:{value:new T.Color(bodyTints[i])},activeColor:{value:new T.Color(ritualColors[i]??0xffdf9b)},
-    ior:{value:[1.68,1.58,1.76,1.77,1.54,1.81][i]},whiteStone:{value:whiteStone},
-    contact:{value:vec()},spin:{value:0},clock:{value:0},charge:{value:1},
+export function gemstone(root,i,lighting,shadow=null){
+  const whiteStone=!shadow&&i===5;
+  const {geometry,planes,w,h}=cutGem(i,shadow?.cut);
+  const u={...lighting.u,mineral:{value:shadow?-1:i},facets:{value:facetMap(planes)},size:{value:new T.Vector2(w,h)},
+    tint:{value:new T.Color(shadow?.tint??bodyTints[i])},activeColor:{value:new T.Color(shadow?.light??ritualColors[i]??0xffdf9b)},
+    ior:{value:shadow?.ior??[1.68,1.58,1.76,1.77,1.54,1.81][i]},whiteStone:{value:whiteStone},
+    contact:{value:vec()},spin:{value:0},clock:{value:0},charge:{value:shadow?0:1},
     shine:{value:0},shock:{value:0},absorb:{value:0},flare:{value:0}};
-  const gem=mesh(root,geometry,new T.ShaderMaterial({uniforms:u,vertexShader,fragmentShader,transparent:true}));
-  gem.name=whiteStone?'Bạch Nguyên Thạch':'Ngũ Hành Thạch '+(i+1);
+  const gem=mesh(root,geometry,new T.ShaderMaterial({uniforms:u,vertexShader,fragmentShader,
+    defines:shadow?{UMBRA_GEM:1}:{},transparent:true}));
+  gem.name=shadow?.name??(whiteStone?'Bạch Nguyên Thạch':'Ngũ Hành Thạch '+(i+1));
   geometry.addEventListener('dispose',()=>u.facets.value.dispose());
   gem.renderOrder=1;
   return {gem,u};

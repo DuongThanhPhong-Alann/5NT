@@ -48,6 +48,10 @@ export function circuit(root,color){
   function line(points,r=.14,offset=0,segments=32){
     const path=new T.CatmullRomCurve3(points.map(p=>vec(...p)));
     const g=new T.TubeGeometry(path,segments,r,6,false);
+    // Wide channels wrap solid lava and water meshes. Keep their skin above
+    // the rock even when the thin branches narrow to a trickle.
+    const radii=new Float32Array(g.attributes.position.count).fill(Math.min(.14,r));
+    g.setAttribute('taper',new T.BufferAttribute(radii,1));
     const length=path.getLength();
     const uv=g.attributes.uv;
     for(let j=0;j<uv.count;j++)uv.setX(j,offset+uv.getX(j)*length);
@@ -58,19 +62,28 @@ export function circuit(root,color){
     const u={tint:{value:new T.Color(color)},phase:{value:0},energy:{value:1},period:{value:period},pulse:{value:0}};
     const m=mesh(root,mergeGeometries(parts),new T.ShaderMaterial({
       uniforms:u,transparent:true,depthWrite:false,vertexShader:`
-      varying float dist;
+      attribute float taper;
+      uniform float energy,pulse;
+      varying float dist,core;
       void main(){
         dist=uv.x;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        float width=.72+.45*energy+.27*pulse;
+        vec4 pos=modelViewMatrix*vec4(position+normal*taper*(width-1.),1.);
+        core=abs(dot(normalize(normalMatrix*normal),normalize(-pos.xyz)));
+        gl_Position=projectionMatrix*pos;
       }`, fragmentShader:`
       uniform vec3 tint;uniform float phase,energy,period,pulse;
-      varying float dist;
+      varying float dist,core;
       void main(){
         float f=fract(dist/period-phase);
         float flow=exp(-8.*(1.-f))+exp(-155.*f);
         float spark=pow(.5+.5*sin(48.*f),12.);
         float front=flow*(1.+.35*spark)+pulse*.4;
-        gl_FragColor=vec4(tint*(.37+front*2.3)+vec3(.47)*pow(front,3.),(.23+.85*energy)*(.65+front));
+        float filament=pow(core,5.);
+        vec3 light=tint*(.55+.36*energy+front*2.3)+vec3(.68)*pow(front,3.);
+        light+=vec3(.12+.24*energy)*filament*(.42+front);
+        float opacity=(.46+.54*energy)*(.27+.63*core+front);
+        gl_FragColor=vec4(light,opacity);
         #include <colorspace_fragment>
       }`
     }));
@@ -82,7 +95,6 @@ export function circuit(root,color){
       u.phase.value=time;
       u.energy.value=power;
       u.pulse.value=pulse;
-      m.visible=power>.005||pulse>0;
     };
   }
   return {line,finish};

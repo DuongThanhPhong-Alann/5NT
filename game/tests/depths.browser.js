@@ -2,8 +2,9 @@
 import {validSave} from '../src/progress/schema.js';
 import {realms} from '../src/world/depths/energy.js';
 import {FLIGHT_LIMIT} from '../src/world/realmLayout.js';
-import {ritualTime,ritualScene} from '../src/world/altar.js';
+import {ritualTime,ritualScene,depthShot} from '../src/world/altar.js';
 import {wardTime} from '../src/world/depths/ward.js';
+import {checkEclipse} from './eclipse.browser.js';
 const check=(ok,message)=>{if(!ok)throw Error(message);};
 async function arrive(g,id,spot){
   g.travelToRegion(id,spot);
@@ -38,6 +39,40 @@ function approach(path){
   const f=5/Math.hypot(x-u,z-v);
   return [...path.slice(0,-1),[x+(u-x)*f,y,z+(v-z)*f]];
 }
+function checkAltarLinks(root,age,index,hearts,camera){
+  const gate=root.getObjectByName('altar-depths');
+  const core=root.getObjectByName('Bạch Nguyên Thạch');
+  if(age<ritualTime.finale||age>=ritualTime.depthEnd){
+    check(!gate,'Underground shot leaked at '+age);
+    return;
+  }
+  check(gate&&core.material.uniforms.absorb.value===0&&core.material.uniforms.flare.value===0,'White stone charged early');
+  camera.updateMatrixWorld();
+  for(let i=0;i<5;i++){
+    const {launch,arrival,hold}=depthShot(index,i);
+    const stone=root.getObjectByName('Ngũ Hành Thạch '+(i+1));
+    const heart=gate.getObjectByName('depth-heart-'+i);
+    const ray=gate.getObjectByName('depth-stream-'+i);
+    check(!root.getObjectByName('stone-conduit-'+i).visible,'Mixed stages '+i);
+    check(heart.material.uniforms.charge.value===hearts.flow(i),'Wrong heart current '+i);
+    check(ray.visible===(age>launch&&age<hold+.27),'Underground beam timing '+age+' '+i);
+    if(!ray.visible)continue;
+    const u=ray.material.uniforms;
+    check(u.element.value===i&&u.strength.value>0,'Wrong or missing element '+i);
+    check(u.front.value>0&&(u.front.value===1)===(age>=arrival),'Underground contact '+age);
+    const origin=ray.parent.localToWorld(u.source.value.clone());
+    const target=ray.parent.localToWorld(u.sink.value.clone());
+    check(origin.y<0&&origin.distanceTo(heart.getWorldPosition(origin.clone()))<.0001,'Heart origin '+i);
+    check(target.distanceTo(stone.getWorldPosition(target.clone()))<.0001,'Wrong receiving stone '+i);
+    if(age>=arrival){
+      for(const point of [origin,target]){
+        const p=point.project(camera);
+        check(Math.abs(p.x)<1&&Math.abs(p.y)<1&&p.z<1,'Pair outside frame '+age+' '+i);
+      }
+    }
+  }
+}
+
 export async function checkDepths(g){
   const d=g.defense.sim, results=[];
   for(const [i,[id]] of realms.entries()){
@@ -58,12 +93,18 @@ export async function checkDepths(g){
     check(room?.depths&&room.v.i===i,'Interior '+id);
     check(room.root.getObjectsByProperty('name','Ngũ Hành Thạch '+(i+1)).length===1,'Single heart '+id);
     check(!room.root.getObjectByName('Bạch Nguyên Thạch'),'White stone outside capital '+id);
-    check(!k.root.visible&&room.root.getObjectByName('temple-circuit'),'Temple circuit '+id);
+    const circuits=room.root.getObjectsByProperty('name','temple-circuit');
+    const stone=room.gem.material.uniforms;
+    const flowing=()=>stone.charge.value>0&&circuits.every(m=>m.visible&&m.material.uniforms.energy.value===stone.charge.value);
+    check(!k.root.visible&&circuits.length===2,'Temple circuit '+id);
     let elapsed=0;
     const advance=seconds=>{
       for(let k=0;k<seconds*20;k++)room.update(elapsed+=.05,.05);
     };
     advance(.15);
+    const low=stone.charge.value;
+    check(flowing()&&low<.5&&!shield.visible,'Passive current '+id);
+    const initial=circuits.map(m=>m.material.uniforms.phase.value);
     check(room.v.state===0,'Sleep '+id);
     const [entry,left,right]=room.paths,west=approach(left),east=approach(right);
     check(g._outsideInterior(60,-60)===(id==='thuy'||id==='hoa'),'Bridge boundary '+id);
@@ -71,7 +112,10 @@ export async function checkDepths(g){
     follow(g,west);
     d.altar.hearts.levels[i]=100;
     for(let j=0;j<4;j++)use(g,'relay');
+    advance(.1);
+    check(room.v.power===0&&flowing(),'Empty reserve interrupted current '+id);
     advance(3);
+    check(flowing()&&stone.charge.value<low&&circuits.every((m,j)=>m.material.uniforms.phase.value>initial[j]),'Depleted current '+id);
     check(room.v.state===4,'Protect '+id);
     g.renderer.render(g.scene,g.camera);
     check(g.renderer.info.programs.every(p=>p.diagnostics?.runnable!==false),'Shader '+id);
@@ -89,7 +133,7 @@ export async function checkDepths(g){
     const arm=g.playerRig.leftArm,hand=arm.localToWorld(g.playerPos.clone().fromArray(arm.userData.grip));
     check(beam.visible&&u.front.value>0&&u.front.value<1,'Travelling beam '+id);
     check(u.source.value.distanceTo(hand)<.0001&&u.sink.value.equals(room.gem.position),'From hand to stone '+id);
-    check(!k.ward.running&&!shield.visible&&room.gem.material.isMeshStandardMaterial,'Premature activation '+id);
+    check(!k.ward.running&&!shield.visible&&flowing()&&stone.charge.value<low&&stone.shine.value===0,'Premature activation '+id);
     advance(.8);
     check(u.front.value===1&&beam.visible&&room.gem.material.uniforms.shine.value>0,'Contact '+id);
     check(g.progress.current.awakened&(1<<i),'Saved activation '+id);
@@ -107,13 +151,14 @@ export async function checkDepths(g){
     advance(4);
     g.wardView.render();
     check(g.wardView.panel.hidden&&shield.material.uniforms.front.value===1,'Ward closed '+id);
-    check(room.v.power===1&&room.v.output>.95,'Restore '+id);
+    check(room.v.power===1&&room.v.output>.95&&flowing(),'Restore '+id);
     check(g.progress.current.hearts[i]===100&&validSave(g.progress.current),'Save '+id);
     check(Math.abs(g.progress.current.position[0]-p.x)<.01,'Interior saved as outside '+id);
     document.querySelector('.depth-status .altar-cast').click();
     advance(1);
     const leader=room.root.children.find(n=>n.userData.sovereign);
     const sleeve=leader.getObjectByName('left-arm');
+    check(flowing()&&stone.charge.value>.95,'Second cast interrupted current '+id);
     check(leader.visible&&beam.visible&&sleeve.localToWorld(hand.fromArray(sleeve.userData.grip)).distanceTo(u.source.value)<.0001,'Royal hand '+id);
     advance(1);
     check(beam.visible&&u.front.value===1&&k.ward.running,'Royal contact '+id);
@@ -139,28 +184,7 @@ export async function checkDepths(g){
     check(!g.scene.getObjectByName('temple-circuit'),'Circuit after exit '+id);
     results.push([id,room.beast.count,Math.round(max.x)]);
   }
-  await arrive(g,'umbra','shadow');
-  const {root,shadow,ward}=g.activeKingdom;
-  check(g.nearestInteractable===shadow.item&&!root.getObjectByName('Bạch Nguyên Thạch'),'Eclipse landing');
-  const oldHearts=d.altar.hearts.snapshot(),oldStones=d.altar.snapshot();
-  const step=n=>{
-    for(let j=0;j<n*20;j++)shadow.update(g,j*.05,.05);
-  };
-  g._updatePlayer(.05,0);
-  use(g,'umbra');
-  step(1);
-  const rays=root.getObjectsByProperty('name','weapon-stream-5');
-  check(rays.length===3&&rays.every(r=>r.visible&&r.material.uniforms.front.value<1),'Dark beams');
-  check(!ward.running,'Eclipse activated early');
-  step(.85);
-  check(ward.running&&g.progress.current.umbraWard&&root.getObjectByName('eclipse-channels').visible,'Dark stones');
-  g.wardView.render();
-  step(7);
-  g.wardView.render();
-  check(ward.shield.visible&&root.getObjectByName('ward-links').visible,'Dark ward');
-  step(4);
-  check(!ward.running&&ward.shield.visible&&!shadow.casting,'Eclipse finished');
-  check(d.altar.hearts.snapshot().join()===oldHearts.join()&&d.altar.snapshot().join()===oldStones.join(),'Dark isolation');
+  await checkEclipse(g);
   await arrive(g,'capital','mandala');
   for(let i=0;i<5;i++){
     await arrive(g,'capital','stone-'+i);
@@ -174,6 +198,7 @@ export async function checkDepths(g){
         g.defense.camera(.05);
         const age=d.altar.ritual?.age??-1;
         const scene=ritualScene(age);
+        checkAltarLinks(party.parent,age,i,d.altar.hearts,g.camera);
         check(party.children.length===(scene?1:0),'Caster count '+age);
         if(scene){
           check(party.children[0].name==='casting-'+scene.index,'Element order '+age);

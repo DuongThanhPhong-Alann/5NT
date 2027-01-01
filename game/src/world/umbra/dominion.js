@@ -32,7 +32,7 @@ export function buildDominion(progress,low=false){
  for(const d of wards)buildWard(k,d);
  airways(k);populate(k);
  castleSentries(k,wards);
- k.shadow=eclipse(k,wards[5]);
+ k.shadow=k.ward=eclipse(k);
  const origin=wards[0],v=origin.point(-10,153);
  k.use(v,'Quay về Thánh Đô',origin,'return');
  k.stop(v,'Cổng về Thánh Đô',origin);

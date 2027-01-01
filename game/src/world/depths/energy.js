@@ -14,12 +14,17 @@ export const castingTime=Object.freeze({launch:.38,arrival:1.4,hold:2.14,end:4})
 export class HeartNetwork {
   constructor(saved) {
     this.levels=saved?.slice()??realms.map(()=>100);
-    // Stored energy is also used by the capital. A full reserve alone cannot
-    // awaken a local stone, including on saves predating the ward ritual.
+    // Even a depleted heart circulates a small current underground. The
+    // awakening bits record which territorial wards have been powered.
     this.awakened=0;
   }
   active(i) {
     return !!(this.awakened & (1<<i)) && this.levels[i]>0;
+  }
+  // The same underground current is visible in the hall and at the altar.
+  // It never spends or creates reserves, even when the heart is depleted.
+  flow(i) {
+    return .16+this.levels[i]/100*(this.active(i) ? .84 : .16);
   }
   load(i,amount) {
     this.levels[i]=Math.max(0,this.levels[i]-amount);
@@ -51,9 +56,10 @@ export class Vigil {
     this.alert=0;
     this.casting=0;
     this.recharge=false;
-    this.output=this.power;
+    this.output=this.flow;
   }
   get power(){return this.network.levels[this.i]/100;}
+  get flow(){return this.network.flow(this.i);}
   start(){
     if(this.casting>0)return false;
     this.casting=castingTime.end;
@@ -84,7 +90,7 @@ export class Vigil {
       near<18||this.power<.55?2:near<40||this.power<.8?1:0;
     this.wake+=([0,.24,.59,1,.88][this.state]-this.wake)*(1-Math.exp(-dt*1.8));
     this.reaction+=(this.wake-this.reaction)*(1-Math.exp(-dt*2.8));
-    this.output+=(this.power-this.output)*(1-Math.exp(-dt*1.25));
+    this.output+=(this.flow-this.output)*(1-Math.exp(-dt*1.25));
     // Stabilise a nearly empty source, keeping full restoration a player action.
     if(!this.recharge && this.state===4 && this.power<.2)
       this.network.levels[this.i]=Math.min(20,this.network.levels[this.i]+dt*1.5);

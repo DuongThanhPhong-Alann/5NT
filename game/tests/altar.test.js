@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Altar, centerZ, vertices, ritualTime, sector, waveAge, ritualScene, stoneAge, ritualColors, ritualNames } from '../src/world/altar.js';
+import { Altar, centerZ, vertices, ritualTime, sector, waveAge, ritualScene, stoneAge, ritualColors, ritualNames, depthShot } from '../src/world/altar.js';
 import { Defense, SHIELD } from '../src/world/defense.js';
 import { lotusGeometry, crownHeight } from '../src/world/lotus.js';
 import { cutGem, facetMap } from '../src/world/gemstone.js';
+import { shadowCuts } from '../src/world/umbra/eclipsePillars.js';
 
 test('Five sequential castings always follow the same order and precede convergence',()=>{
   const {circle,weapon,summon,ready,launch,arrival,hold,vanish,sceneLength,finale,flow,collect,burst,dome,end}=ritualTime;
@@ -44,6 +45,28 @@ test('Five sequential castings always follow the same order and precede converge
     assert.equal(a.ritual,null);
     assert.equal(a.levels[index],100);
     assert.equal(a.levels.filter(n=>n===8).length,4);
+  }
+});
+
+test('All five hearts reach their own stone between the last cast and white convergence',()=>{
+  const {finale,wide,lastHit,depthHold,depthEnd,flow,collect,burst}=ritualTime;
+  for(const [index,v] of vertices.entries()){
+    const a=new Altar([2,3,4,5,6],[0,15,40,75,100]);
+    const cues=vertices.map((_,i)=>depthShot(index,i));
+    const lead=cues[index];
+    assert.ok(finale<lead.launch&&lead.launch<lead.arrival&&lead.arrival<wide);
+    assert.equal(cues.filter(c=>c.launch===wide&&c.arrival===lastHit).length,4);
+    assert.ok(cues.every(c=>c.launch<c.arrival&&c.arrival<=lastHit&&c.hold===depthHold));
+    assert.ok(lastHit<depthHold&&depthHold<depthEnd&&depthEnd<flow&&flow<collect&&collect<burst);
+    const p={x:v.x,y:1.5,z:centerZ+v.z};
+    a.begin(index);
+    for(const age of [lead.launch,lead.arrival,wide,lastHit,depthHold,depthEnd,flow,collect]){
+      assert.equal(a.tick(age-a.ritual.age,p),undefined);
+      assert.ok(vertices.every((_,i)=>stoneAge(age,i)>0));
+      assert.deepEqual(a.snapshot(),[2,3,4,5,6]);
+      assert.deepEqual(a.hearts.snapshot(),[0,15,40,75,100]);
+      assert.equal(a.hearts.awakened,0);
+    }
   }
 });
 
@@ -120,10 +143,10 @@ test('Breaking contact cancels casting, leaving after contact preserves the ritu
   assert.equal(new Altar(save).fortified,true);
 });
 
-test('Six different faceted hulls supply finite interior ray intersections',()=>{
+for(const [name,cuts] of [['capital',[]],['umbra',shadowCuts]])test(name+' · six distinct faceted hulls supply finite interior ray intersections',()=>{
   const shapes=new Set();
   for(let i=0;i<6;i++){
-    const {geometry,planes,w,h}=cutGem(i);
+    const {geometry,planes,w,h}=cutGem(i,cuts[i]);
     assert.ok(planes.length>45);
     assert.ok(planes.every(p=>p.w>0));
     const tex=facetMap(planes,32);

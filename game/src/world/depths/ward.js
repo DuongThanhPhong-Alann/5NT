@@ -81,7 +81,7 @@ export function wardSurface(radius,belt){
   return geo;
 }
 
-function canopy(k,i,tint,radius,belt){
+export function canopy(k,i,tint,radius,belt){
   const dark=i===5;
   const u={tint:{value:new T.Color(tint)},clock:{value:0},front:{value:0},strength:{value:0},flare:{value:0}};
   const shield=mesh(k.root,wardSurface(radius,belt),new T.ShaderMaterial({
@@ -137,7 +137,7 @@ function canopy(k,i,tint,radius,belt){
 
 // A veil of night mist obscures the edge of the terrain tiles only in the
 // aerial shot. Reconstruct the ground ray so the horizon follows the camera.
-function skyVeil(root,radius,tint){
+export function skyVeil(root,radius,tint){
   const plane=mesh(root,new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms:{radius:{value:radius},tint:{value:new T.Color(tint)}},
     transparent:true,depthWrite:false,depthTest:false,

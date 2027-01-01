@@ -15,11 +15,20 @@ export const ritualNames = elements;
 // The first group of cues repeats within each hero's scene. Only the last
 // group uses the global clock, after all five stones have received their shot.
 const sceneLength=6.6, finale=sceneLength*ritualNames.length;
+// The chosen pair is shown at arm's length. The other four fire together
+// once the whole altar is in frame. All five stay linked until the last hit.
+const depthFlight=1.62, wide=finale+4.72, lastHit=wide+depthFlight;
+const depthHold=lastHit+1.12, depthEnd=depthHold+1.06;
+const firstPair=Object.freeze({launch:finale+1.22,arrival:finale+1.22+depthFlight,hold:depthHold});
+const otherPairs=Object.freeze({launch:wide,arrival:lastHit,hold:depthHold});
+export const depthShot=(selected,i)=>i===selected?firstPair:otherPairs;
+export const depthRadius=90;
 export const ritualTime=Object.freeze({
   contact:1.1, circle:.42, weapon:1.36, summon:2.21, ready:3.58,
   launch:4.28, arrival:4.96, hold:5.68, vanish:6.35, sceneLength,
-  finale, flow:finale+.48, collect:finale+2.35, burst:finale+4.12,
-  dome:finale+6.2, end:finale+11.3
+  finale, wide, lastHit, depthHold, depthEnd,
+  flow:depthEnd+.48, collect:depthEnd+2.35, burst:depthEnd+4.12,
+  dome:depthEnd+6.2, end:depthEnd+11.3
 });
 // The receiving stones lie at radius 53. Every caster stands beyond them.
 export const stationDistance=67.7;

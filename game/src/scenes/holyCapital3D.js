@@ -1848,8 +1848,8 @@ export class HolyCapital3DScene {
       this.camPitch = point.fly ? .24 : this.currentRegion === 'thuy' && point.y < 0 ? -.18 : -.085;
       this.camDist=point.fly?14:8;
       if(point===this.activeKingdom.shadow?.waypoint){
-        this.camDist=14;
-        this.camPitch=.34;
+        this.camDist=22;
+        this.camPitch=.11;
       }
       if(point.label.startsWith('Thánh Địa ')){this.camDist=14;this.camPitch=.16;}
       this.playerFacing=point.yaw+Math.PI;
@@ -2079,7 +2079,7 @@ export class HolyCapital3DScene {
       </div>
       <div class="wm-quick-strip wm-local">
         <strong>Địa Tâm Ngũ Hành · Vào chính điện, đến gần đá rồi nhấn E hoặc chạm để truyền phép</strong>
-        ${realms.map(([id,title],i)=>`<button class="wm-quick-btn" data-quick-region="${id}" data-quick-spot="depths">${title} · ${this.defense.sim.altar.hearts.active(i)?'✧ Kết giới '+Math.floor(this.defense.sim.altar.hearts.levels[i])+'%':'Chưa kích hoạt'}</button>`).join('')}
+        ${realms.map(([id,title],i)=>`<button class="wm-quick-btn" data-quick-region="${id}" data-quick-spot="depths">${title} · ${this.defense.sim.altar.hearts.active(i)?'✧ Kết giới '+Math.floor(this.defense.sim.altar.hearts.levels[i])+'%':'Địa mạch yếu · Chưa dựng kết giới'}</button>`).join('')}
       </div>
       <div class="wm-quick-strip wm-local">
         <strong>Vương quốc Hắc Ám · Hắc Nguyệt Thành</strong>
@@ -4492,6 +4492,10 @@ export class HolyCapital3DScene {
     }
     if(this.activeKingdom && !this.isSwimming) lookTarget.y+=THREE.MathUtils.smoothstep(-this.camPitch,0,.14)*1.16;
     if (this.activeKingdom?.sanctuaryPos?.distanceToSquared(this.playerPos)<950) lookTarget.y+=3.2;
+    if(this.activeKingdom?.shadow&&!this.interior&&!this.isFlying){
+      const dist=this.activeKingdom.shadow.item.pos.distanceTo(this.playerPos);
+      lookTarget.y+=Math.min(2.32,this.camDist*.19)*(1-THREE.MathUtils.smoothstep(dist,10,23));
+    }
     const court=this.currentCourt;
     if(court&&!this.interior&&!this.isFlying&&court.near(this.playerPos)){
       const seat=court.root.getWorldPosition(new THREE.Vector3());
@@ -4701,7 +4705,7 @@ export class HolyCapital3DScene {
     this.nearestInteractable = best;
     if (best?.type==='sanctum' && this.defense.sim.altar.ritual ||
         best?.type==='heart'&&(this.interior?.v?.casting||this.activeKingdom.ward.running) ||
-        best?.what==='eclipse'&&(this.activeKingdom.shadow.casting||this.activeKingdom.ward.running)) {
+        best?.what==='eclipse'&&this.activeKingdom.shadow.running) {
       this.interactPromptEl.classList.add('hidden');
       return;
     }

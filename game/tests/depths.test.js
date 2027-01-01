@@ -7,6 +7,34 @@ import {HeartNetwork,Vigil,realms} from '../src/world/depths/energy.js';
 import {Defense} from '../src/world/defense.js';
 import {validSave} from '../src/progress/schema.js';
 
+test('A continuous underground current scales with reserves and only surges on contact',()=>{
+  const network=new HeartNetwork();
+  const vigil=new Vigil(0,network);
+  const low=vigil.output;
+  assert.ok(low>0&&low<.5);
+  network.load(0,100);
+  const empty=new Vigil(0,network);
+  assert.ok(empty.output>0&&empty.output<low);
+  assert.equal(network.active(0),false);
+  assert.ok(empty.start());
+  empty.tick(1,9,9);
+  assert.ok(empty.output>0&&empty.output<low);
+  assert.equal(empty.tick(.1,20,20),'cancel');
+  assert.equal(network.levels[0],0);
+  assert.ok(empty.output>0);
+  empty.start();
+  assert.equal(empty.tick(1.45,9,9,0,true),'restore');
+  assert.ok(empty.output>low);
+  empty.tick(4,9,9);
+  assert.ok(empty.output>.98);
+  network.load(0,50);
+  const half=new Vigil(0,network);
+  assert.ok(half.output>low&&half.output<empty.output);
+  half.start();
+  half.tick(1,9,9);
+  assert.equal(half.output,half.flow);
+});
+
 test('Living shrine creatures turn their heads with the player, independently of the statues',()=>{
   const host=new Group();
   for(const [id] of [...origins,...shrines]){
