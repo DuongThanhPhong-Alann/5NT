@@ -16,7 +16,7 @@ export function upgradeSave(save) {
   return { ...save, version: 2, completed, stage: 0, replay: false };
 }
 const elements = ['kim','moc','thuy','hoa','tho'];
-const regions = ['capital', ...elements, 'umbra'];
+const regions = ['capital', ...elements, 'umbra', 'void'];
 const resources = ['rice','carrot','radish','potato','tomato','cucumber','pumpkin',
   'watermelon','strawberry','grape','apple','orange','peach','sunflower','lavender',
   'rose','tulip','fish','meat',...crafts.map(it=>it.id)];
@@ -42,6 +42,7 @@ export function validSave(data) {
       !Array.isArray(data.position) || data.position.length !== 3 || !data.position.every(Number.isFinite) ||
       typeof data.outfit !== 'string' || !/^[\w-]{0,80}$/.test(data.outfit)) return false;
   if(data.awakened!==undefined && !count(data.awakened,31))return false;
+  if(data.voidSeal!==undefined && typeof data.voidSeal!=='boolean')return false;
   if(data.umbraWard!==undefined && typeof data.umbraWard!=='boolean')return false;
   for (const levels of [data.stones,data.hearts]) {
     if (levels !== undefined && (!Array.isArray(levels) || levels.length !== 5 ||

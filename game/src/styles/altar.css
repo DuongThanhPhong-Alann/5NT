@@ -57,7 +57,25 @@
   background:color-mix(in srgb,var(--tone) 13%,transparent);
 }
 .altar-list em{flex:auto}
-.altar-list span{width:29px}
+.altar-list span{min-width:29px}
+.altar-list button:nth-child(n+6) b{margin-left:auto;color:var(--tone)}
+.altar-panel .altar-list button em[hidden]{display:none}
+.void-seal.overlook{
+  inset:auto auto 2vh 50%;transform:translateX(-50%);
+  width:min(304px,85vw);padding:8px 13px;
+  background:linear-gradient(170deg,#231638e8,#0f0a1bea);
+  border-color:#ceadf0a6
+}
+.void-seal .explore{display:none}
+.void-seal.overlook .explore{
+  display:block;padding:3px 10px;margin:auto;color:#f0dfff
+}
+.void-seal .explore:hover{text-decoration:underline;text-underline-offset:3px}
+.void-seal .altar-cast{
+  letter-spacing:.4px;padding:9px;
+  background:linear-gradient(#fff1d4,#e3bb8a);font-size:14px
+}
+#screen-world:has(.void-seal.overlook:not([hidden])) > :is(.hud-top-left,.hud-bottom-left,.hud-bottom-right,.world-toast,.mobile-joystick-zone){visibility:hidden}
 .altar-list b{width:36px;text-align:right;font-weight:500}
 .altar-list .depleted b{color:#ff9777}
 .altar-list .charged i{background:white}
@@ -78,7 +96,8 @@
 .altar-phase div{height:2px;margin-top:5px}
 @media(max-width:920px),(max-height:580px){
   .altar-panel{top:88px;width:194px;font-size:10px;padding:8px}
-  .altar-panel .altar-list{display:flex}
+  .altar-panel:not(.cinematic) .altar-list{display:grid;grid-template-columns:repeat(4,1fr)}
+  .altar-panel .altar-list button:nth-child(n+6) b{display:none}
   .altar-panel .altar-list button{flex-direction:column;gap:3px;text-align:center;padding:2px 0}
   .altar-panel .altar-list b{width:auto;text-align:center}
   .altar-list i{height:10px}
@@ -94,7 +113,7 @@
   visibility:hidden;
 }
 
-/* Only the five stone indicators and the current cast remain in the shot. */
+/* Only the eight stone indicators and the current cast remain in the shot. */
 #screen-world:has(.altar-panel.cinematic:not([hidden])) > :is(.hud-top-left,.hud-top-right,.hud-bottom-left,.hud-bottom-right,.world-toast,.interact-prompt,#room-indicator-badge,.mobile-joystick-zone){
   visibility:hidden;
 }

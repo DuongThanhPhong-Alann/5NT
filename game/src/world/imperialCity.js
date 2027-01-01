@@ -446,7 +446,7 @@ export function imperialCity(game) {
     b.finish();
   }
   return {
-    shell,
+    shell,matrix,
     update(dt, t, d, dest) {
       shell.update(dt, d);
       matrix.update(t, d,dt);

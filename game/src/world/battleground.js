@@ -1,9 +1,10 @@
 import { buildDetailedAnimeCharacter, copyResident } from './costume.js';
 import * as T from 'three';
 import { createRoomSignTexture } from '../graphics/animeShaders.js';
-import { sculpt, group, mesh, mist, glow, vec, white, gold, lapis, aqua, tau } from './celestialArt.js';
+import { sculpt, group, mesh, runes, mist, glow, vec, white, gold, lapis, aqua, tau } from './celestialArt.js';
 import { fronts, NEST, SHIELD, units } from './defense.js';
-import { beast, shrines } from './sacredBeasts.js';
+import { centerZ, ease, ritualColors, ritualTime } from './altar.js';
+import { beast, companions, shrines } from './sacredBeasts.js';
 
 const silver = 0xb9d3e6,
   ash = 0x392538;
@@ -445,8 +446,27 @@ export function battleground(game) {
 }
 
 export function awakening(city) {
-  const g = group(city),
-    b = shrines.map(([id, , , , , , c]) => beast(id, c, g, id === 'wind' ? 3 : 4));
+  const g=group(city), b=[];
+  g.name='Bát Thần Thú';
+  function addSpirit(i){
+    const actor=beast(companions[i][0],ritualColors[i],g,[5,4,3.83,4.3,5,4,3.3,4.2][i]);
+    const halo=mesh(g,new T.TorusGeometry(10,.12,6,80),glow(ritualColors[i],.91));
+    const script=runes(g,9,0,ritualColors[i],30);
+    halo.rotation.x=Math.PI/2;
+    const pedestal=mesh(g,new T.CircleGeometry(10,64),glow(ritualColors[i],.35));
+    pedestal.rotation.x=-Math.PI/2;
+    pedestal.material.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec2 plane;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\nplane=position.xy*.1;');
+      shader.fragmentShader='varying vec2 plane;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>',`
+          float r=length(plane);
+          diffuseColor.a*=.29+exp(-abs(r-.95)*31.)+exp(-abs(r-.66)*48.);
+          #include <opaque_fragment>`);
+    };
+    actor.root.traverse(m=>m.castShadow=false);
+    b.push({...actor,halo,script,pedestal});
+  }
   g.visible = false;
   const light = mesh(g, new T.SphereGeometry(16, 20, 16), glow(gold, 0.065), 0, 7);
   const spiral = group(g);
@@ -470,19 +490,33 @@ export function awakening(city) {
   }
   a.finish();
   return (game, d) => {
-    g.visible = !!(d.vision > 0 && !game.interior && game.currentRegion === 'capital');
+    const age=d.altar.ritual?.age??-1;
+    const {burst,dome}=ritualTime;
+    const ritual=age>=burst&&age<dome+1;
+    g.visible=(ritual||d.vision>0)&&!game.interior&&game.currentRegion==='capital';
     if (!g.visible) return;
-    const t = 7 - d.vision;
-    const p = game.playerPos;
-    g.position.set(p.x, Math.max(56, p.y + 34), p.z);
-    b[0].root.position.set(0, 1, 9);
-    b[1].root.position.set(-18 + Math.sin(t * 1.32) * 8, 18 + Math.sin(t * 2.83) * 3, -5);
-    b[2].root.position.set(18 + 6 * Math.cos(t * 1.63), 13 + Math.sin(t * 3), -3);
-    for (const actor of b) actor.animate(t, 1);
+    while(b.length<companions.length)addSpirit(b.length);
+    const t=ritual?age-burst:7-d.vision;
+    const p=game.playerPos;
+    if(ritual)g.position.set(0,88,centerZ);
+    else g.position.set(p.x,Math.max(56,p.y+34),p.z);
+    g.scale.setScalar(ease(0,.88,t)*(1-ease(ritual?dome-burst:6,ritual?dome-burst+1:7,t)));
+    b.forEach(({root,animate,halo,script,pedestal},i)=>{
+      const x=(i%4-1.5)*32;
+      root.position.set(x,(i<4?-10:20)+Math.sin(t*1.6+i)*1.5,6-.004*x*x+(i<4?4:-4));
+      root.rotation.y=-x*.009+.09*Math.sin(t+i);
+      halo.position.copy(root.position);
+      halo.position.y-=i===4?2:.12;
+      script.parent.position.copy(halo.position);
+      pedestal.position.copy(halo.position);
+      script.rotation.z=.34*t*(i%2?1:-1);
+      animate(t+i*.38,1);
+    });
     light.scale.setScalar(0.6 + 0.54 * t);
     spiral.rotation.y = t * 2;
     bolt.visible = Math.abs(t - 3.5) < 0.69;
-    bolt.position.copy(b[1].root.position);
+    bolt.position.copy(b[7].root.position);
+    if(ritual)return;
     if (
       game.dialogueQueue ||
       game.teleportLock ||
@@ -493,7 +527,7 @@ export function awakening(city) {
       return;
     const cam = game.camera;
     const v = g.position,
-      range = Math.max(57, 80 / cam.aspect);
+      range = Math.max(94, 154 / cam.aspect);
     cam.position.set(
       v.x + Math.sin(0.17 * t - 0.61) * range,
       v.y + 12 + t * 1.2,

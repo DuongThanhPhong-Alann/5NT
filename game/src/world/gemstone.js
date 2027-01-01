@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { mesh, vec, tau } from './celestialArt.js';
-import { ritualColors, centerZ } from './altar.js';
+import { ritualColors, whiteIndex, centerZ } from './altar.js';
 
 // Each row specifies a lapidary cut. Ring entries are elevation, radius and
 // index-wheel offset in teeth. The narrow pair at the equator is the girdle.
@@ -11,9 +11,12 @@ const cuts=[
   [10,3.64,4.66,.95,[[-1,.08,0],[-.61,.64,0],[-.13,.98,.5],[0,1,.5],[.57,.88,0],[.88,.6,.5],[1,.34,0]]],
   [8,3.85,4.75,.96, [[-1,.02,0],[-.45,.8,.5],[-.04,1,0],[.06,1,0],[.57,.77,.5],[.91,.44,0],[1,.24,.5]]],
   [9,3.64,5.02,.9,  [[-1,.12,.5],[-.7,.63,0],[-.21,.96,.5],[0,1,.5],[.42,.93,0],[.83,.65,0],[1,.37,.5]]],
+  [12,3.23,4.48,1, [[-1,.08,0],[-.54,.81,.5],[-.15,.98,0],[0,1,0],[.54,.76,.5],[.85,.52,0],[1,.41,.5]]],
+  [7,3.11,4.75,.9, [[-1,.05,.5],[-.45,.72,0],[-.11,.99,.5],[0,1,.5],[.45,.93,0],[.78,.76,.5],[1,.34,0]]],
+  [8,3.06,5.04,.95,[[-1,.09,0],[-.43,.85,.5],[-.08,.98,0],[0,1,0],[.56,.88,.5],[.84,.51,0],[1,.11,.5]]],
   [10,7.18,10.85,1, [[-1,.04,0],[-.55,.71,.5],[-.1,.99,0],[0,1,0],[.49,.87,.5],[.86,.55,0],[1,.23,.5]]]
 ];
-const bodyTints=[0xffef0d,0x06bf64,0x094bec,0xe0082e,0xff8205,0xdcefff];
+const bodyTints=[0xffef0d,0x06bf64,0x094bec,0xe0082e,0xff8205,0xffefc5,0xff499e,0xb36aff,0xdcefff];
 
 export function cutGem(i,cut=cuts[i]){
   const [sides,w,h,depth,profile]=cut, points=[];
@@ -68,7 +71,7 @@ export function facetMap(planes,res=128){
 export function sanctuaryLight(game,origin=vec(0,16,centerZ)) {
   const light=reflectionProbe(origin,game.isPhone?96:192,5400);
   return {...light,update(root){
-    light.update(game,root,Math.hypot(game.playerPos.x-origin.x,game.playerPos.z-origin.z)<=185);
+    light.update(game,root,game.currentRegion==='capital'&&Math.hypot(game.playerPos.x-origin.x,game.playerPos.z-origin.z)<=185);
   }};
 }
 
@@ -109,11 +112,19 @@ export function reflectionProbe(origin,resolution,far){
 
 const vertexShader=`
 varying vec3 entry,face,eye;
+#ifdef MOUNTED_GEM
+  varying mat3 stoneFrame;
+#endif
 void main(){
   entry=position;
   face=normal;
-  eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+  mat4 frame=modelMatrix;
+  #ifdef MOUNTED_GEM
+    frame*=instanceMatrix;
+    stoneFrame=mat3(frame);
+  #endif
+  eye=(inverse(frame)*vec4(cameraPosition,1.)).xyz;
+  gl_Position=projectionMatrix*viewMatrix*frame*vec4(position,1.);
 }`;
 
 const fragmentShader=`
@@ -121,14 +132,21 @@ varying vec3 entry,face,eye;
 uniform sampler2D facets;
 uniform vec2 size;
 uniform samplerCube palace;
-uniform vec3 tint,activeColor,sun,lightTint,zenith,horizon,tones[5],contact;
+uniform vec3 tint,activeColor,sun,lightTint,zenith,horizon,tones[8],contact;
 uniform float spin,clock,charge,shine,shock,absorb,flare,ior;
 uniform int mineral;
 uniform bool whiteStone;
 
+#ifdef MOUNTED_GEM
+  varying mat3 stoneFrame;
+#endif
 vec3 world(vec3 d){
-  float c=cos(spin),s=sin(spin);
-  return vec3(c*d.x+s*d.z,d.y,c*d.z-s*d.x);
+  #ifdef MOUNTED_GEM
+    return normalize(stoneFrame*d);
+  #else
+    float c=cos(spin),s=sin(spin);
+    return vec3(c*d.x+s*d.z,d.y,c*d.z-s*d.x);
+  #endif
 }
 vec3 radiance(vec3 d){
   vec3 v=world(d);
@@ -191,13 +209,13 @@ vec3 volume(vec3 ro,vec3 rd,float len){
   v+=c*(.012+.09*shine)*pow(abs(vein),24.)*exp(-r*2.);
   v+=mix(c,vec3(1.),.16)*(.09+.3*shine)*exp(-abs(seam)*22.-r*2.)*(1.+sin(13.*r-clock*3.))*charge;
   if(whiteStone){
-    for(int j=0;j<5;j++){
-      float t=1.25663706*float(j);
+    for(int j=0;j<3;j++){
+      float t=2.0943951*float(j)+3.14159265;
       vec3 dir=vec3(sin(t),0.,-cos(t));
       vec3 offset=world(p);
       float along=dot(dir,offset);
       float line=length(offset-dir*max(0.,along));
-      v+=tones[j]*(.21+absorb*1.2)*exp(-line*8.)*(.6+.4*sin(clock*4.+along*12.));
+      v+=tones[j+5]*(.21+absorb*1.2)*exp(-line*8.)*(.6+.4*sin(clock*4.+along*12.));
     }
   }
   vec3 cut=normalize(vec3(.7,.51,-.6));
@@ -275,7 +293,7 @@ void main(){
     vec3 p=world(entry)/size.x;
     float a=atan(p.x,-p.z);
     float v=sin(5.*a+1.3*sin(p.y*4.+clock)-clock);
-    vec3 stripe=tones[int(mod(floor(5.5+a*.795775),5.))];
+    vec3 stripe=tones[int(mod(floor(8.5+a*1.27324),8.))];
     color+=stripe*(.068+.83*absorb)*pow(abs(v),10.);
     color+=vec3(1.,.76,.38)*flare*(.13+.7*exp(-length(p.xz)*4.));
   }else if(shock>0.){
@@ -293,11 +311,11 @@ void main(){
 }`;
 
 export function gemstone(root,i,lighting,shadow=null){
-  const whiteStone=!shadow&&i===5;
+  const whiteStone=!shadow&&i===whiteIndex;
   const {geometry,planes,w,h}=cutGem(i,shadow?.cut);
   const u={...lighting.u,mineral:{value:shadow?-1:i},facets:{value:facetMap(planes)},size:{value:new T.Vector2(w,h)},
     tint:{value:new T.Color(shadow?.tint??bodyTints[i])},activeColor:{value:new T.Color(shadow?.light??ritualColors[i]??0xffdf9b)},
-    ior:{value:shadow?.ior??[1.68,1.58,1.76,1.77,1.54,1.81][i]},whiteStone:{value:whiteStone},
+    ior:{value:shadow?.ior??[1.68,1.58,1.76,1.77,1.54,1.61,1.57,1.73,1.81][i]},whiteStone:{value:whiteStone},
     contact:{value:vec()},spin:{value:0},clock:{value:0},charge:{value:shadow?0:1},
     shine:{value:0},shock:{value:0},absorb:{value:0},flare:{value:0}};
   const gem=mesh(root,geometry,new T.ShaderMaterial({uniforms:u,vertexShader,fragmentShader,

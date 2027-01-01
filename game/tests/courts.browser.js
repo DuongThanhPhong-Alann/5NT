@@ -21,11 +21,11 @@ async function visit(game,id,destination){
   game._updateInteractables();
 }
 
-function verifyCasting(parent,age){
+export function verifyCasting(parent,age){
   const party=parent.getObjectByName('ritual-companions');
   const core=parent.getObjectByName('Bạch Nguyên Thạch');
   const scene=ritualScene(age);
-  const expected=['kim','moc','thuy','hoa','tho'];
+  const expected=['kim','moc','thuy','hoa','tho','light','wind','thunder'];
   const actors=[];
   party.traverse(n=>{
     if(n.userData.caster)actors.push(n);
@@ -47,18 +47,20 @@ function verifyCasting(parent,age){
     check(guardian.position.z<0&&guardian.visible===(elapsed>time.summon&&elapsed<time.vanish),'Guardian '+age);
     check(party.visible===(elapsed>0&&elapsed<time.vanish),'Scene fade '+age);
   }else check(!party.visible&&!actors.length&&!party.getObjectByName('spell-tip'),'Idle summons');
-  for(let j=0;j<5;j++){
+  for(let j=0;j<8;j++){
     const stone=parent.getObjectByName('Ngũ Hành Thạch '+(j+1));
     const target=stone.getWorldPosition(new Vector3());
     const beam=parent.getObjectByName('weapon-stream-'+j);
     const conduit=parent.getObjectByName('stone-conduit-'+j);
     check(!!beam===(j===scene?.index),'Extra weapon stream '+j);
-    check(conduit.visible===(age>time.flow&&age<time.burst+.7),'Conduit timing '+age);
+    check(conduit.visible===(age>(j<5?time.flow:time.relay)&&age<time.burst+.7),'Conduit timing '+age);
     if(stoneAge(age,j)<0)check(stone.material.uniforms.shine.value===0,'Early stone '+j);
     if(conduit.visible){
       const {source,sink}=conduit.material.uniforms;
       check(conduit.parent.localToWorld(source.value.clone()).distanceTo(target)<.0001,'Source '+j);
-      check(conduit.parent.localToWorld(sink.value.clone()).distanceTo(core.getWorldPosition(new Vector3()))<.0001,'Core '+j);
+      if(j<5){
+        check(Math.abs(Math.hypot(sink.value.x,sink.value.z)-33)<.0001,'Current '+j);
+      }else check(conduit.parent.localToWorld(sink.value.clone()).distanceTo(core.getWorldPosition(new Vector3()))<.0001,'Core '+j);
     }
     if(!beam)continue;
     const tip=actors[0].getObjectByName('spell-tip');
@@ -70,7 +72,11 @@ function verifyCasting(parent,age){
     const grip=tip.parent.getWorldPosition(new Vector3());
     check(beam.parent.localToWorld(source.value.clone()).distanceTo(start)<.0001,'Origin '+j);
     check(beam.parent.localToWorld(sink.value.clone()).distanceTo(target)<.0001,'Target '+j);
-    check(start.clone().sub(grip).normalize().dot(target.clone().sub(start).normalize())>.99999,'Aim '+j);
+    if(j<5)check(start.clone().sub(grip).normalize().dot(target.clone().sub(start).normalize())>.99999,'Aim '+j);
+    else{
+      check(tip.parent.name===['Gương Ánh Sáng','Quạt Gió','Gậy Lôi'][j-5],'Wrong relic '+j);
+      check(start.distanceTo(grip)>1.5,'Spell emitted from the hand '+j);
+    }
     if(scene.elapsed>=time.arrival)check(front.value===1,'Interrupted ray '+j);
   }
 }
@@ -137,14 +143,19 @@ export async function checkCourts(g){
     else altarView.cast.click();
     check(sim.altar.ritual?.index===index,'Cannot activate '+id);
     const initial=g.playerPos.clone();
-    const samples=Array.from({length:5},(_,j)=>[.35,1.72,2.75,time.ready,4.61,5.31,6.46]
+    const samples=Array.from({length:8},(_,j)=>[.35,1.72,2.75,time.ready,4.61,5.31,6.46]
       .map(t=>j*time.sceneLength+t)).flat();
-    for(const age of [...samples,time.finale+.1,time.flow+.6,time.collect+.4,time.burst+.2,time.dome+1,time.end+.1]){
+    for(const age of [...samples,time.finale+.1,time.flow+.6,time.circleClosed,time.relay+.6,time.collect+.4,time.burst+.2,time.sky+.4,time.dome+1,time.end+.1]){
       const step=age-sim.altar.ritual.age;
       sim.tick(step,g.envSystem.worldHour,g.playerPos);
       g.defense.city.update(.03,age,sim,null);
-      altarView.camera();
+      g.defense.camera();
       verifyCasting(parent,age);
+      if(age===time.sky+.4){
+        const sky=parent.getObjectByName('Bát Thần Thú');
+        check(sky.visible&&['kim','moc','thuy','hoa','tho','light','wind','thunder']
+          .every(id=>sky.getObjectByName(id)?.visible),'Sky guardians');
+      }
       check(sim.altar.levels[index]===(age<time.burst?14:100),'Unexpected repair '+id);
       const scene=ritualScene(age);
       if(scene?.elapsed>5&&scene.elapsed<5.6){

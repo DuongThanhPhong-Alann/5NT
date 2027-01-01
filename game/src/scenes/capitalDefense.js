@@ -2,7 +2,8 @@ import { Defense, fronts, missions, rewards, states, newHonors } from '../world/
 import { imperialCity, stops, cellar } from '../world/imperialCity.js';
 import { battleground, awakening } from '../world/battleground.js';
 import { elements, centerZ, sanctumFloor } from '../world/mandala.js';
-import { origins, shrines } from '../world/sacredBeasts.js';
+import { whiteIndex, ritualNames } from '../world/altar.js';
+import { companions, origins, shrines } from '../world/sacredBeasts.js';
 import { soundEngine } from '../audio/soundEngine.js';
 import { AltarView } from './altarView.js';
 import '../styles/defense.css';
@@ -85,7 +86,7 @@ export class CapitalDefense {
       w._placePlayerAtSpot('garrison');
       w._showToast('Đội cứu thương đưa bạn về doanh trại. Nhấn B để trở lại.');
     }
-    if (kind === 'awaken' && here) w._showToast('Tam Thánh thức tỉnh · Quang Minh, Lôi Thần và Phong Thần');
+    if (kind === 'awaken' && here) w._showToast('Tám thần thú thức tỉnh trên bầu trời Thánh Đô');
     if (kind === 'thunder' && here) {
       soundEngine.playNoiseBurst({ duration: 0.92, gain: 0.35, filterFreq: 179 });
       w.cameraShake = 0.28;
@@ -223,7 +224,7 @@ export class CapitalDefense {
         <h4>Triệu tập quân khi kết giới ổn định</h4>
         <div class="defense-orders">${missions.map((name, i) => `<button data-tier="${i}"><b>${name}</b><small>${loot(i)}</small></button>`).join('')}</div>
         <h4>Nghi lễ Tam Thánh · ${count(h.rites)}/3</h4>
-        <p>Mỗi nghi lễ tăng sức mạnh sấm sét khi Tam Thánh thức tỉnh. Dâng hoa tại đài lễ trước Thánh Thú.</p>
+        <p>Mỗi nghi lễ tăng sức mạnh sấm sét khi tám thần thú thức tỉnh. Dâng hoa tại đài lễ trước Thánh Thú.</p>
         <div class="defense-orders">${shrines.map(([id, name, , , , , , rite], i) => `<button data-stop="${id}">${(h.rites >> i) & 1 ? '✓ ' : ''}${name} · ${rite}</button>`).join('')}</div>
         <h4>Giao ước · ${count(h.bonds)}/5</h4>
         <p>Ghé Thánh Địa trong từng vương quốc để tăng 25% năng lượng của viên đá tương ứng. Đã phong ấn ${count(h.seals)}/4 tổ quái ở cuối các con đường ngoài cổng.</p>
@@ -327,17 +328,25 @@ export class CapitalDefense {
         break;
       }
       case 'sanctum':
-        if(i!==5) {
+        if(i<5) {
           this.altarView.start(i);
           return true;
         }
         // The central stone and the local lore buttons share the same inscriptions.
       case 'bond':
       case 'inscription': {
-        if (i === 5) {
+        if (i>=5&&i<whiteIndex){
+          const [,temple,guardian]=companions[i];
+          w._openDialogue(guardian,temple,[
+            'Đá '+ritualNames[i]+' nằm trong vòng hải lưu. Khi vòng khép kín, Ánh Sáng, Gió và Sét cùng truyền phép vào Bạch Nguyên Thạch.',
+            'Đến gần một trong năm viên đá vòng ngoài để khai trận.'
+          ]);
+          break;
+        }
+        if (i === whiteIndex) {
           w._openDialogue('Bạch Nguyên Thạch', 'Ngũ Hành Thần Trận', [
             'Xưa kia, cả năm Thánh Thú cùng đặt một phần sinh mệnh vào đá. Hoàng tộc đã mài một viên đá trắng rỗng ruột để ánh sáng của cả năm có thể gặp nhau.',
-            'Khi cả năm người truyền phép xong, năm viên đá Địa Tâm lần lượt bắn tia sáng qua cổng không gian đến viên đá cùng hệ ở Thánh Đô. Nhận đủ năm tia, Ngũ Hành mới cùng truyền phép vào Bạch Nguyên Thạch.',
+            'Sau khi tám người truyền phép, năm Địa Tâm tiếp sức cho vòng ngoài. Năm tia phép tạo thành hải lưu bao quanh ba viên đá Ánh Sáng, Gió và Sét. Ba viên đá ấy cùng chiếu vào Bạch Nguyên Thạch.',
             'Từ viên đá trắng, một tia sáng vút lên trời. Từng cánh sen mở ra che chở cả Thánh Đô. Hãy tìm các Thánh Thú đang ngủ để làm mạnh thêm từng mạch nguồn.'
           ]);
           break;

@@ -46,9 +46,8 @@ export class WardView {
     this.panel.hidden=true;
     this.panel.style.removeProperty('--scene-fade');
   }
-  draw(){
+  draw(scene=this.w.defense.altarView.chamber?.scene??this.w.scene){
     const w=this.w;
-    const scene=w.defense.altarView.chamber?.scene??w.scene;
     if(!w.composer)return w.renderer.render(scene,w.camera);
     const pass=w.composer.passes[0],original=pass.scene;
     try{

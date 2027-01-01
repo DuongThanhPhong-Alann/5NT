@@ -2,7 +2,7 @@
 import {validSave} from '../src/progress/schema.js';
 import {realms} from '../src/world/depths/energy.js';
 import {FLIGHT_LIMIT} from '../src/world/realmLayout.js';
-import {ritualTime,ritualScene,depthShot} from '../src/world/altar.js';
+import {ritualTime,ritualScene,depthScene,passage} from '../src/world/altar.js';
 import {wardTime} from '../src/world/depths/ward.js';
 import {checkEclipse} from './eclipse.browser.js';
 const check=(ok,message)=>{if(!ok)throw Error(message);};
@@ -39,40 +39,29 @@ function approach(path){
   const f=5/Math.hypot(x-u,z-v);
   return [...path.slice(0,-1),[x+(u-x)*f,y,z+(v-z)*f]];
 }
-function checkAltarLinks(root,age,index,hearts,camera){
-  const gate=root.getObjectByName('altar-depths');
-  const core=root.getObjectByName('Bạch Nguyên Thạch');
-  if(age<ritualTime.finale||age>=ritualTime.depthEnd){
-    check(!gate,'Underground shot leaked at '+age);
+function checkAltarLinks(root,age,view){
+  const shot=depthScene(age);
+  const exit=root.getObjectByName('altar-portal');
+  if(!shot){
+    check(!exit&&!view.chamber,'Portal left open at '+age);
     return;
   }
-  check(gate&&core.material.uniforms.absorb.value===0&&core.material.uniforms.flare.value===0,'White stone charged early');
-  camera.updateMatrixWorld();
-  for(let i=0;i<5;i++){
-    const {launch,arrival,hold}=depthShot(index,i);
-    const stone=root.getObjectByName('Ngũ Hành Thạch '+(i+1));
-    const heart=gate.getObjectByName('depth-heart-'+i);
-    const ray=gate.getObjectByName('depth-stream-'+i);
-    check(!root.getObjectByName('stone-conduit-'+i).visible,'Mixed stages '+i);
-    check(heart.material.uniforms.charge.value===hearts.flow(i),'Wrong heart current '+i);
-    check(ray.visible===(age>launch&&age<hold+.27),'Underground beam timing '+age+' '+i);
-    if(!ray.visible)continue;
-    const u=ray.material.uniforms;
-    check(u.element.value===i&&u.strength.value>0,'Wrong or missing element '+i);
-    check(u.front.value>0&&(u.front.value===1)===(age>=arrival),'Underground contact '+age);
-    const origin=ray.parent.localToWorld(u.source.value.clone());
-    const target=ray.parent.localToWorld(u.sink.value.clone());
-    check(origin.y<0&&origin.distanceTo(heart.getWorldPosition(origin.clone()))<.0001,'Heart origin '+i);
-    check(target.distanceTo(stone.getWorldPosition(target.clone()))<.0001,'Wrong receiving stone '+i);
-    if(age>=arrival){
-      for(const point of [origin,target]){
-        const p=point.project(camera);
-        check(Math.abs(p.x)<1&&Math.abs(p.y)<1&&p.z<1,'Pair outside frame '+age+' '+i);
-      }
-    }
-  }
+  const {index:i,elapsed,underground}=shot;
+  const core=root.getObjectByName('Bạch Nguyên Thạch');
+  check(core.material.uniforms.absorb.value===0&&core.material.uniforms.flare.value===0,'White stone charged early');
+  check(!root.getObjectByName('stone-conduit-'+i).visible,'Mixed stages '+i);
+  check(!!view.chamber===underground&&!!exit!==underground,'Wrong side of portal '+age);
+  const host=underground?view.chamber.scene:exit;
+  const ray=host.getObjectByName((underground?'depth-stream-':'altar-stream-')+i);
+  const gate=host.getObjectByName((underground?'portal-entry-':'portal-exit-')+i);
+  const stone=(underground?host:root).getObjectByName('Ngũ Hành Thạch '+(i+1));
+  const u=ray.material.uniforms;
+  check(u.element.value===i&&u.strength.value>0,'Wrong or missing element '+i);
+  check(ray.visible===(underground?elapsed>passage.launch:elapsed>passage.exit&&elapsed<passage.hold+.27),'Beam timing '+age);
+  check(u.source.value.distanceTo((underground?stone:gate).position)<.0001,'Origin '+i);
+  check(u.sink.value.distanceTo((underground?gate:stone).position)<.0001,'Target '+i);
+  check((u.front.value===1)===(elapsed>=(underground?passage.entry:passage.arrival)),'Contact '+age);
 }
-
 export async function checkDepths(g){
   const d=g.defense.sim, results=[];
   for(const [i,[id]] of realms.entries()){
@@ -198,7 +187,7 @@ export async function checkDepths(g){
         g.defense.camera(.05);
         const age=d.altar.ritual?.age??-1;
         const scene=ritualScene(age);
-        checkAltarLinks(party.parent,age,i,d.altar.hearts,g.camera);
+        checkAltarLinks(party.parent,age,g.defense.altarView);
         check(party.children.length===(scene?1:0),'Caster count '+age);
         if(scene){
           check(party.children[0].name==='casting-'+scene.index,'Element order '+age);

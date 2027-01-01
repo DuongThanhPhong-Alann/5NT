@@ -1,8 +1,8 @@
 import { Vector3 } from 'three';
-import { ELEMENTS } from '../data/loreData.js';
-import { centerZ,elements,ritualColors,ritualNames,vertices,stationDistance,stationFloor,ritualReach,STABLE,WEAK,ease,stoneAge,depthScene,passage,ritualScene,ritualTime as times } from '../world/altar.js';
+import { heroes } from '../world/ritualParty.js';
+import { centerZ,elements,ritualColors,ritualNames,formation,whiteIndex,casterRadius,stationDistance,stationFloor,ritualReach,STABLE,WEAK,ease,stoneAge,depthScene,passage,ritualScene,ritualTime as times } from '../world/altar.js';
 import { soundEngine } from '../audio/soundEngine.js';
-import { origins } from '../world/sacredBeasts.js';
+import { companions } from '../world/sacredBeasts.js';
 import { realms } from '../world/depths/energy.js';
 import { passageCamera,undergroundShot } from './altarPassage.js';
 import '../styles/altar.css';
@@ -10,8 +10,8 @@ import '../styles/altar.css';
 const color=i=>'#'+ritualColors[i].toString(16).padStart(6,'0');
 const label=n=>Math.floor(n)+'%';
 const altarRange=p=>Math.hypot(p.x,p.z-centerZ)<87;
-const title=i=>i===5?'Bạch Nguyên Thạch':elements[i]+' Thạch';
-const castNames=Object.values(ELEMENTS).sort((a,b)=>a.stoneIndex-b.stoneIndex).map(el=>el.defaultName);
+const title=i=>i===whiteIndex?'Bạch Nguyên Thạch':ritualNames[i]+' Thạch';
+const castNames=heroes.map(el=>el.defaultName);
 const V=(...args)=>new Vector3(...args);
 
 export class AltarView {
@@ -80,6 +80,11 @@ export class AltarView {
       row.disabled=!!r||w.currentRegion!=='capital';
       row.classList.toggle('invoked',!!r&&stoneAge(r.age,i)>=0);
       row.classList.toggle('selected',current===i);
+      if(i>=5){
+        bar.hidden=true;
+        number.textContent=r&&stoneAge(r.age,i)>=0?'✦':'◇';
+        return;
+      }
       row.classList.toggle('depleted',a.levels[i]<WEAK);
       row.classList.toggle('charged',a.boost[i]>0);
       bar.style.width=a.levels[i]+'%';
@@ -89,7 +94,7 @@ export class AltarView {
     const failing=a.hearts.levels.findIndex(n=>n<WEAK);
     this.status.textContent=failing>=0?'Địa Tâm '+elements[failing]+' suy yếu · M':a.fortified?'✧ Gia cố hoàn chỉnh':a.weakest<WEAK?
       weakest+' · Mất ổn định':'Cần nạp '+weakest+' đến '+STABLE+'%';
-    this.cast.hidden=!!r||current<0||current===5;
+    this.cast.hidden=!!r||current<0||current>=5;
     this.lore.hidden=!!r;
     if(!r) {
       this.lore.disabled=current<0;
@@ -102,10 +107,10 @@ export class AltarView {
         const {index,elapsed}=scene;
         const action=elapsed<times.weapon?castNames[index]:
           elapsed<times.summon?'Thức tỉnh vũ khí':
-          elapsed<times.launch?origins[index][2]:
+          elapsed<times.launch?companions[index][2]:
           elapsed<times.arrival?'Truyền phép vào đá '+ritualNames[index]:
           'Đá '+ritualNames[index]+' đã thức tỉnh';
-        this.phase.firstElementChild.textContent=(index+1)+'/5 · '+(elapsed<times.weapon?ritualNames[index]+' · ':castNames[index]+' · ')+action;
+        this.phase.firstElementChild.textContent=(index+1)+'/8 · '+(elapsed<times.weapon?ritualNames[index]+' · ':castNames[index]+' · ')+action;
       }else if(relay){
         const {index,elapsed:t}=relay;
         const action=t<passage.launch?realms[index][1]:
@@ -116,8 +121,11 @@ export class AltarView {
       }else if(age<times.flow){
         this.phase.firstElementChild.textContent='Ngũ Hành đã nhận đủ phép';
       }else{
-        this.phase.firstElementChild.textContent=age<times.collect?'Ngũ Hành truyền phép vào đá trắng':
-          age<times.burst?'Nạp Bạch Nguyên Thạch':'Kết giới Liên Hoa';
+        this.phase.firstElementChild.textContent=age<times.orbit?'Năm nguồn phép hội tụ':
+          age<times.relay?'Hải lưu Ngũ Hành':
+          age<times.collect?'Ánh Sáng, Gió và Sét truyền phép':
+          age<times.burst?'Nạp Bạch Nguyên Thạch':
+          age<times.dome?'Tám thần thú hộ trận':'Kết giới Liên Hoa';
       }
       this.phase.lastElementChild.style.width=Math.min(100,age/times.end*100)+'%';
     }
@@ -125,11 +133,11 @@ export class AltarView {
 
   place(index){
     const w=this.w;
-    const {x,z}=vertices[index];
+    const {x,z}=formation[index];
     const yaw=Math.atan2(x,z);
     const radial=V(x,0,z).normalize();
-    w.playerPos.set(0,1.5,centerZ).addScaledVector(radial,stationDistance-1.3)
-      .addScaledVector(V(radial.z,0,-radial.x),5.6);
+    w.playerPos.set(0,1.5,centerZ).addScaledVector(radial,index<5?stationDistance-1.3:27)
+      .addScaledVector(V(radial.z,0,-radial.x),index<5?5.6:3.5);
     w.isFlying=w.wingGroup.visible=false;
     w._syncFlightControls();
     w.camYaw=yaw+1.59;
@@ -141,6 +149,7 @@ export class AltarView {
 
   preview(){
     const w=this.w;
+    w.bannerEl.classList.add('hidden');
     this.finishShot();
     this.overview={pos:w.playerPos.clone(),mode:w.cameraMode,region:w.currentRegion};
   }
@@ -148,7 +157,7 @@ export class AltarView {
   start(index) {
     const w=this.w;
     if(this.blocked()||!this.here())return;
-    const v=vertices[index];
+    const v=formation[index];
     const pos=w.playerPos;
     const target=V(v.x,1.5,centerZ+v.z);
     const dx=target.x-pos.x,dz=target.z-pos.z;
@@ -193,6 +202,7 @@ export class AltarView {
 
   camera(){
     this.panorama=0;
+    this.skyShot=false;
     const w=this.w;
     const d=this.defense.sim;
     const r=d.altar.ritual;
@@ -202,10 +212,10 @@ export class AltarView {
       if(!r&&here&&region===w.currentRegion&&mode===w.cameraMode&&
         !w.isDragging&&!w.isFlying&&pos.distanceToSquared(w.playerPos)<.25){
         const center=V(0,0,centerZ);
-        const distance=Math.max(1,1.35/w.camera.aspect);
+        const distance=Math.max(1,1.09/w.camera.aspect);
         w.playerRig.group.visible=false;
         if(w.footShadow)w.footShadow.visible=false;
-        w.camera.position.copy(center).addScaledVector(V(0,107,103),distance);
+        w.camera.position.copy(center).addScaledVector(V(0,133,80),distance);
         w.camera.lookAt(center.clone().add(V(0,7,0)));
         return;
       }
@@ -238,11 +248,11 @@ export class AltarView {
       const {index:i,elapsed:t}=scene;
       if(t>=launch&&this.launched!==i){
         this.launched=i;
-        soundEngine.playMagicBeamSFX(origins[i][0]);
+        soundEngine.playMagicBeamSFX(companions[i][0]);
       }
-      const v=vertices[i];
+      const v=formation[i];
       const radial=V(v.x,0,v.z).normalize();
-      const feet=center.clone().addScaledVector(radial,stationDistance);
+      const feet=center.clone().addScaledVector(radial,casterRadius(i));
       feet.y+=stationFloor;
       const forward=radial.negate();
       const right=V(forward.z,0,-forward.x);
@@ -255,12 +265,12 @@ export class AltarView {
       // that the whole flight, including its first frame, is seen in profile.
       const reveal=ease(summon-.46,launch-.22,t);
       const follow=ease(launch,arrival+.46,t);
-      const angle=[-.48,-.32,-.44,-.59,-.39][i]+.083*t;
-      const close=position(10.2*Math.sin(angle),[4.2,5.4,4.1,3.9,3.6][i]-t*.31,10.55*Math.cos(angle));
-      const height=[9,10,9.3,10.1,9.1][i]+4.7;
+      const angle=[-.48,-.32,-.44,-.59,-.39,-.46,-.38,-.43][i]+.083*t;
+      const close=position(10.2*Math.sin(angle),[4.2,5.4,4.1,3.9,3.6,4.2,4.7,4.1][i]-t*.31,10.55*Math.cos(angle));
+      const height=[9,10,9.3,10.1,9.1,9.5,9.2,9.7][i]+4.7;
       const wide=position(23.3+Math.sin(i*2.2),height+follow,7.8+follow*2.7);
       shot=close.lerp(wide,reveal);
-      look=position(0,2.48,-.44).lerp(position(0,6.05,3.26+follow*1.1),reveal);
+      look=position(i>=5?.4:0,i===7?3.12:2.48,-.44).lerp(position(0,6.05,3.26+follow*1.1),reveal);
       fit=(.92+.64*reveal)/camera.aspect;
       fade=Math.max(i?1-ease(0,.34,t):0,ease(sceneLength-.45,sceneLength-.02,t));
     }else if(relay){
@@ -276,10 +286,14 @@ export class AltarView {
       ({shot,look,fade,fit}=passageCamera(relay,camera.aspect));
     }else{
       fade=1-ease(times.depthEnd,times.depthEnd+.31,age);
-      const focus=ease(collect+.92,burst+.5,age);
-      shot=V(10,148,centerZ+48).lerp(V(7,28,centerZ+39),focus);
+      const focus=ease(times.circleClosed,collect+.95,age);
+      shot=V(10,148,centerZ+48).lerp(V(5,75,centerZ+34),focus);
       look=V(0,6,centerZ).lerp(V(0,16,centerZ),focus);
-      const rise=ease(burst-.2,dome,age);
+      const sky=ease(burst-.25,times.sky+.34,age);
+      this.skyShot=sky>.6&&age<dome;
+      shot.lerp(V(4,74,centerZ+96),sky);
+      look.lerp(V(0,98,centerZ),sky);
+      const rise=ease(dome-1.32,dome+.32,age);
       shot.lerp(V(132,217,centerZ+771),rise);
       look.lerp(V(0,274,centerZ),rise);
       const panorama=ease(dome-.25,dome+1.96,age);
@@ -287,7 +301,7 @@ export class AltarView {
       shot.lerp(V(Math.sin(turn)*2050,1610,Math.cos(turn)*2050),panorama);
       look.lerp(V(0,42,0),panorama);
       this.panorama=Math.max(rise*.44,panorama)*blend;
-      fit=(1.15+.26*panorama)/camera.aspect;
+      fit=(1.15+.26*panorama+.4*sky*(1-rise)+.25*focus*(1-sky))/camera.aspect;
     }
     this.panel.style.setProperty('--scene-fade',String(fade));
     // Adjust the lens for tall screens without passing through the central gem.

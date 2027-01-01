@@ -8,6 +8,7 @@ import {buildLandscape,closest,wards} from './terrain.js';
 import {buildWard,placard} from './city.js';
 import {airways,populate} from './life.js';
 import {eclipse} from './eclipse.js';
+import {eclipsePillar} from './eclipsePillars.js';
 
 export function buildDominion(progress,low=false){
  const root=new T.Group(),zones=[],batch=scenery(root,zones),physics=createLocalPhysicsCollector();
@@ -30,6 +31,12 @@ export function buildDominion(progress,low=false){
  }};
  buildLandscape(k);
  for(const d of wards)buildWard(k,d);
+ if(progress.panorama){
+   // The seal cutaway uses the same terrain, palaces and crystal sockets.
+   k.pillars=wards.map(d=>eclipsePillar(k,d));
+   batch.finish();
+   return k;
+ }
  airways(k);populate(k);
  castleSentries(k,wards);
  k.shadow=k.ward=eclipse(k);

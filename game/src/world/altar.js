@@ -10,13 +10,20 @@ export const vertices = palette.map((color, i) => ({
 }));
 export const STABLE = 80, WEAK = 30;
 // The selected sector controls the defense reward, never the order of the film.
-export const ritualColors = [0xffec21, palette[1], palette[2], 0xff3218, 0xff850d];
-export const ritualNames = elements;
+export const ritualColors = [0xffec21, palette[1], palette[2], 0xff3218, 0xff850d, 0xfff3ce, 0xff83bd, 0xce95ff];
+export const ritualNames = [...elements,'Ánh Sáng','Gió','Sét'];
+export const whiteIndex=ritualNames.length;
+export const innerRadius=22;
+export const formation=[...vertices,...ritualColors.slice(5).map((color,i)=>{
+  const a=Math.PI+i*2*Math.PI/3;
+  return {x:Math.sin(a)*innerRadius,z:-Math.cos(a)*innerRadius,color};
+})];
+export const casterRadius=i=>i<5?stationDistance:innerRadius+14.7;
 // The first group of cues repeats within each hero's scene. Only the last
-// group uses the global clock, after all five stones have received their shot.
+// group uses the global clock, after all eight stones have received their shot.
 const sceneLength=6.6, finale=sceneLength*ritualNames.length;
 // One continuous trip per element: hall, entrance, crossing, exit, altar.
-// Selection still affects the reward only. Both sets of five play in order.
+// Each of the five underground hearts feeds its original outer stone.
 export const passage=Object.freeze({
   open:.42,launch:1.22,entry:2.23,cross:2.92,exit:3.29,arrival:4.36,hold:5.02,length:5.58
 });
@@ -34,17 +41,18 @@ export const ritualTime=Object.freeze({
   contact:1.1, circle:.42, weapon:1.36, summon:2.21, ready:3.58,
   launch:4.28, arrival:4.96, hold:5.68, vanish:6.35, sceneLength,
   finale, depthEnd,
-  flow:depthEnd+.48, collect:depthEnd+2.35, burst:depthEnd+4.12,
-  dome:depthEnd+6.2, end:depthEnd+11.3
+  flow:depthEnd+.48, orbit:depthEnd+1.7, circleClosed:depthEnd+3.72,
+  relay:depthEnd+4.6, collect:depthEnd+6, burst:depthEnd+7.6,
+  sky:depthEnd+8.96, dome:depthEnd+12.8, end:depthEnd+18.2
 });
-// The receiving stones lie at radius 53. Every caster stands beyond them.
+// Each caster stands 14.7 metres behind the corresponding stone.
 export const stationDistance=67.7;
 export const stationFloor=1.9;
 export const ritualReach=16;
 export function ritualScene(age){
   if(age<0||age>=finale)return null;
   // A boundary such as 3 * 6.6 can round to just below the next index.
-  const index=Math.min(4,Math.floor(age/sceneLength+1e-10));
+  const index=Math.min(ritualNames.length-1,Math.floor(age/sceneLength+1e-10));
   return {index,elapsed:Math.max(0,age-index*sceneLength)};
 }
 export function stoneAge(age,i){

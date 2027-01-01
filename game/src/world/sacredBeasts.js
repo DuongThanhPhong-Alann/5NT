@@ -55,6 +55,7 @@ export const origins = [
     'Sơn Hà nhường một phiến mai mang ký ức lòng đất. Thổ Thạch neo kết giới vào bốn chân thành.'
   ]
 ];
+export const companions=[...origins,...['light','wind','thunder'].map(id=>shrines.find(s=>s[0]===id))];
 export const shadowNames = [
   'Mãng Xà Mộng Yểm',
   'Dực Quỷ Huyết Nguyệt',
@@ -132,11 +133,11 @@ function head(a, c, edge, x, y, z, style) {
   a.gem(edge, x, y + 0.32, z + 0.47, 0.095, 0.18, 0.075);
 }
 
-function windSpirit(host,scale){
+function windSpirit(host,scale,accent){
   const root=group(host),body=group(root),a=sculpt(body,.04);
   root.name='wind';
   root.scale.setScalar(scale);
-  const wings=butterfly(body,'moc',1.72);
+  const wings=butterfly(body,accent===0x5bffdb?'moc':'rose',1.72);
   wings.group.position.set(0,0,0);
   wings.group.rotation.x=Math.PI/2;
   a.oval(0x18333b,0,0,0,.22,.22,.54);
@@ -167,7 +168,7 @@ function windSpirit(host,scale){
 
 export function beast(id, accent, host, scale = 1, statue = false) {
   if(!statue && typeof id==='string')
-    return id==='wind'?windSpirit(host,scale):surfaceGuardian(id,accent,host,scale);
+    return id==='wind'?windSpirit(host,scale,accent):surfaceGuardian(id,accent,host,scale);
   const root = group(host),
     body = group(root),
     a = sculpt(body, 0.31);

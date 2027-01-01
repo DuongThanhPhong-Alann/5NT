@@ -1,7 +1,49 @@
 import * as T from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { sculpt,vec,group,tau } from './celestialArt.js';
-import { ritualColors } from './altar.js';
+import { ritualColors, ritualNames } from './altar.js';
+
+// Cut each family once. All of its settings share the live stone's facet
+// texture, reflected sky and charge, without adding new ritual targets.
+export function jewelSettings(parent,art){
+  const settings=ritualColors.map(()=>[]);
+  function set(i,x,y,z,w,h,d=w,yaw=0){
+    settings[i].push({x,y,z,w,h,d,yaw});
+  }
+  function pillar(i,x,z){
+    set(i,x,16.29,z,1.68,2.86,1.68,Math.atan2(x,z));
+    art.disc(0x493754,x,13.94,z,1.38,.32,1.54);
+    art.ring(0xffda80,x,14.11,z,1.49,.073);
+    for(let j=0;j<6;j++){
+      const a=j*tau/6;
+      const p=(r,y)=>[x+Math.sin(a)*r,y,z+Math.cos(a)*r];
+      art.bar(0xe4ac50,p(1.34,14.06),p(1.57,15.21),.176,.039);
+      art.oval(0xffda80,...p(1.56,15.11),.109,.164,.109);
+    }
+  }
+  function trim(i){
+    return {...art,gem:(_color,x,y,z,w,h,d)=>set(i,x,y,z,w,h,d)};
+  }
+  function mount(stones){
+    const matrix=new T.Matrix4();
+    settings.forEach((points,i)=>{
+      if(!points.length)return;
+      const {gem,u}=stones[i],{vertexShader,fragmentShader}=gem.material;
+      const mat=new T.ShaderMaterial({uniforms:u,vertexShader,fragmentShader,
+        defines:{MOUNTED_GEM:1},transparent:true});
+      const jewels=new T.InstancedMesh(gem.geometry,mat,points.length);
+      jewels.name='Ngọc khảm · '+ritualNames[i];
+      jewels.renderOrder=1;
+      const {x:radius,y:height}=u.size.value;
+      points.forEach(({x,y,z,w,h,d,yaw},j)=>{
+        matrix.makeRotationY(yaw).scale(vec(w/radius,h/height,d/radius)).setPosition(x,y,z);
+        jewels.setMatrixAt(j,matrix);
+      });
+      parent.add(jewels);
+    });
+  }
+  return {set,pillar,trim,mount};
+}
 
 // Closed convex cuts with a buried foot, a wider girdle and an offset point.
 // Flat face normals retain sharp highlights on the triangular outcrops.

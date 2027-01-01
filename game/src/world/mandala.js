@@ -15,10 +15,11 @@ import {
 } from './celestialArt.js';
 import { crownHeight } from './lotus.js';
 export { shield } from './lotus.js';
-import {centerZ, vertices, elements, palette, ease, progress, waveAge, stoneAge, depthArrival, ritualScene, ritualNames, ritualReach, ritualColors, ritualTime as times} from './altar.js';
+import {centerZ, vertices, formation, whiteIndex, ease, progress, waveAge, stoneAge, depthArrival, ritualScene, ritualNames, ritualReach, ritualColors, ritualTime as times} from './altar.js';
 import {gemstone, sanctuaryLight} from './gemstone.js';
-import { crystalCluster } from './ritualStones.js';
-import {stream,pillar,shockwave} from './aether.js';
+import { crystalCluster, jewelSettings } from './ritualStones.js';
+import {altarCurrent} from './altarCurrent.js';
+import {pillar,shockwave} from './aether.js';
 import {altarLinks} from './depths/altarLinks.js';
 export {centerZ, vertices, elements, palette} from './altar.js';
 
@@ -68,6 +69,7 @@ export function mandala(city, physics, items, zones, game, buildParty) {
   root.name = 'Thánh Địa Phép Thuật – Ngũ Hành Thần Trận';
   zones.push({ group: root, x: 0, z: centerZ, radius: 165 });
   sacredGarden(a);
+  const jewels=jewelSettings(root,a);
   for (let i = 0; i < 6; i++) a.disc(white, 0, i * 0.25 + 0.125, 0, 82 - i * 1.25, 0.25, 82 - i * 1.25, 128);
   a.disc(lapis, 0, 1.52, 0, 72, 0.04, 72, 128);
   a.disc(0x50678b, 0, 1.56, 0, 64, 0.04, 64, 128);
@@ -99,16 +101,18 @@ export function mandala(city, physics, items, zones, game, buildParty) {
     a.box(gold, x * 62.3, 1.63, z * 62.3, 0.22, 0.14, i % 4 === 0 ? 2.9 : 1.45, 0, angle);
     if (i % 4 === 0) a.gem(white, x * 58, 1.58, z * 58, 1, 0.18, 2, 0, angle);
     if (i % 4 === 2) {
-      column(a, x * 73, 1.5, z * 73, 12, 1.3);
-      a.gem(aqua, x * 73, 16, z * 73, 1.2, 3, 1.2);
-      physics.addCylinder(x * 73, z * 73 + centerZ, 1.6, 0, 17);
+      const region=Math.round((Math.PI-angle)*5/tau+5)%5;
+      column(jewels.trim(region), x * 73, 1.5, z * 73, 12, 1.3);
+      jewels.pillar(region,x*73,z*73);
+      physics.addCylinder(x * 73, z * 73 + centerZ, 1.6, 0, 19.2);
     }
   }
-  arch(a, 0, 1.5, 72, 8, 12);
+  arch(jewels.trim(5), 0, 1.5, 72, 8, 12);
   const symbols = [runes(root, 68, 1.76, 0xffdf86, 96), runes(root, 23, 1.72, 0xfff4be, 50)];
   const light = sanctuaryLight(game);
   const linkDepths=altarLinks(root);
-  const stones = [], streams = [], rays=[], seals=[];
+  const current=altarCurrent(root);
+  const stones = [], rays=[], seals=[];
   const clusters=vertices.map(()=>[]);
   const party=buildParty(root);
   const wave=shockwave(root);
@@ -116,7 +120,6 @@ export function mandala(city, physics, items, zones, game, buildParty) {
     const next = vertices[(i + 2) % 5];
     a.bar(gold, [v.x, 1.65, v.z], [next.x, 1.65, next.z], 0.64);
     a.bar(white, [v.x, 1.91, v.z], [next.x, 1.91, next.z], 0.43);
-    streams.push(stream(root,i,ritualColors[i],1,true));
     // Five engraved channels are dormant until the last offering is complete.
     a.bar(gold,[v.x,1.615,v.z],[0,1.615,0],.066);
     for (const s of [-1, 1]) {
@@ -129,19 +132,11 @@ export function mandala(city, physics, items, zones, game, buildParty) {
       clusters[i].push(crystalCluster(root,i,x,1.93,z,angle+Math.PI));
       physics.addCylinder(x,z+centerZ,2.19,1.5,8.8);
       for (let j = 0; j < 18; j++)
-        a.gem(
-          j % 2 ? 0xffbabb : white,
-          x + 6 * Math.cos((j * tau) / 18),
-          2.1,
-          z + 6 * Math.sin((j * tau) / 18),
-          0.55,
-          0.73,
-          0.55
-        );
+        jewels.set(j%2?i:5,x+6*Math.cos(j*tau/18),2.21,z+6*Math.sin(j*tau/18),.55,.73,.55,j*tau/18);
     }
   }
-  for (const [i, { x, z }] of [...vertices, { x: 0, z: 0, color: 0xffffff }].entries()) {
-    const big = i === 5,
+  for (const [i, { x, z }] of [...formation, { x: 0, z: 0, color: 0xffffff }].entries()) {
+    const big = i === whiteIndex,
       r = big ? 11 : 5;
     for (let j = 0; j < 5; j++)
       a.disc(j % 2 ? gold : white, x, 1.78 + j * 0.52, z, r - j * r * 0.094, 0.53, r - j * r * 0.095, 10);
@@ -164,11 +159,12 @@ export function mandala(city, physics, items, zones, game, buildParty) {
     items.push({
       type: 'sanctum',
       index: i,
-      label: big ? 'Bạch Nguyên Thạch · Nghe truyền thuyết' : 'Bắn Tia Phép Thuật · ' + ritualNames[i],
+      label: big ? 'Bạch Nguyên Thạch · Nghe truyền thuyết' : i>=5 ? 'Lắng nghe đá '+ritualNames[i] : 'Bắn Tia Phép Thuật · ' + ritualNames[i],
       pos: vec(x, 1.5, z + centerZ),
-      radius: big ? r + 4 : ritualReach
+      radius: big ? 12 : i>=5 ? 9 : ritualReach
     });
   }
+  jewels.mount(stones);
   a.finish();
   const pulse = mist(root, 47, 25, 0xffde83, 240);
   const powerLight=new T.PointLight(0xffedb4,0,44);
@@ -188,11 +184,12 @@ export function mandala(city, physics, items, zones, game, buildParty) {
   });
   const baseInk=symbols.map(m=>m.material.color.clone());
   return {
-    update(t,d,dt) {
+    root, stones,
+    update(t,d,dt,remote=false) {
       if(!root.visible)return;
       light.update(root);
       const {levels,core}=d.altar;
-      const ritual=d.altar.ritual?.site?null:d.altar.ritual;
+      const ritual=remote?null:d.altar.ritual;
       const age=ritual?.age??-1;
       const amp=d.state==='critical'?1.8:d.event?1.21:d.state==='recovery'?1.11:1;
       const {flow,collect,burst,dome,end}=times;
@@ -211,30 +208,30 @@ export function mandala(city, physics, items, zones, game, buildParty) {
         m.material.color.copy(baseInk[i]).multiplyScalar(.64+.43*core/100+3*sweep+.4*ignite);
       });
       stones.forEach(({gem,u},i)=>{
-        const big=i===5, impact=big?-1:stoneAge(age,i);
-        const received=!big&&ritual?age-depthArrival(i):-1;
+        const big=i===whiteIndex, outer=i<5, impact=big?-1:stoneAge(age,i);
+        const received=outer&&ritual?age-depthArrival(i):-1;
         const echo=received>=0?(.54+.46*d.altar.hearts.flow(i))*
           (1-ease(0,.83,received)+.28*(1-ease(flow,collect,age))):0;
         const waveTime=!big&&ritual?waveAge(ritual,i):-1;
-        const feed=big?d.supply/5:d.feeds[i];
+        const feed=outer?d.feeds[i]:d.supply/5;
         const charged=ease(0,.34,impact)*(1-ease(dome,end-1,age));
         const surge=ease(0,.36,waveTime)*(1-ease(dome,dome+1.2,age));
         const power=big?absorb+flare:charged*.62+echo+surge;
         const shock=progress(0,.86,received>=0?received:impact);
         if(!big){
-          for(const illuminate of clusters[i])illuminate(surge);
-          if(received<0)u.contact.value.set(-vertices[i].x,0,-vertices[i].z).normalize();
+          if(outer)for(const illuminate of clusters[i])illuminate(surge);
+          if(received<0)u.contact.value.set(-formation[i].x,0,-formation[i].z).normalize();
         }
         const tremor=shock>0?(1-shock)*.125:0;
         const p=gem.position;
-        p.set((big?0:vertices[i].x)+tremor*Math.sin(81*age),
+        p.set((big?0:formation[i].x)+tremor*Math.sin(81*age),
           (big?16.4:10)+Math.sin(t*1.38+.73*i)*.34+tremor*Math.cos(95*age)+power*.35,
-          (big?0:vertices[i].z)+tremor*Math.sin(64*age));
+          (big?0:formation[i].z)+tremor*Math.sin(64*age));
         gem.rotation.y+=dt*(.10+i*.008)*(1+power*2);
         u.spin.value=gem.rotation.y;
         u.clock.value+=dt*(.48+feed*.61+power*3.12);
-        u.charge.value=big?core/100+(1-core/100)*flare:levels[i]/100;
-        u.shine.value=power;
+        u.charge.value=big?core/100+(1-core/100)*flare:outer?levels[i]/100:1;
+        u.shine.value=remote?.88:power;
         u.shock.value=shock;
         u.absorb.value=big?absorb:0;
         u.flare.value=big?flare:0;
@@ -244,10 +241,10 @@ export function mandala(city, physics, items, zones, game, buildParty) {
         const column=big?packet*(1-ease(dome+1,dome+2.2,age)):surge;
         rays[i](p,t,big?column*2.55:column*.63,big?packet:1);
       });
-      const center=stones[5].gem.position;
+      const center=stones[whiteIndex].gem.position;
       const tip=party(t,age,dt,stones);
       linkDepths(ritual,d.altar.hearts,stones,dt);
-      streams.forEach((s,i)=>s.update(stones[i].gem.position,center,Math.max(.85,d.feeds[i]*amp),age,dt));
+      current(age,dt,stones,center,d,amp);
       const glow=scene?ease(times.weapon,times.ready,scene.elapsed)*(1-ease(times.hold,times.vanish,scene.elapsed)):0;
       powerLight.visible=glow>0||absorb+flare>0;
       if(powerLight.visible){

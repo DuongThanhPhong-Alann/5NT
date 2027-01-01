@@ -129,7 +129,11 @@ const fragmentShader=`
       alpha+=(.04+.26*crack)*(.56+.44*sin(time*6.+p.y*.11));
       col=mix(col,vec3(1.,.22,.11),.7);
     }
-    if(ritual<0.)alpha*=mix(1.,cap?.18:0.,smoothstep(-2.,0.,ritual));
+    // Clear the old petals between the white stone receiving the beams
+    // and the sky reveal. The next pulse still starts at the crown.
+    if(ritual<0.)alpha*=mix(1.,cap?.18:0.,smoothstep(
+      ${(ritualTime.collect-ritualTime.dome).toFixed(3)},
+      ${(ritualTime.sky-ritualTime.dome).toFixed(3)},ritual));
     if(ritual>=0.){
       float delay=cap?distance(p,source)*.00105:1.23+.27*tier+.96*t;
       float front=ritual-delay;

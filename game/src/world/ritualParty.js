@@ -4,11 +4,26 @@ import { stream } from './aether.js';
 import { HERO_EXCLUSIVE_OUTFITS } from '../data/fashionCatalog.js';
 import { releaseObject } from '../graphics/sceneTools.js';
 import { buildDetailedAnimeCharacter, buildDetailedWeapon3D } from './heroBuilder.js';
-import { surfaceGuardian } from './depths/guardians.js';
+import { beast } from './sacredBeasts.js';
+import { equipEnvoy } from './envoyRelics.js';
 import { group, sculpt, runes, mist, mesh, glow, vec, tau } from './celestialArt.js';
-import { ease, ritualScene, ritualColors, ritualTime as times, vertices, stationDistance, stationFloor } from './altar.js';
+import { ease, ritualScene, ritualColors, ritualTime as times, formation, casterRadius, stationDistance, stationFloor } from './altar.js';
 
-const heroes=Object.values(ELEMENTS).sort((a,b)=>a.stoneIndex-b.stoneIndex);
+export const heroes=Object.values(ELEMENTS).sort((a,b)=>a.stoneIndex-b.stoneIndex);
+const envoys=[
+  ['light','Minh Châu','Nữ','#ffe8ab','#e1a647',
+    [0xfff5da,0xe1ae53,0xf6e5bb,0xffdb87,'royal','royal_regalia','royal_cape','sun_crown']],
+  ['wind','Phong Linh','Nữ','#f49cb7','#36a7a4',
+    [0xff9cbe,0xb2f2e6,0xad406f,0xffe6b6,'botanical','petal_dress','coral_shawl','pearl_tiara']],
+  ['thunder','Lôi Vũ','Nam','#c4b2ff','#b088ff',
+    [0x7954cb,0x241949,0x392572,0xeae4ff,'geometric','armor_plate','pauldron','stone_crown']]
+];
+for(const [id,defaultName,primaryGender,hairColor,eyeColor,clothes] of envoys){
+  const [primary,accent,cape,trim,motif,silhouette,shoulder,headgear]=clothes;
+  heroes.push({id,defaultName,primaryGender,hairColor,eyeColor,stoneIndex:heroes.length,skinTone:'#ffdfc7',
+    color:'#'+ritualColors[heroes.length].toString(16),
+    outfit:{primary,accent,cape,trim,motif,silhouette,shoulder,headgear}});
+}
 
 // Repeat one engraved motif in the annulus between the two gilt fillets.
 function sigil(anchor,i,color){
@@ -32,6 +47,13 @@ function sigil(anchor,i,color){
         stroke([-.44,1.56+s*.14],[-.11,1.34+s*.14],[.26,1.45+s*.14],[.25,1.66+s*.14],[.06,1.58+s*.14]);
       }else if(i===3){
         stroke([0,.9],[s*.27,1.24],[s*.29,1.52],[s*.17,1.43],[.08,1.9]);
+      }else if(i===5){
+        stroke([0,.96],[s*.21,1.21],[s*.18,1.66],[0,1.94]);
+      }else if(i===6){
+        stroke([s*.38,1.08],[0,1.4],[s*.29,1.71],[s*.33,1.54],[s*.18,1.49]);
+      }else if(i===7){
+        art.bar(color,p(0,.84),p(s*.24,1.5),.02,.091);
+        art.bar(color,p(s*.24,1.5),p(-s*.28,1.34),.05);
       }else{
         stroke([s*.23,.89],[s*.056,1.29],[s*.25,1.55],[s*.39,1.78]);
         stroke([s*.25,1.55],[s*.16,1.72],[s*.16,1.84]);
@@ -60,8 +82,9 @@ function sigil(anchor,i,color){
 
 // The bow fires along local +X. Blades, polearms and the hammer extend along +Y.
 // A socket at the actual end of the mesh follows the fingers through every pose.
-function relic(rig,el,color){
+function relic(rig,el,color,probe){
   const i=el.stoneIndex,bow=i===3;
+  if(i>=5)return equipEnvoy(rig,el.id,probe).update;
   const weapon=buildDetailedWeapon3D({...el,colorHex:color});
   const hand=rig.rightArm;
   hand.add(weapon);
@@ -149,6 +172,24 @@ const gestures=[
     rig.rightLeg.rotation.z=.12+.17*k;
     rig.rightArm.rotation.set(-.25-2.13*k+.61*aim,.18,.28+.52*k-.58*aim,'ZXY');
     rig.leftArm.rotation.set(-.16-1.15*k,.2*k,-.14-1.09*k+.23*aim);
+  },
+  // Present the mirror just clear of the face.
+  (rig,t,k,aim)=>{
+    rig.rightArm.rotation.set(-.49-.76*k-.34*aim,.71*k-.59*aim,.31+.19*k-.4*aim,'YXZ');
+    rig.leftArm.rotation.set(-.31-.94*k,.27*k,-.23-.45*k);
+    rig.group.rotation.y=-.47*aim;
+  },
+  // Sweep the opening fan outward, then direct the gust at the stone.
+  (rig,t,k,aim)=>{
+    rig.rightArm.rotation.set(-.41-.9*k-.27*aim,.68*k-.6*aim,.5+k*(.16+.17*Math.sin(t*2.6))-.55*aim,'YXZ');
+    rig.leftArm.rotation.set(-.29-k*.83,-.21*k,-.27-.8*k);
+    rig.group.rotation.y=.26*k*(1-aim)-.29*aim;
+  },
+  // Plant the staff and tilt the charged head forward.
+  (rig,t,k,aim)=>{
+    rig.rightArm.rotation.set(-.34-.83*k-.42*aim,.32*k-.16*aim,.53+.21*k-.45*aim,'YXZ');
+    rig.leftArm.rotation.set(-.26-1.49*k,.24*k,-.34-.46*k);
+    rig.rightLeg.rotation.z=.12+.15*k;
   }
 ];
 
@@ -194,8 +235,8 @@ function apparition(parent,i,scale){
   return amount=>{edge.value=parent.getWorldPosition(floor).y+scale*(-.38+amount*9.5);};
 }
 
-function procession(anchor,i,scale){
-  const color=ritualColors[i],el=heroes[i],outfit=HERO_EXCLUSIVE_OUTFITS[el.id];
+export function ritualHero(i){
+  const el=heroes[i],outfit=el.outfit??HERO_EXCLUSIVE_OUTFITS[el.id];
   const rig=buildDetailedAnimeCharacter({
     primaryColor:outfit.primary,accentColor:outfit.accent,capeColor:outfit.cape,
     trimColor:outfit.trim,motif:outfit.motif,silhouette:outfit.silhouette,
@@ -203,13 +244,18 @@ function procession(anchor,i,scale){
     hairColor:el.hairColor,eyeColor:el.eyeColor,skinTone:el.skinTone,
     isFemale:el.primaryGender==='Nữ',isHero:true,showStone:el.id!=='hoa',separateClothes:true
   });
-  anchor.add(rig.group);
   rig.group.name=el.defaultName;
   rig.group.userData.caster=el.id;
   rig.group.scale.setScalar(1.75);
   rig.leftLeg.rotation.z=-.13;
   rig.rightLeg.rotation.z=.12;
-  const weapon=relic(rig,el,color);
+  return rig;
+}
+
+function procession(anchor,i,scale,probe){
+  const color=ritualColors[i],el=heroes[i],rig=ritualHero(i);
+  anchor.add(rig.group);
+  const weapon=relic(rig,el,color,probe);
   const reveal=apparition(rig.group,i,scale);
   const seal=group(anchor);
   const circle=sigil(seal,i,color);
@@ -243,7 +289,7 @@ function summon(anchor,i,scale){
   const altar=group(anchor,scale===1?-6.6:-4.9,4.25,-8.3);
   altar.name='summon-'+heroes[i].id;
   altar.rotation.y=.29;
-  const spirit=surfaceGuardian(heroes[i].id,color,altar,[3.45,2.42,3.65,3.3,3.6][i]);
+  const spirit=beast(heroes[i].id,color,altar,[3.45,2.42,3.65,3.3,3.6,2.5,2.2,3.15][i]);
   const field=mist(altar,6.3,10,color,320);
   const gate=runes(altar,5.7,0,color,44);
   const wisp=mesh(altar,new T.RingGeometry(3.8,5.9,80),glow(color));
@@ -260,6 +306,7 @@ function summon(anchor,i,scale){
   spirit.root.traverse(m=>{
     if(!m.isMesh)return;
     m.castShadow=false;
+    if(m.material.isMeshBasicMaterial)return;
     const mat=m.material,compile=mat.onBeforeCompile;
     const key=mat.customProgramCacheKey()+'-summon';
     mat.customProgramCacheKey=()=>key;
@@ -285,7 +332,8 @@ function summon(anchor,i,scale){
     altar.visible=power>0;
     if(!altar.visible)return;
     altar.position.y=4.25+.21*Math.sin(t*1.7+i);
-    edge.value=altar.getWorldPosition(floor).y+scale*(-1.8+power*[12,16,14,13,11][i]);
+    edge.value=altar.getWorldPosition(floor).y+scale*(-1.8+power*[12,16,14,13,11,16,14,13][i]);
+    if(i===6)spirit.root.scale.setScalar(2.2*power);
     spirit.animate(t,power);
     field.rotation.y=t*.92;
     field.position.y=power*4;
@@ -296,7 +344,7 @@ function summon(anchor,i,scale){
   };
 }
 
-// Both layouts place the caster outside its stone, facing radially inward.
+// Both rings place the caster outside its stone, facing radially inward.
 export function ritualParty(root,radius=stationDistance,floor=stationFloor,scale=1){
   const party=group(root);
   party.name='ritual-companions';
@@ -314,12 +362,13 @@ export function ritualParty(root,radius=stationDistance,floor=stationFloor,scale
     if(!scene)return null;
     const {index:i,elapsed}=scene;
     if(!active){
-      const {x,z}=vertices[i];
-      const anchor=group(party,x*radius/53,floor,z*radius/53);
+      const {x,z}=formation[i];
+      const ratio=(casterRadius(i)+radius-stationDistance)/Math.hypot(x,z);
+      const anchor=group(party,x*ratio,floor,z*ratio);
       anchor.rotation.y=Math.atan2(-x,-z);
       anchor.scale.setScalar(scale);
       anchor.name='casting-'+i;
-      active={index:i,anchor,pose:procession(anchor,i,scale),beam:stream(root,i,ritualColors[i],.59*scale)};
+      active={index:i,anchor,pose:procession(anchor,i,scale,stones[i].u.palace),beam:stream(root,i,ritualColors[i],.59*scale)};
     }
     party.visible=elapsed>0&&elapsed<times.vanish;
     const end=stones[i].gem.position;
